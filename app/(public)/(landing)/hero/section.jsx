@@ -1,6 +1,7 @@
 ﻿import Image from "next/image";
 import styles from "./section.module.css";
 import { getHeroContent } from "./services/heroContentService";
+import HeroPreviewCarousel from "./HeroPreviewCarousel";
 
 function getActionClass(variant) {
   if (variant === "primary") {
@@ -67,20 +68,7 @@ export default function HeroSection() {
               <span>Policy-Safe</span>
             </header>
 
-            <div className={styles.previewImageWrap}>
-              <Image
-                alt="GRADUS landing visual"
-                className={styles.previewImage}
-                fill
-                priority
-                sizes="(max-width: 979px) 92vw, 44vw"
-                src="/images/landing-hero.jpg"
-              />
-              <div className={styles.previewImageOverlay}>
-                <strong>Institutional-Scale Academic Control</strong>
-                <p>Powered by PSU-inspired governance and policy-safe publication workflows.</p>
-              </div>
-            </div>
+            <HeroPreviewCarousel />
 
             <div className={styles.previewLogos}>
               <Image alt="Pampanga State University seal" height={34} src="/images/psu-logo.png" width={34} />

@@ -4,6 +4,169 @@
 	color: var(--text-primary);
 }
 
+.scrollProgressTrack {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 0.34rem;
+	z-index: 130;
+	background: rgba(128, 0, 0, 0.15);
+	opacity: 0;
+	transition: opacity 180ms ease;
+	pointer-events: none;
+	overflow: hidden;
+}
+
+.scrollProgressFill {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	transform-origin: left center;
+	transform: scaleX(0);
+	background: linear-gradient(90deg, #800000 0%, #a20000 52%, #ffb400 100%);
+	box-shadow: 0 0 10px rgba(255, 180, 0, 0.42);
+	will-change: transform;
+}
+
+.entryPreloader {
+	position: fixed;
+	inset: 0;
+	z-index: 140;
+	background: #ffffff;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	animation: preloaderCircleExit 850ms cubic-bezier(0.645, 0.045, 0.355, 1) 980ms forwards;
+	will-change: clip-path, opacity;
+	pointer-events: none;
+}
+
+.entryPreloader::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: #ffffff;
+}
+
+.entryPreloaderBar {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	height: 0.38rem;
+	background: rgba(128, 0, 0, 0.12);
+	overflow: hidden;
+}
+
+.entryPreloaderBar span {
+	display: block;
+	height: 100%;
+	width: 100%;
+	background: linear-gradient(90deg, #800000 0%, #920003 54%, #ffb400 100%);
+	transform: translateX(-100%);
+	animation: preloaderBarMove 980ms cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
+}
+
+.entryPreloaderCenter {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	justify-items: center;
+	gap: 0.62rem;
+	text-align: center;
+	padding-inline: 1rem;
+}
+
+.entryPreloaderLogoWrap {
+	inline-size: 4.15rem;
+	block-size: 4.15rem;
+	display: grid;
+	place-items: center;
+	border-radius: 999px;
+	border: 1px solid rgba(128, 0, 0, 0.22);
+	box-shadow: 0 12px 28px rgba(48, 53, 64, 0.14);
+	animation: preloaderPulse 980ms ease-in-out 1;
+}
+
+.entryPreloaderLogo {
+	inline-size: 82%;
+	block-size: 82%;
+	object-fit: contain;
+}
+
+.entryPreloaderCenter p {
+	margin: 0;
+	font-size: 0.82rem;
+	font-weight: 700;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	color: #5e6068;
+	animation: preloaderTextIn 440ms ease-out 120ms both;
+}
+
+@keyframes preloaderBarMove {
+	from {
+		transform: translateX(-100%);
+	}
+
+	to {
+		transform: translateX(0%);
+	}
+}
+
+@keyframes preloaderPulse {
+	0% {
+		transform: scale(0.9);
+		opacity: 0.75;
+	}
+
+	65% {
+		transform: scale(1.03);
+		opacity: 1;
+	}
+
+	100% {
+		transform: scale(1);
+		opacity: 1;
+	}
+}
+
+@keyframes preloaderTextIn {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes preloaderCircleExit {
+	0% {
+		opacity: 1;
+		clip-path: circle(75% at 50% 50%);
+		-webkit-clip-path: circle(75% at 50% 50%);
+		visibility: visible;
+	}
+
+	99% {
+		opacity: 0.12;
+		clip-path: circle(0% at 50% 50%);
+		-webkit-clip-path: circle(0% at 50% 50%);
+		visibility: visible;
+	}
+
+	100% {
+		opacity: 0;
+		clip-path: circle(0% at 50% 50%);
+		-webkit-clip-path: circle(0% at 50% 50%);
+		visibility: hidden;
+	}
+}
+
 .page :where(h1, h2, h3, p, li, small, span, figcaption) {
 	overflow-wrap: anywhere;
 	word-break: normal;
@@ -40,6 +203,10 @@
 	border-bottom: 1px solid rgba(255, 214, 132, 0.35);
 	backdrop-filter: blur(11px);
 	background: linear-gradient(125deg, rgba(128, 0, 0, 0.96), rgba(102, 0, 0, 0.93));
+	transform: translateY(0);
+	opacity: 1;
+	transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease;
+	will-change: transform, opacity;
 }
 
 .headerShell {
@@ -468,7 +635,22 @@
 	}
 }
 
+@media (prefers-reduced-motion: reduce) {
+	.entryPreloader {
+		display: none;
+	}
+}
+
 @media (min-width: 960px) {
+	.entryPreloaderLogoWrap {
+		inline-size: 5.35rem;
+		block-size: 5.35rem;
+	}
+
+	.entryPreloaderCenter p {
+		font-size: 0.9rem;
+	}
+
 	.brandSeal {
 		display: grid;
 	}

@@ -4,6 +4,7 @@ import HeroSection from "./hero/section";
 import DepartmentLogosSection from "./department-logos/section";
 import PlatformAccessSection from "./platform-access/section";
 import WorkflowTimelineSection from "./workflow-timeline/section";
+import ScrollProgressTop from "./components/ScrollProgressTop";
 import ModulesShowcaseSection from "./modules-showcase/section";
 import RoleExperienceSection from "./role-experience/section";
 import TrustGovernanceSection from "./trust-governance/section";
@@ -48,11 +49,34 @@ function ActionButtons({ compact = false }) {
 export default function LandingPage() {
   return (
     <div className={styles.page}>
+      <div aria-hidden="true" className={styles.entryPreloader}>
+        <div className={styles.entryPreloaderBar}>
+          <span />
+        </div>
+        <div className={styles.entryPreloaderCenter}>
+          <span className={styles.entryPreloaderLogoWrap}>
+            <Image
+              alt="GRADUS preloader logo"
+              className={styles.entryPreloaderLogo}
+              height={62}
+              src="/images/gradus-logo-new.png"
+              width={62}
+            />
+          </span>
+          <p>Loading GRADUS experience</p>
+        </div>
+      </div>
+
+      <ScrollProgressTop
+        fillClassName={styles.scrollProgressFill}
+        trackClassName={styles.scrollProgressTrack}
+      />
+
       <a className={styles.skipLink} href="#home">
         Skip to main content
       </a>
 
-      <header className={styles.header}>
+      <header className={styles.header} data-landing-header="true">
         <div className={styles.headerShell}>
           <a className={styles.brand} href="#home">
             <span aria-hidden="true" className={styles.brandMark}>

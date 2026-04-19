@@ -250,18 +250,68 @@
 	overflow: hidden;
 	border: 1px solid rgba(255, 255, 255, 0.3);
 	aspect-ratio: 16 / 9;
+	background: linear-gradient(145deg, rgba(44, 46, 54, 0.24), rgba(128, 0, 0, 0.22));
 }
 
 .previewImage {
 	object-fit: cover;
 }
 
+.carouselViewport {
+	position: absolute;
+	inset: 0;
+}
+
+.carouselSlide {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 1500ms ease;
+}
+
+.carouselSlideActive {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.carouselSlideActive .previewImage {
+	will-change: transform, filter;
+}
+
+.carouselSlideActive .carouselMotionScheduling {
+	animation: carouselMotionScheduling 7s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.carouselSlideActive .carouselMotionEnrollment {
+	animation: carouselMotionEnrollment 7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.carouselSlideActive .carouselMotionGradePosting {
+	animation: carouselMotionGradePosting 7s cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+
+.carouselSlideActive .carouselMotionRecognition {
+	animation: carouselMotionRecognition 7s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
 .previewImageOverlay {
 	position: absolute;
 	inset: auto 0 0;
-	padding: 0.62rem 0.7rem;
+	z-index: 2;
+	padding: 0.62rem 0.7rem 2.35rem;
 	background: linear-gradient(180deg, transparent, rgba(30, 10, 10, 0.7));
 	color: #ffffff;
+}
+
+.carouselStepTag {
+	display: inline-block;
+	margin-bottom: 0.16rem;
+	font-size: 0.64rem;
+	font-weight: 700;
+	letter-spacing: 0.07em;
+	text-transform: uppercase;
+	color: rgba(255, 255, 255, 0.87);
 }
 
 .previewImageOverlay strong {
@@ -275,6 +325,143 @@
 	font-size: 0.72rem;
 	line-height: 1.35;
 	color: rgba(255, 255, 255, 0.9);
+}
+
+.carouselNavButton {
+	position: absolute;
+	top: 50%;
+	z-index: 3;
+	inline-size: 2.15rem;
+	block-size: 2.15rem;
+	display: grid;
+	place-items: center;
+	border-radius: 999px;
+	border: 1px solid rgba(255, 255, 255, 0.44);
+	background: rgba(36, 38, 45, 0.6);
+	color: #ffffff;
+	font-size: 1.35rem;
+	line-height: 1;
+	transform: translateY(-50%);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 180ms ease, background-color 180ms ease;
+}
+
+.previewImageWrap:hover .carouselNavButton,
+.previewImageWrap:focus-within .carouselNavButton {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.carouselNavButton:hover,
+.carouselNavButton:focus-visible {
+	background: rgba(128, 0, 0, 0.85);
+}
+
+.carouselPrevButton {
+	left: 0.58rem;
+}
+
+.carouselNextButton {
+	right: 0.58rem;
+}
+
+.carouselFooterControls {
+	position: absolute;
+	inset: auto 0.62rem 0.62rem 0.62rem;
+	z-index: 3;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.55rem;
+}
+
+.carouselPauseButton {
+	border: 1px solid rgba(255, 255, 255, 0.42);
+	background: rgba(36, 38, 45, 0.58);
+	color: #ffffff;
+	border-radius: 999px;
+	padding: 0.18rem 0.5rem;
+	font-size: 0.66rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+}
+
+.carouselPauseButton:hover,
+.carouselPauseButton:focus-visible {
+	background: rgba(128, 0, 0, 0.86);
+}
+
+.carouselDotList {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	gap: 0.34rem;
+}
+
+.carouselDot {
+	inline-size: 1.35rem;
+	block-size: 1.35rem;
+	display: grid;
+	place-items: center;
+	border-radius: 999px;
+	border: 1px solid rgba(255, 255, 255, 0.35);
+	background: rgba(255, 255, 255, 0.22);
+	color: #ffffff;
+	font-size: 0.61rem;
+	font-weight: 700;
+	line-height: 1;
+}
+
+.carouselDot:hover,
+.carouselDot:focus-visible {
+	background: rgba(128, 0, 0, 0.8);
+}
+
+.carouselDotActive {
+	background: rgba(128, 0, 0, 0.96);
+	border-color: rgba(255, 180, 0, 0.8);
+}
+
+@keyframes carouselMotionScheduling {
+	0% {
+		transform: scale(1.13) translate3d(-2.2%, 0.6%, 0);
+	}
+
+	100% {
+		transform: scale(1.03) translate3d(0, 0, 0);
+	}
+}
+
+@keyframes carouselMotionEnrollment {
+	0% {
+		transform: scale(1.08) translate3d(2.2%, 1.2%, 0);
+	}
+
+	100% {
+		transform: scale(1.03) translate3d(-1%, 0, 0);
+	}
+}
+
+@keyframes carouselMotionGradePosting {
+	0% {
+		transform: scale(1.1) translate3d(0, 2.4%, 0);
+	}
+
+	100% {
+		transform: scale(1.02) translate3d(0, -0.6%, 0);
+	}
+}
+
+@keyframes carouselMotionRecognition {
+	0% {
+		transform: scale(1.12) rotate(-1.1deg) translate3d(1.4%, 0.4%, 0);
+	}
+
+	100% {
+		transform: scale(1.03) rotate(0deg) translate3d(0, 0, 0);
+	}
 }
 
 .previewLogos {

@@ -37,7 +37,7 @@ export default function PublicAchieversSection() {
             className={styles.sectionVisualImage}
             fill
             sizes="(max-width: 920px) 100vw, 78vw"
-            src="/images/landing-hero.jpg"
+            src="/images/*"
           />
           <div className={styles.sectionVisualOverlay}>
             <strong>Recognition Board</strong>
