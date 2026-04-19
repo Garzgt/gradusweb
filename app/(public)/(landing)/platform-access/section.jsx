@@ -31,7 +31,7 @@ export default function PlatformAccessSection() {
           </p>
         </header>
 
-        <div className={`${styles.grid} gradus-stagger`} style={{ "--gradus-stagger-step": "110ms" }}>
+        <div className={`${styles.grid} gradus-stagger-swing`} style={{ "--gradus-stagger-step": "110ms" }}>
           {cards.map((card, index) => (
             <article className={styles.card} key={card.id} style={{ "--gradus-index": index }}>
               <div className={styles.cardMedia}>

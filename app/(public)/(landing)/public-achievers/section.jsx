@@ -37,7 +37,7 @@ export default function PublicAchieversSection() {
             className={styles.sectionVisualImage}
             fill
             sizes="(max-width: 920px) 100vw, 78vw"
-            src="/images/*"
+            src="/images/AcademicVisual/Temporary.png"
           />
           <div className={styles.sectionVisualOverlay}>
             <strong>Recognition Board</strong>
@@ -82,7 +82,7 @@ export default function PublicAchieversSection() {
           <p>Updated: {data.updatedAt}</p>
         </div>
 
-        <div className={`${styles.topThreeGrid} gradus-stagger`} style={{ "--gradus-stagger-step": "120ms" }}>
+        <div className={`${styles.topThreeGrid} gradus-stagger-rise`} style={{ "--gradus-stagger-step": "120ms" }}>
           {topThree.map((achiever, index) => (
             <article className={styles.topCard} key={achiever.achieverId} style={{ "--gradus-index": index }}>
               <span className={`${styles.rankBadge} ${getRankClass(achiever.rank)}`}>

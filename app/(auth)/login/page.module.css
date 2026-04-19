@@ -1,2 +1,185 @@
-﻿/* Placeholder styles */
+﻿.maintenancePage {
+	min-height: 100dvh;
+	padding: clamp(1.1rem, 3vw, 2rem);
+	display: grid;
+	place-items: center;
+	background:
+		radial-gradient(circle at 15% 10%, rgba(255, 180, 0, 0.16), transparent 45%),
+		radial-gradient(circle at 88% 84%, rgba(128, 0, 0, 0.22), transparent 46%),
+		linear-gradient(165deg, #f7f8fb 0%, #f2f4f8 48%, #eceff4 100%);
+}
+
+.maintenanceShell {
+	position: relative;
+	overflow: hidden;
+	isolation: isolate;
+	width: min(54rem, 100%);
+	border-radius: 1.4rem;
+	padding: clamp(1.25rem, 3.2vw, 2.1rem);
+	background:
+		linear-gradient(138deg, rgba(128, 0, 0, 0.96), rgba(104, 0, 0, 0.96)),
+		radial-gradient(circle at 80% 25%, rgba(255, 180, 0, 0.2), transparent 42%);
+	border: 1px solid rgba(255, 255, 255, 0.18);
+	box-shadow: 0 28px 54px rgba(30, 8, 8, 0.3);
+	color: #ffffff;
+	animation: shellRise 600ms ease both;
+}
+
+.maintenanceGlow {
+	position: absolute;
+	border-radius: 999px;
+	filter: blur(18px);
+	z-index: -1;
+	opacity: 0.5;
+}
+
+.maintenanceGlowA {
+	inline-size: 12rem;
+	block-size: 12rem;
+	top: -5rem;
+	right: -4rem;
+	background: rgba(255, 180, 0, 0.45);
+	animation: glowDrift 8s ease-in-out infinite;
+}
+
+.maintenanceGlowB {
+	inline-size: 9rem;
+	block-size: 9rem;
+	left: -2rem;
+	bottom: -3rem;
+	background: rgba(255, 255, 255, 0.25);
+	animation: glowDrift 10s ease-in-out infinite reverse;
+}
+
+.maintenanceKicker {
+	margin: 0;
+	font-size: 0.74rem;
+	font-weight: 800;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: rgba(255, 229, 170, 0.96);
+}
+
+.maintenanceShell h1 {
+	margin: 0.58rem 0 0;
+	font-family: var(--font-display), Georgia, serif;
+	font-size: clamp(1.55rem, 4.4vw, 2.35rem);
+	line-height: 1.15;
+	max-width: 18ch;
+}
+
+.maintenanceLead {
+	margin: 0.82rem 0 0;
+	max-width: 55ch;
+	line-height: 1.55;
+	color: rgba(255, 255, 255, 0.9);
+}
+
+.maintenanceBadges {
+	margin-top: 1rem;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.maintenanceBadges span {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.34rem 0.66rem;
+	border-radius: 999px;
+	font-size: 0.72rem;
+	font-weight: 700;
+	background: rgba(255, 255, 255, 0.18);
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	backdrop-filter: blur(4px);
+}
+
+.maintenanceActions {
+	margin-top: 1.15rem;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.58rem;
+}
+
+.maintenancePrimaryAction,
+.maintenanceSecondaryAction {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0.72rem 1.02rem;
+	border-radius: 999px;
+	font-size: 0.86rem;
+	font-weight: 800;
+	border: 1px solid transparent;
+	transition: transform 220ms ease, background-color 220ms ease, color 220ms ease;
+}
+
+.maintenancePrimaryAction {
+	background: #ffffff;
+	color: #6f0000;
+}
+
+.maintenancePrimaryAction:hover,
+.maintenancePrimaryAction:focus-visible {
+	transform: translateY(-2px);
+	background: #f6f7fb;
+}
+
+.maintenanceSecondaryAction {
+	background: rgba(255, 255, 255, 0.12);
+	color: #ffffff;
+	border-color: rgba(255, 255, 255, 0.35);
+}
+
+.maintenanceSecondaryAction:hover,
+.maintenanceSecondaryAction:focus-visible {
+	transform: translateY(-2px);
+	background: rgba(255, 255, 255, 0.2);
+}
+
+.maintenanceFootnote {
+	margin: 0.92rem 0 0;
+	font-size: 0.78rem;
+	color: rgba(255, 255, 255, 0.76);
+}
+
+@keyframes shellRise {
+	from {
+		opacity: 0;
+		transform: translateY(18px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes glowDrift {
+	0%,
+	100% {
+		transform: translate3d(0, 0, 0);
+	}
+	50% {
+		transform: translate3d(12px, -8px, 0);
+	}
+}
+
+@media (max-width: 639px) {
+	.maintenanceActions {
+		flex-direction: column;
+	}
+
+	.maintenancePrimaryAction,
+	.maintenanceSecondaryAction {
+		width: 100%;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.maintenanceShell,
+	.maintenanceGlowA,
+	.maintenanceGlowB {
+		animation: none !important;
+	}
+}
 

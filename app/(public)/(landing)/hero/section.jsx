@@ -1,5 +1,4 @@
-﻿import Image from "next/image";
-import styles from "./section.module.css";
+﻿import styles from "./section.module.css";
 import { getHeroContent } from "./services/heroContentService";
 import HeroPreviewCarousel from "./HeroPreviewCarousel";
 
@@ -50,13 +49,29 @@ export default function HeroSection() {
             ))}
           </div>
 
-          <ul className={`${styles.tagList} gradus-stagger`} style={{ "--gradus-stagger-step": "70ms" }}>
-            {content.highlightTags.map((tag, index) => (
-              <li key={tag} style={{ "--gradus-index": index }}>
-                {tag}
-              </li>
-            ))}
-          </ul>
+          <div className={`${styles.trustProofBlock} gradus-reveal`} style={{ "--gradus-delay": "300ms" }}>
+            <ul className={styles.trustProofChips}>
+              <li>Policy-safe workflows</li>
+              <li>Audit trail ready</li>
+              <li>Role-based access</li>
+            </ul>
+
+            <div className={styles.trustProofMetrics}>
+              {content.stats.slice(0, 2).map((stat) => (
+                <article key={stat.value}>
+                  <strong>{stat.value}</strong>
+                  <span>{stat.label}</span>
+                </article>
+              ))}
+            </div>
+
+            <div className={styles.trustProofFooter}>
+              <ul className={styles.trustProofBadges}>
+                <li>Audit Trail Ready</li>
+                <li>Posted-only Visibility</li>
+              </ul>
+            </div>
+          </div>
 
           <div className={`${styles.statsGrid} gradus-stagger`} style={{ "--gradus-stagger-step": "110ms" }}>
             {content.stats.map((stat, index) => (
@@ -76,11 +91,6 @@ export default function HeroSection() {
             </header>
 
             <HeroPreviewCarousel />
-
-            <div className={styles.previewLogos}>
-              <Image alt="Pampanga State University seal" height={34} src="/images/psu-logo.png" width={34} />
-              <Image alt="GRADUS product logo" height={34} src="/images/gradus-logo-new.png" width={34} />
-            </div>
 
             <div className={styles.previewLane}>
               <article>

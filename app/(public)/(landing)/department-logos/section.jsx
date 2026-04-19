@@ -27,7 +27,7 @@ export default async function DepartmentLogosSection() {
               <small>Updates automatically when new logo files are added.</small>
             </div>
 
-            <ul className={`${styles.logoGrid} gradus-stagger`} style={{ "--gradus-stagger-step": "60ms" }}>
+            <ul className={`${styles.logoGrid} gradus-stagger-bounce`} style={{ "--gradus-stagger-step": "60ms" }}>
               {logos.map((logo, index) => (
                 <li className={styles.logoCard} key={logo.id} style={{ "--gradus-index": index }}>
                   <div className={styles.logoMedia}>

@@ -1,5 +1,6 @@
-﻿.section {
+.section {
 	padding: 2rem 0;
+	background: linear-gradient(180deg, #fbfbfc 0%, #ffffff 100%);
 }
 
 .container {
@@ -8,7 +9,7 @@
 }
 
 .heading {
-	max-width: 69ch;
+	max-width: 72ch;
 }
 
 .kicker {
@@ -23,134 +24,169 @@
 .heading h2 {
 	margin: 0.45rem 0 0;
 	font-family: var(--font-display), Georgia, serif;
-	font-size: clamp(1.45rem, 2.1vw, 2rem);
+	font-size: clamp(1.45rem, 2.2vw, 2.05rem);
 }
 
-.layout {
-	margin-top: 1.1rem;
+.subtitle {
+	margin: 0.6rem 0 0;
+	color: #5b6270;
+	font-size: 0.95rem;
+	max-width: 62ch;
+}
+
+.teamGrid {
+	margin-top: 1.12rem;
 	display: grid;
-	gap: 0.88rem;
+	gap: 0.86rem;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
 }
 
-.teamPanel,
-.outcomePanel {
+.memberCard {
 	border: 1px solid var(--border-default);
 	border-radius: var(--radius-lg);
-	background: #ffffff;
+	background: linear-gradient(165deg, #ffffff, #fbfcff);
 	box-shadow: var(--shadow-card);
-	padding: 0.95rem;
+	padding: 0.72rem;
+	display: grid;
+	gap: 0.72rem;
+	transition: transform 240ms ease, box-shadow 240ms ease, border-color 240ms ease;
 }
 
-.teamPanel h3,
-.outcomePanel h3 {
+.memberCard:hover {
+	transform: translateY(-4px);
+	border-color: rgba(128, 0, 0, 0.24);
+	box-shadow: 0 18px 30px rgba(38, 41, 50, 0.12);
+}
+
+.memberMedia {
+	position: relative;
+	border-radius: 0.82rem;
+	overflow: hidden;
+	aspect-ratio: 1 / 1;
+	background: linear-gradient(150deg, #eceff4, #f6f8fb);
+}
+
+.memberImage {
+	object-fit: cover;
+}
+
+.memberFallback {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	align-content: center;
+	gap: 0.5rem;
+	padding: 0.9rem;
+	text-align: center;
+	background:
+		radial-gradient(circle at 18% 16%, rgba(255, 180, 0, 0.25), transparent 45%),
+		linear-gradient(150deg, #f5f7fb, #e8ecf3);
+}
+
+.memberFallback span {
+	display: inline-grid;
+	place-items: center;
+	inline-size: 3.1rem;
+	block-size: 3.1rem;
+	border-radius: 999px;
+	background: #ffffff;
+	border: 1px solid rgba(128, 0, 0, 0.24);
+	font-size: 1rem;
+	font-weight: 800;
+	color: var(--brand-primary);
+}
+
+.memberFallback small {
+	font-size: 0.74rem;
+	font-weight: 700;
+	color: #5b6170;
+}
+
+.memberBody {
+	display: grid;
+	gap: 0.4rem;
+}
+
+.memberTags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+}
+
+.memberUnit {
+	justify-self: start;
+	display: inline-flex;
+	align-items: center;
+	padding: 0.2rem 0.56rem;
+	border-radius: 999px;
+	background: rgba(128, 0, 0, 0.1);
+	border: 1px solid rgba(128, 0, 0, 0.3);
+	color: var(--brand-primary);
+	font-size: 0.64rem;
+	font-weight: 800;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+.memberRole {
+	justify-self: start;
+	display: inline-flex;
+	align-items: center;
+	padding: 0.22rem 0.58rem;
+	border-radius: 999px;
+	background: var(--accent-soft);
+	border: 1px solid rgba(255, 180, 0, 0.5);
+	color: #6a4c00;
+	font-size: 0.67rem;
+	font-weight: 800;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+.memberBody h3 {
 	margin: 0;
 	font-family: var(--font-display), Georgia, serif;
-	font-size: 1.05rem;
+	font-size: 1.02rem;
+	line-height: 1.22;
+	overflow-wrap: anywhere;
 }
 
-.teamCards {
-	margin-top: 0.72rem;
-	display: grid;
-	gap: 0.62rem;
-}
-
-.teamCard {
-	border: 1px dashed rgba(128, 0, 0, 0.3);
-	border-radius: var(--radius-sm);
-	padding: 0.65rem;
-	background: #fff;
-	display: grid;
-	gap: 0.55rem;
-}
-
-.teamMedia {
-	position: relative;
-	border-radius: 0.7rem;
-	overflow: hidden;
-	aspect-ratio: 5 / 4;
-	background: #eceff4;
-}
-
-.teamMedia img {
-	object-fit: cover;
-}
-
-.teamCard strong {
-	display: block;
-	font-size: 0.9rem;
-}
-
-.teamCard p {
-	margin: 0.3rem 0 0;
-	color: #575e6c;
-	font-size: 0.8rem;
-}
-
-.outcomeGrid {
-	margin-top: 0.72rem;
-	display: grid;
-	gap: 0.62rem;
-}
-
-.outcomeVisual {
-	position: relative;
-	margin-top: 0.72rem;
-	border-radius: 0.8rem;
-	overflow: hidden;
-	aspect-ratio: 16 / 9;
-	background: #eceff4;
-}
-
-.outcomeVisual img {
-	object-fit: cover;
-}
-
-.outcomeCard {
-	border: 1px solid #e9ebef;
-	border-radius: var(--radius-sm);
-	padding: 0.65rem;
-	background: linear-gradient(150deg, #fff, #f8f9fa);
-}
-
-.outcomeCard strong {
-	display: block;
-	color: var(--brand-primary);
-	font-family: var(--font-display), Georgia, serif;
-	font-size: 1.4rem;
-}
-
-.outcomeCard p {
-	margin: 0.22rem 0 0;
-	color: #59606e;
+.memberBody p {
+	margin: 0;
 	font-size: 0.82rem;
+	line-height: 1.42;
+	color: #5a616f;
+	overflow-wrap: anywhere;
 }
 
 .complianceNote {
-	margin: 0.85rem 0 0;
+	margin: 0.9rem 0 0;
 	font-size: 0.8rem;
 	color: #5a616f;
 }
 
 @media (min-width: 980px) {
-	.layout {
-		grid-template-columns: 1fr 0.95fr;
+	.teamGrid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 640px) and (max-width: 979px) {
+	.teamGrid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 
 @media (max-width: 639px) {
-	.layout {
-		grid-template-columns: 1fr;
-	}
-
-	.teamPanel,
-	.outcomePanel {
+	.teamGrid {
 		max-width: 26rem;
 		margin-inline: auto;
 		width: 100%;
+		grid-template-columns: 1fr;
 	}
 
-	.outcomeCard strong {
-		font-size: 1.2rem;
+	.heading h2 {
+		font-size: clamp(1.4rem, 8vw, 1.95rem);
 	}
 }
-

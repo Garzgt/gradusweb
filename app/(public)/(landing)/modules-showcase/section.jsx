@@ -12,7 +12,7 @@ export default function ModulesShowcaseSection() {
           <h2 id="module-showcase-title">Explore the systems behind day-to-day academic operations.</h2>
         </header>
 
-        <div className={`${styles.grid} gradus-stagger`} style={{ "--gradus-stagger-step": "80ms" }}>
+        <div className={`${styles.grid} gradus-stagger-flip`} style={{ "--gradus-stagger-step": "80ms" }}>
           {modules.map((module, index) => (
             <article className={styles.card} key={module.id} style={{ "--gradus-index": index }}>
               <div className={styles.iconTag}>{module.title.charAt(0)}</div>

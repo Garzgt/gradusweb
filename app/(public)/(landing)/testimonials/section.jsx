@@ -2,6 +2,27 @@
 import styles from "./section.module.css";
 import { getTestimonialContent } from "./services/testimonialService";
 
+function MemberMedia({ member }) {
+  if (member.imageSrc) {
+    return (
+      <Image
+        alt={member.imageAlt}
+        className={styles.memberImage}
+        fill
+        sizes="(max-width: 980px) 92vw, 22vw"
+        src={member.imageSrc}
+      />
+    );
+  }
+
+  return (
+    <div aria-hidden="true" className={styles.memberFallback}>
+      <span>{member.initials}</span>
+      <small>Formal portrait placeholder</small>
+    </div>
+  );
+}
+
 export default function TestimonialsSection() {
   const content = getTestimonialContent();
 
@@ -9,45 +30,28 @@ export default function TestimonialsSection() {
     <section aria-labelledby="team-section-title" className={styles.section} id="team">
       <div className={styles.container}>
         <header className={`${styles.heading} gradus-reveal`}>
-          <p className={styles.kicker}>Team And Campus Outcomes</p>
-          <h2 id="team-section-title">Built with accountable delivery and measurable academic impact.</h2>
+          <p className={styles.kicker}>{content.kicker}</p>
+          <h2 id="team-section-title">{content.heading}</h2>
+          <p className={styles.subtitle}>{content.subtitle}</p>
         </header>
 
-        <div className={styles.layout}>
-          <article className={`${styles.teamPanel} gradus-reveal-left`}>
-            <h3>Developer Team Showcase</h3>
-            <div className={`${styles.teamCards} gradus-stagger`} style={{ "--gradus-stagger-step": "90ms" }}>
-              {content.teamCards.map((card, index) => (
-                <div className={styles.teamCard} key={card.id} style={{ "--gradus-index": index }}>
-                  <div className={styles.teamMedia}>
-                    <Image alt={card.imageAlt} fill sizes="(max-width: 980px) 92vw, 22vw" src={card.imageSrc} />
-                  </div>
-                  <strong>{card.title}</strong>
-                  <p>{card.status}</p>
-                </div>
-              ))}
-            </div>
-          </article>
+        <div className={`${styles.teamGrid} gradus-stagger-photo`} style={{ "--gradus-stagger-step": "90ms" }}>
+          {content.teamMembers.map((member, index) => (
+            <article className={styles.memberCard} key={member.id} style={{ "--gradus-index": index }}>
+              <div className={styles.memberMedia}>
+                <MemberMedia member={member} />
+              </div>
 
-          <article className={`${styles.outcomePanel} gradus-reveal-right`}>
-            <h3>Operational Outcomes</h3>
-            <div className={styles.outcomeVisual}>
-              <Image
-                alt="Campus and product workflow visual"
-                fill
-                sizes="(max-width: 980px) 92vw, 34vw"
-                src="/images/landing-hero.jpg"
-              />
-            </div>
-            <div className={styles.outcomeGrid}>
-              {content.outcomeStats.map((stat) => (
-                <div className={styles.outcomeCard} key={stat.id}>
-                  <strong>{stat.metric}</strong>
-                  <p>{stat.label}</p>
+              <div className={styles.memberBody}>
+                <div className={styles.memberTags}>
+                  <span className={styles.memberUnit}>{member.unit}</span>
+                  <span className={styles.memberRole}>{member.role}</span>
                 </div>
-              ))}
-            </div>
-          </article>
+                <h3>{member.name}</h3>
+                <p>{member.responsibility}</p>
+              </div>
+            </article>
+          ))}
         </div>
 
         <p className={styles.complianceNote}>{content.complianceNote}</p>

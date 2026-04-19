@@ -1,12 +1,11 @@
-﻿const termOptions = ["1st Semester", "2nd Semester", "Summer Term"];
+﻿const termOptions = ["1st Semester", "2nd Semester"];
 const yearOptions = ["2025-2026", "2024-2025", "2023-2024"];
 const programOptions = [
-  "All Programs",
+  "All Departments",
   "BS Information Technology",
   "BS Computer Science",
   "BS Business Administration",
   "BSEd",
-  "BS Civil Engineering",
 ];
 
 const maskedNames = [
@@ -42,15 +41,7 @@ function getRecognitionLabel(rank) {
     return "President's Lister";
   }
 
-  if (rank <= 5) {
-    return "University Achiever";
-  }
-
-  if (rank <= 15) {
-    return "College Honor Roll";
-  }
-
-  return "Academic Distinction";
+  return "Dean's Lister";
 }
 
 function getProgramByRank(rank) {
@@ -59,7 +50,6 @@ function getProgramByRank(rank) {
     "BS Computer Science",
     "BS Business Administration",
     "BSEd",
-    "BS Civil Engineering",
   ];
 
   return programs[(rank - 1) % programs.length];

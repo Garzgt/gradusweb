@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import styles from "./section.module.css";
 
-const AUTO_ADVANCE_MS = 7000;
+const AUTO_ADVANCE_MS = 6200;
 
 const workflowSlides = [
   {
@@ -51,23 +51,19 @@ export default function HeroPreviewCarousel() {
       return undefined;
     }
 
-    const timer = window.setInterval(() => {
+    const timer = window.setTimeout(() => {
       setActiveIndex((current) => getWrappedIndex(current + 1));
     }, AUTO_ADVANCE_MS);
 
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
     };
-  }, [isPaused]);
+  }, [activeIndex, isPaused]);
 
   const activeSlide = workflowSlides[activeIndex];
 
   return (
-    <div
-      className={styles.previewImageWrap}
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-    >
+    <div className={styles.previewImageWrap}>
       <div className={styles.carouselViewport}>
         {workflowSlides.map((slide, index) => {
           const isActive = index === activeIndex;

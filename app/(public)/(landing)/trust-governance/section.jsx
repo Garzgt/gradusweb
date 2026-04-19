@@ -12,7 +12,7 @@ export default function TrustGovernanceSection() {
           <h2 id="trust-governance-title">Academic credibility backed by transparent controls.</h2>
         </header>
 
-        <div className={`${styles.grid} gradus-stagger`} style={{ "--gradus-stagger-step": "80ms" }}>
+        <div className={`${styles.grid} gradus-stagger-tilt`} style={{ "--gradus-stagger-step": "80ms" }}>
           {highlights.map((item, index) => (
             <article className={styles.card} key={item.id} style={{ "--gradus-index": index }}>
               <span aria-hidden="true" className={styles.icon}>

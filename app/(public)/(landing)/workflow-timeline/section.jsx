@@ -93,7 +93,7 @@ export default function WorkflowTimelineSection() {
           <h2 id="workflow-title">A four-step academic flow from planning to recognition.</h2>
         </header>
 
-        <ol className={`${styles.timeline} gradus-stagger`} style={{ "--gradus-stagger-step": "140ms" }}>
+        <ol className={`${styles.timeline} gradus-stagger-track`} style={{ "--gradus-stagger-step": "140ms" }}>
           {steps.map((step, index) => (
             <li className={styles.item} key={step.id} style={{ "--gradus-index": index }}>
               <span className={styles.marker}>{index + 1}</span>
