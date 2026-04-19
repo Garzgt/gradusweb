@@ -1,0 +1,194 @@
+.section {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 2.25rem 0;
+  background: #111;
+}
+
+.motionBackdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bg {
+  background: linear-gradient(
+    -60deg,
+    #800000 50%,
+    #ffd700 50%
+  );
+  opacity: 0.5;
+  position: absolute;
+  top: 0;
+  left: -50%;
+  right: -50%;
+  bottom: 0;
+  animation: stripeSlide 3s ease-in-out infinite alternate;
+}
+
+.bg2 {
+  animation-direction: alternate-reverse;
+  animation-duration: 4s;
+}
+
+.bg3 {
+  animation-duration: 5s;
+}
+
+.container {
+  width: min(var(--max-content-width), calc(100% - 2rem));
+  margin: 0 auto;
+  position: relative;
+  z-index: 2;
+  border-radius: clamp(0.9rem, 1.8vw, 1.25rem);
+  padding: clamp(1rem, 2.3vw, 1.55rem);
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  box-shadow: 0 0 1rem rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(1px);
+}
+
+.heading {
+  max-width: 70ch;
+}
+
+.kicker {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+  font-size: 0.74rem;
+  color: var(--brand-primary);
+}
+
+.heading h2 {
+  margin: 0.45rem 0 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(1.45rem, 2.2vw, 2.05rem);
+}
+
+.heading p {
+  margin: 0.62rem 0 0;
+  color: var(--text-secondary);
+}
+
+.metaRow {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.8rem;
+}
+
+.metaRow span {
+  border: 1px solid rgba(128, 0, 0, 0.25);
+  background: #fff0cc;
+  color: var(--brand-primary);
+  border-radius: 999px;
+  padding: 0.24rem 0.6rem;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.metaRow small {
+  color: #5a616f;
+  font-size: 0.78rem;
+}
+
+.logoGrid {
+  margin: 0.95rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.78rem;
+  grid-template-columns: repeat(auto-fit, minmax(8.8rem, 1fr));
+}
+
+.logoCard {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  padding: 0.7rem;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  text-align: center;
+  box-shadow: var(--shadow-card);
+  min-height: 100%;
+}
+
+.logoMedia {
+  position: relative;
+  inline-size: 4.6rem;
+  block-size: 4.6rem;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: #f5f6f9;
+  border: 1px solid #eceff4;
+}
+
+.logoImage {
+  object-fit: contain;
+  padding: 0.45rem;
+}
+
+.logoCard p {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #4f5564;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.emptyState {
+  margin-top: 1rem;
+  border: 1px dashed rgba(128, 0, 0, 0.35);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  padding: 0.95rem;
+}
+
+.emptyState p {
+  margin: 0;
+  color: var(--brand-primary);
+  font-weight: 700;
+}
+
+.emptyState small {
+  display: block;
+  margin-top: 0.22rem;
+  color: #5a616f;
+}
+
+@keyframes stripeSlide {
+  from {
+    transform: translateX(-25%);
+  }
+
+  to {
+    transform: translateX(25%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg {
+    animation: none;
+    transform: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .logoGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 0.9rem;
+  }
+
+  .logoCard {
+    max-width: 12rem;
+    margin-inline: auto;
+    width: 100%;
+  }
+}

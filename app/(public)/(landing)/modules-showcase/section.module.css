@@ -1,2 +1,100 @@
-﻿/* Placeholder styles */
+﻿.section {
+	padding: 2rem 0;
+}
+
+.container {
+	width: min(var(--max-content-width), calc(100% - 2rem));
+	margin: 0 auto;
+}
+
+.heading {
+	max-width: 67ch;
+}
+
+.kicker {
+	margin: 0;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	font-weight: 800;
+	font-size: 0.74rem;
+	color: var(--brand-primary);
+}
+
+.heading h2 {
+	margin: 0.45rem 0 0;
+	font-family: var(--font-display), Georgia, serif;
+	font-size: clamp(1.5rem, 2.2vw, 2.08rem);
+}
+
+.grid {
+	margin-top: 1.2rem;
+	display: grid;
+	gap: 0.85rem;
+	grid-template-columns: repeat(auto-fit, minmax(15.8rem, 1fr));
+}
+
+.card {
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+	background: linear-gradient(170deg, #ffffff, #f7f8fb);
+	padding: 1rem;
+	box-shadow: var(--shadow-card);
+	display: grid;
+	gap: 0.65rem;
+	align-content: start;
+	min-height: 100%;
+}
+
+.iconTag {
+	inline-size: 2rem;
+	block-size: 2rem;
+	border-radius: 0.6rem;
+	display: grid;
+	place-items: center;
+	background: var(--brand-primary);
+	color: var(--text-on-brand);
+	font-weight: 800;
+	font-size: 0.95rem;
+}
+
+.card h3 {
+	margin: 0;
+	font-family: var(--font-display), Georgia, serif;
+	font-size: 1.05rem;
+}
+
+.card p {
+	margin: 0;
+	color: var(--text-secondary);
+	font-size: 0.9rem;
+}
+
+.card ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: grid;
+	gap: 0.42rem;
+}
+
+.card li {
+	border: 1px solid rgba(128, 0, 0, 0.1);
+	border-radius: var(--radius-sm);
+	padding: 0.42rem 0.55rem;
+	background: rgba(255, 255, 255, 0.85);
+	font-size: 0.81rem;
+	color: #4f5564;
+}
+
+@media (max-width: 639px) {
+	.grid {
+		grid-template-columns: 1fr;
+	}
+
+	.card {
+		max-width: 26rem;
+		margin-inline: auto;
+		width: 100%;
+	}
+}
 

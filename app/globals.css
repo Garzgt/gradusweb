@@ -1,1 +1,86 @@
 @import "tailwindcss";
+
+:root {
+	--bg-page: #ffffff;
+	--bg-surface: #f8f9fa;
+	--bg-soft: #f3f3f3;
+	--bg-hero-overlay: rgba(44, 46, 54, 0.55);
+
+	--text-primary: #2c2e36;
+	--text-secondary: #666666;
+	--text-on-brand: #ffffff;
+	--text-on-accent: #2c2e36;
+
+	--brand-primary: #800000;
+	--brand-primary-hover: #660000;
+	--brand-primary-active: #920003;
+
+	--accent-primary: #ffb400;
+	--accent-primary-hover: #cc9000;
+	--accent-soft: #fff0cc;
+
+	--border-default: #dee2e6;
+	--border-strong: #b7b7b7;
+
+	--focus-ring: #ffb400;
+	--focus-ring-offset: #2c2e36;
+
+	--shadow-soft: 0 18px 38px rgba(44, 46, 54, 0.08);
+	--shadow-card: 0 10px 30px rgba(36, 38, 45, 0.08);
+
+	--radius-xs: 0.5rem;
+	--radius-sm: 0.75rem;
+	--radius-md: 1rem;
+	--radius-lg: 1.4rem;
+	--radius-xl: 1.9rem;
+
+	--max-content-width: 1160px;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html {
+	scroll-behavior: smooth;
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+	font-family: var(--font-body), Arial, Helvetica, sans-serif;
+	color: var(--text-primary);
+	background:
+		radial-gradient(circle at 0% 0%, rgba(255, 180, 0, 0.08), transparent 40%),
+		radial-gradient(circle at 100% 0%, rgba(128, 0, 0, 0.07), transparent 45%),
+		var(--bg-page);
+	line-height: 1.6;
+	text-rendering: optimizeLegibility;
+}
+
+a {
+	color: inherit;
+	text-decoration: none;
+}
+
+img,
+svg {
+	display: block;
+	max-width: 100%;
+}
+
+:focus-visible {
+	outline: 3px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

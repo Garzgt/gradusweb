@@ -1,2 +1,80 @@
-﻿/* Placeholder styles */
+﻿.section {
+	padding: 2.1rem 0 2.4rem;
+}
+
+.container {
+	width: min(var(--max-content-width), calc(100% - 2rem));
+	margin: 0 auto;
+	border-radius: var(--radius-xl);
+	background:
+		radial-gradient(circle at 0% 0%, rgba(255, 180, 0, 0.35), transparent 46%),
+		linear-gradient(130deg, #800000, #5f0000);
+	color: #ffffff;
+	padding: 1.4rem 1.1rem;
+}
+
+.container h2 {
+	margin: 0;
+	font-family: var(--font-display), Georgia, serif;
+	font-size: clamp(1.4rem, 2.1vw, 2rem);
+	max-width: 24ch;
+}
+
+.container p {
+	margin: 0.62rem 0 0;
+	color: rgba(255, 255, 255, 0.9);
+	max-width: 60ch;
+}
+
+.actions {
+	margin-top: 1rem;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.64rem;
+}
+
+.actionButton {
+	border-radius: 999px;
+	border: 1px solid transparent;
+	padding: 0.68rem 1.02rem;
+	font-size: 0.84rem;
+	font-weight: 700;
+	transition: transform 180ms ease, background-color 180ms ease;
+}
+
+.actionButton:hover,
+.actionButton:focus-visible {
+	transform: translateY(-2px);
+}
+
+.actionPrimary {
+	background: #ffffff;
+	color: var(--brand-primary);
+}
+
+.actionPrimary:hover,
+.actionPrimary:focus-visible {
+	background: #f4f6fb;
+}
+
+.actionSecondary {
+	background: var(--accent-primary);
+	color: var(--text-on-accent);
+}
+
+.actionSecondary:hover,
+.actionSecondary:focus-visible {
+	background: var(--accent-primary-hover);
+}
+
+.actionOutline {
+	background: transparent;
+	border-color: rgba(255, 255, 255, 0.45);
+	color: #ffffff;
+}
+
+.actionOutline:hover,
+.actionOutline:focus-visible {
+	background: rgba(255, 255, 255, 0.1);
+}
 
