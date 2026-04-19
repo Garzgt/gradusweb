@@ -26,7 +26,7 @@ export default function PublicAchieversSection() {
   return (
     <section aria-labelledby="public-achievers-title" className={styles.section} id="achievers">
       <div className={styles.container}>
-        <header className={styles.heading}>
+        <header className={`${styles.heading} gradus-reveal`}>
           <p className={styles.kicker}>Public Academic Achievers</p>
           <h2 id="public-achievers-title">Policy-safe recognition highlights for published outcomes.</h2>
         </header>
@@ -82,9 +82,9 @@ export default function PublicAchieversSection() {
           <p>Updated: {data.updatedAt}</p>
         </div>
 
-        <div className={styles.topThreeGrid}>
-          {topThree.map((achiever) => (
-            <article className={styles.topCard} key={achiever.achieverId}>
+        <div className={`${styles.topThreeGrid} gradus-stagger`} style={{ "--gradus-stagger-step": "120ms" }}>
+          {topThree.map((achiever, index) => (
+            <article className={styles.topCard} key={achiever.achieverId} style={{ "--gradus-index": index }}>
               <span className={`${styles.rankBadge} ${getRankClass(achiever.rank)}`}>
                 {achiever.rank === 1 ? "1st" : achiever.rank === 2 ? "2nd" : "3rd"}
               </span>

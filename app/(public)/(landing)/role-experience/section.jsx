@@ -7,14 +7,14 @@ export default function RoleExperienceSection() {
   return (
     <section aria-labelledby="role-experience-title" className={styles.section} id="roles">
       <div className={styles.container}>
-        <header className={styles.heading}>
+        <header className={`${styles.heading} gradus-reveal`}>
           <p className={styles.kicker}>Role-Based Experience</p>
           <h2 id="role-experience-title">Every user gets clear access boundaries and workflow ownership.</h2>
         </header>
 
-        <div className={styles.grid}>
-          {roles.map((role) => (
-            <article className={styles.card} key={role.id}>
+        <div className={`${styles.grid} gradus-stagger`} style={{ "--gradus-stagger-step": "90ms" }}>
+          {roles.map((role, index) => (
+            <article className={styles.card} key={role.id} style={{ "--gradus-index": index }}>
               <h3>{role.title}</h3>
 
               <div className={styles.column}>

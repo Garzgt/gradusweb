@@ -22,7 +22,7 @@ export default function PlatformAccessSection() {
   return (
     <section aria-labelledby="platform-access-title" className={styles.section}>
       <div className={styles.container}>
-        <header className={styles.heading}>
+        <header className={`${styles.heading} gradus-reveal`}>
           <p className={styles.kicker}>Platform Access Hub</p>
           <h2 id="platform-access-title">Open GRADUS from the platform that fits each role.</h2>
           <p>
@@ -31,9 +31,9 @@ export default function PlatformAccessSection() {
           </p>
         </header>
 
-        <div className={styles.grid}>
-          {cards.map((card) => (
-            <article className={styles.card} key={card.id}>
+        <div className={`${styles.grid} gradus-stagger`} style={{ "--gradus-stagger-step": "110ms" }}>
+          {cards.map((card, index) => (
+            <article className={styles.card} key={card.id} style={{ "--gradus-index": index }}>
               <div className={styles.cardMedia}>
                 <Image
                   alt={card.imageAlt}

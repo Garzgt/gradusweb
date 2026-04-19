@@ -223,6 +223,17 @@
 	align-items: center;
 	gap: 0.75rem;
 	margin-right: auto;
+	transition: transform 240ms ease;
+}
+
+.brand:hover,
+.brand:focus-visible {
+	transform: translateY(-1px);
+}
+
+.brand:hover .brandMark,
+.brand:focus-visible .brandMark {
+	transform: rotate(-6deg) scale(1.05);
 }
 
 .brandMark {
@@ -235,6 +246,8 @@
 	color: var(--text-on-brand);
 	font-weight: 800;
 	padding: 0.16rem;
+	box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+	transition: transform 320ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 .brandMarkImage {
@@ -285,16 +298,38 @@
 }
 
 .navDesktop a {
+	position: relative;
 	color: #fff8eb;
 	font-weight: 600;
 	font-size: 0.9rem;
-	transition: color 180ms ease;
+	transition: color 180ms ease, transform 180ms ease;
 	white-space: nowrap;
+	padding: 0.2rem 0;
+}
+
+.navDesktop a::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: -4px;
+	height: 2px;
+	background: linear-gradient(90deg, var(--accent-primary), #ffcd4a);
+	border-radius: 999px;
+	transform: scaleX(0);
+	transform-origin: center;
+	transition: transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
 .navDesktop a:hover,
 .navDesktop a:focus-visible {
-	color: var(--accent-primary-hover);
+	color: #ffcd4a;
+	transform: translateY(-1px);
+}
+
+.navDesktop a:hover::after,
+.navDesktop a:focus-visible::after {
+	transform: scaleX(1);
 }
 
 .headerActionsDesktop {
@@ -370,6 +405,14 @@
 	font-size: 0.82rem;
 	color: #ffffff;
 	background: rgba(255, 255, 255, 0.12);
+	transition: background-color 200ms ease, transform 200ms ease, border-color 200ms ease;
+}
+
+.mobileMenuButton:hover,
+.mobileMenu[open] .mobileMenuButton {
+	background: rgba(255, 255, 255, 0.22);
+	border-color: rgba(255, 205, 74, 0.7);
+	transform: translateY(-1px);
 }
 
 .mobileMenuButton::-webkit-details-marker {
@@ -384,10 +427,24 @@
 	border: 1px solid rgba(128, 0, 0, 0.35);
 	border-radius: var(--radius-md);
 	background: #ffffff;
-	box-shadow: var(--shadow-card);
+	box-shadow: 0 16px 32px rgba(36, 38, 45, 0.18);
 	padding: 0.95rem;
 	display: grid;
 	gap: 0.95rem;
+	transform-origin: top right;
+	animation: mobilePanelIn 260ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes mobilePanelIn {
+	from {
+		opacity: 0;
+		transform: translateY(-6px) scale(0.98);
+	}
+
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
 }
 
 .mobileMenuPanel nav {
@@ -396,16 +453,19 @@
 }
 
 .mobileMenuPanel nav a {
-	padding: 0.42rem 0.55rem;
+	padding: 0.5rem 0.62rem;
 	border-radius: var(--radius-sm);
 	font-weight: 600;
-	font-size: 0.9rem;
+	font-size: 0.95rem;
 	color: #2c2e36;
+	transition: background-color 180ms ease, color 180ms ease, padding-left 180ms ease;
 }
 
 .mobileMenuPanel nav a:hover,
 .mobileMenuPanel nav a:focus-visible {
 	background: var(--bg-surface);
+	color: var(--brand-primary);
+	padding-left: 0.92rem;
 }
 
 .main {
@@ -431,10 +491,14 @@
 	right: 0;
 	bottom: 0;
 	z-index: 70;
-	background: rgba(255, 255, 255, 0.95);
+	background: rgba(255, 255, 255, 0.96);
 	border-top: 1px solid var(--border-default);
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
+	box-shadow: 0 -8px 22px rgba(20, 20, 30, 0.12);
+	backdrop-filter: blur(8px);
+	animation: mobileBarRise 620ms cubic-bezier(0.22, 0.61, 0.36, 1) 250ms both;
+	padding-bottom: env(safe-area-inset-bottom, 0);
 }
 
 .mobileQuickActions a {
@@ -443,10 +507,32 @@
 	place-items: center;
 	padding: 0.34rem 0.28rem;
 	text-align: center;
-	font-size: 0.7rem;
+	font-size: 0.72rem;
 	font-weight: 700;
 	line-height: 1.16;
 	white-space: normal;
+	transition: filter 180ms ease, transform 180ms ease;
+}
+
+.mobileQuickActions a:hover,
+.mobileQuickActions a:focus-visible {
+	filter: brightness(1.08);
+}
+
+.mobileQuickActions a:active {
+	transform: scale(0.97);
+}
+
+@keyframes mobileBarRise {
+	from {
+		transform: translateY(100%);
+		opacity: 0;
+	}
+
+	to {
+		transform: translateY(0);
+		opacity: 1;
+	}
 }
 
 .mobileQuickActions a:nth-child(1) {

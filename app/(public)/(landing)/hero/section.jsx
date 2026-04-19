@@ -29,31 +29,38 @@ export default function HeroSection() {
 
       <div className={styles.container}>
         <div className={styles.copyColumn}>
-          <p className={styles.eyebrow}>{content.eyebrow}</p>
-          <h1 id="hero-title">{content.title}</h1>
-          <p className={styles.description}>{content.description}</p>
+          <p className={`${styles.eyebrow} gradus-reveal`}>{content.eyebrow}</p>
+          <h1 className="gradus-reveal" id="hero-title" style={{ "--gradus-delay": "80ms" }}>
+            {content.title}
+          </h1>
+          <p className={`${styles.description} gradus-reveal`} style={{ "--gradus-delay": "160ms" }}>
+            {content.description}
+          </p>
 
-          <div className={styles.actions}>
-            {content.actions.map((action) => (
+          <div className={`${styles.actions} gradus-reveal`} style={{ "--gradus-delay": "240ms" }}>
+            {content.actions.map((action, index) => (
               <a
                 className={`${styles.actionButton} ${getActionClass(action.variant)}`}
                 href={action.href}
                 key={action.label}
+                style={{ "--gradus-delay": `${260 + index * 70}ms` }}
               >
                 {action.label}
               </a>
             ))}
           </div>
 
-          <ul className={styles.tagList}>
-            {content.highlightTags.map((tag) => (
-              <li key={tag}>{tag}</li>
+          <ul className={`${styles.tagList} gradus-stagger`} style={{ "--gradus-stagger-step": "70ms" }}>
+            {content.highlightTags.map((tag, index) => (
+              <li key={tag} style={{ "--gradus-index": index }}>
+                {tag}
+              </li>
             ))}
           </ul>
 
-          <div className={styles.statsGrid}>
-            {content.stats.map((stat) => (
-              <article key={stat.label}>
+          <div className={`${styles.statsGrid} gradus-stagger`} style={{ "--gradus-stagger-step": "110ms" }}>
+            {content.stats.map((stat, index) => (
+              <article key={stat.label} style={{ "--gradus-index": index }}>
                 <strong>{stat.value}</strong>
                 <span>{stat.label}</span>
               </article>
@@ -61,7 +68,7 @@ export default function HeroSection() {
           </div>
         </div>
 
-        <aside aria-label="GRADUS workflow preview" className={styles.previewColumn}>
+        <aside aria-label="GRADUS workflow preview" className={`${styles.previewColumn} gradus-reveal-right`} style={{ "--gradus-delay": "200ms" }}>
           <div className={styles.previewSurface}>
             <header>
               <p>Live Academic Workflow</p>

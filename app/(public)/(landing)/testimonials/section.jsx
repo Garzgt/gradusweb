@@ -8,17 +8,17 @@ export default function TestimonialsSection() {
   return (
     <section aria-labelledby="team-section-title" className={styles.section} id="team">
       <div className={styles.container}>
-        <header className={styles.heading}>
+        <header className={`${styles.heading} gradus-reveal`}>
           <p className={styles.kicker}>Team And Campus Outcomes</p>
           <h2 id="team-section-title">Built with accountable delivery and measurable academic impact.</h2>
         </header>
 
         <div className={styles.layout}>
-          <article className={styles.teamPanel}>
+          <article className={`${styles.teamPanel} gradus-reveal-left`}>
             <h3>Developer Team Showcase</h3>
-            <div className={styles.teamCards}>
-              {content.teamCards.map((card) => (
-                <div className={styles.teamCard} key={card.id}>
+            <div className={`${styles.teamCards} gradus-stagger`} style={{ "--gradus-stagger-step": "90ms" }}>
+              {content.teamCards.map((card, index) => (
+                <div className={styles.teamCard} key={card.id} style={{ "--gradus-index": index }}>
                   <div className={styles.teamMedia}>
                     <Image alt={card.imageAlt} fill sizes="(max-width: 980px) 92vw, 22vw" src={card.imageSrc} />
                   </div>
@@ -29,7 +29,7 @@ export default function TestimonialsSection() {
             </div>
           </article>
 
-          <article className={styles.outcomePanel}>
+          <article className={`${styles.outcomePanel} gradus-reveal-right`}>
             <h3>Operational Outcomes</h3>
             <div className={styles.outcomeVisual}>
               <Image

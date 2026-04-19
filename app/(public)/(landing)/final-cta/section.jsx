@@ -18,7 +18,9 @@ export default function FinalCtaSection() {
 
   return (
     <section aria-labelledby="final-cta-title" className={styles.section}>
-      <div className={styles.container}>
+      <div className={`${styles.container} gradus-reveal-zoom`}>
+        <span aria-hidden="true" className={styles.orbA} />
+        <span aria-hidden="true" className={styles.orbB} />
         <h2 id="final-cta-title">{content.headline}</h2>
         <p>{content.supportingText}</p>
 

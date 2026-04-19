@@ -61,11 +61,13 @@
 .timeline::before {
 	content: "";
 	position: absolute;
-	left: 0.45rem;
+	left: 0.7rem;
 	top: 0.2rem;
 	bottom: 0.2rem;
 	width: 3px;
 	background: linear-gradient(#ffd56c, #ffb400);
+	border-radius: 999px;
+	opacity: 0.92;
 }
 
 .item {
@@ -76,27 +78,56 @@
 }
 
 .marker {
-	inline-size: 1.1rem;
-	block-size: 1.1rem;
+	inline-size: 1.6rem;
+	block-size: 1.6rem;
 	border-radius: 999px;
-	margin-top: 0.7rem;
-	background: var(--accent-primary);
+	margin-top: 0.55rem;
+	background: linear-gradient(135deg, var(--accent-primary), #ffcd4a);
 	border: 3px solid rgba(255, 255, 255, 0.98);
-	box-shadow: 0 0 0 1px rgba(128, 0, 0, 0.38);
+	box-shadow: 0 0 0 1px rgba(128, 0, 0, 0.38), 0 0 0 0 rgba(255, 180, 0, 0.55);
 	display: grid;
 	place-items: center;
-	font-size: 0.68rem;
+	font-size: 0.82rem;
 	font-weight: 800;
 	color: var(--text-on-accent);
+	animation: markerGlow 2.6s ease-out infinite;
 }
 
 .card {
-	background: rgba(255, 255, 255, 0.9);
+	background: rgba(255, 255, 255, 0.92);
 	border: 1px solid rgba(255, 255, 255, 0.74);
 	border-radius: var(--radius-lg);
 	box-shadow: 0 12px 28px rgba(24, 15, 15, 0.22);
 	padding: 1rem;
 	backdrop-filter: blur(2px);
+	transition: transform 320ms cubic-bezier(0.22, 0.61, 0.36, 1),
+		box-shadow 320ms ease,
+		background-color 320ms ease;
+}
+
+.item:hover .card,
+.item:focus-within .card {
+	transform: translateY(-4px);
+	background: #ffffff;
+	box-shadow: 0 20px 36px rgba(24, 15, 15, 0.34);
+}
+
+.item:hover .marker,
+.item:focus-within .marker {
+	animation: none;
+	box-shadow: 0 0 0 1px rgba(128, 0, 0, 0.38), 0 0 0 8px rgba(255, 180, 0, 0.3);
+	transform: scale(1.08);
+}
+
+@keyframes markerGlow {
+	0%,
+	100% {
+		box-shadow: 0 0 0 1px rgba(128, 0, 0, 0.38), 0 0 0 0 rgba(255, 180, 0, 0.55);
+	}
+
+	50% {
+		box-shadow: 0 0 0 1px rgba(128, 0, 0, 0.38), 0 0 0 10px rgba(255, 180, 0, 0);
+	}
 }
 
 .card h3 {

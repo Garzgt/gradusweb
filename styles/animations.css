@@ -1,1 +1,232 @@
-/* Placeholder styles */
+/* GRADUS landing page — scroll-triggered motion.
+   JS (IntersectionObserver) adds .is-visible when element enters viewport.
+   Browsers supporting animation-timeline:view() use native scroll-driven instead.
+   All motion collapses under prefers-reduced-motion. */
+
+@keyframes gradus-fade-in-up {
+	from {
+		opacity: 0;
+		transform: translate3d(0, 28px, 0);
+	}
+	to {
+		opacity: 1;
+		transform: translate3d(0, 0, 0);
+	}
+}
+
+@keyframes gradus-fade-in {
+	from { opacity: 0; }
+	to   { opacity: 1; }
+}
+
+@keyframes gradus-slide-in-left {
+	from {
+		opacity: 0;
+		transform: translate3d(-36px, 0, 0);
+	}
+	to {
+		opacity: 1;
+		transform: translate3d(0, 0, 0);
+	}
+}
+
+@keyframes gradus-slide-in-right {
+	from {
+		opacity: 0;
+		transform: translate3d(36px, 0, 0);
+	}
+	to {
+		opacity: 1;
+		transform: translate3d(0, 0, 0);
+	}
+}
+
+@keyframes gradus-zoom-in {
+	from {
+		opacity: 0;
+		transform: scale(0.94);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+@keyframes gradus-float-soft {
+	0%, 100% { transform: translate3d(0, 0, 0); }
+	50%       { transform: translate3d(0, -10px, 0); }
+}
+
+@keyframes gradus-pulse-ring {
+	0%   { box-shadow: 0 0 0 0 rgba(255, 180, 0, 0.55); }
+	70%  { box-shadow: 0 0 0 14px rgba(255, 180, 0, 0); }
+	100% { box-shadow: 0 0 0 0 rgba(255, 180, 0, 0); }
+}
+
+@keyframes gradus-shimmer {
+	0%   { background-position: -160% 0; }
+	100% { background-position: 260% 0; }
+}
+
+@keyframes gradus-gradient-pan {
+	0%, 100% { background-position: 0% 50%; }
+	50%       { background-position: 100% 50%; }
+}
+
+@keyframes gradus-tilt {
+	0%, 100% { transform: rotate(-0.6deg); }
+	50%       { transform: rotate(0.6deg); }
+}
+
+/* ─── Initial hidden state (both JS-path and native-scroll-driven path) ─── */
+
+.gradus-reveal,
+.gradus-reveal-left,
+.gradus-reveal-right,
+.gradus-reveal-zoom {
+	opacity: 0;
+	will-change: opacity, transform;
+}
+
+.gradus-reveal       { transform: translate3d(0, 28px, 0); }
+.gradus-reveal-left  { transform: translate3d(-36px, 0, 0); }
+.gradus-reveal-right { transform: translate3d(36px, 0, 0); }
+.gradus-reveal-zoom  { transform: scale(0.94); }
+
+/* ─── JS path: IntersectionObserver adds .is-visible ─── */
+
+.gradus-reveal.is-visible {
+	animation: gradus-fade-in-up 720ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+	animation-delay: var(--gradus-delay, 0ms);
+}
+
+.gradus-reveal-left.is-visible {
+	animation: gradus-slide-in-left 720ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+	animation-delay: var(--gradus-delay, 0ms);
+}
+
+.gradus-reveal-right.is-visible {
+	animation: gradus-slide-in-right 720ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+	animation-delay: var(--gradus-delay, 0ms);
+}
+
+.gradus-reveal-zoom.is-visible {
+	animation: gradus-zoom-in 720ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+	animation-delay: var(--gradus-delay, 0ms);
+}
+
+/* ─── Stagger children ─── */
+
+.gradus-stagger > * {
+	opacity: 0;
+	transform: translate3d(0, 20px, 0);
+	will-change: opacity, transform;
+}
+
+.gradus-stagger.is-visible > * {
+	animation: gradus-fade-in-up 620ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+	animation-delay: calc(var(--gradus-stagger-step, 90ms) * var(--gradus-index, 0));
+}
+
+/* ─── Native scroll-driven override (Chrome/Edge 115+) ─── */
+
+@supports (animation-timeline: view()) {
+	.gradus-reveal {
+		transform: none;
+		animation: gradus-fade-in-up 720ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+		animation-timeline: view();
+		animation-range: entry 4% cover 28%;
+	}
+
+	.gradus-reveal-left {
+		transform: none;
+		animation: gradus-slide-in-left 720ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+		animation-timeline: view();
+		animation-range: entry 4% cover 28%;
+	}
+
+	.gradus-reveal-right {
+		transform: none;
+		animation: gradus-slide-in-right 720ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+		animation-timeline: view();
+		animation-range: entry 4% cover 28%;
+	}
+
+	.gradus-reveal-zoom {
+		transform: none;
+		animation: gradus-zoom-in 720ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+		animation-timeline: view();
+		animation-range: entry 4% cover 28%;
+	}
+
+	.gradus-stagger > * {
+		transform: none;
+		animation: gradus-fade-in-up 620ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+		animation-timeline: view();
+		animation-range: entry 2% cover 26%;
+		animation-delay: calc(var(--gradus-stagger-step, 90ms) * var(--gradus-index, 0));
+	}
+}
+
+/* ─── Continuous / decorative animations ─── */
+
+.gradus-float {
+	animation: gradus-float-soft 6s ease-in-out infinite;
+}
+
+.gradus-tilt {
+	animation: gradus-tilt 7s ease-in-out infinite;
+	transform-origin: center;
+}
+
+.gradus-pulse {
+	animation: gradus-pulse-ring 2.4s ease-out infinite;
+}
+
+.gradus-gradient-pan {
+	background-size: 220% 220%;
+	animation: gradus-gradient-pan 14s ease-in-out infinite;
+}
+
+.gradus-shimmer-text {
+	background: linear-gradient(
+		100deg,
+		currentColor 0%,
+		currentColor 40%,
+		rgba(255, 215, 120, 0.9) 50%,
+		currentColor 60%,
+		currentColor 100%
+	);
+	background-size: 200% 100%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+	animation: gradus-shimmer 5.2s linear infinite;
+}
+
+/* ─── Respect motion preferences ─── */
+
+@media (prefers-reduced-motion: reduce) {
+	.gradus-reveal,
+	.gradus-reveal-left,
+	.gradus-reveal-right,
+	.gradus-reveal-zoom,
+	.gradus-stagger > * {
+		animation: none !important;
+		opacity: 1 !important;
+		transform: none !important;
+	}
+
+	.gradus-float,
+	.gradus-tilt,
+	.gradus-pulse,
+	.gradus-gradient-pan,
+	.gradus-shimmer-text {
+		animation: none !important;
+	}
+
+	.gradus-shimmer-text {
+		-webkit-text-fill-color: currentColor;
+		background: none;
+	}
+}

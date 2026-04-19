@@ -14,7 +14,7 @@ export default async function DepartmentLogosSection() {
       </div>
 
       <div className={styles.container}>
-        <header className={styles.heading}>
+        <header className={`${styles.heading} gradus-reveal`}>
           <p className={styles.kicker}>Campus Departments</p>
           <h2 id="departments-title">Departments currently represented in the campus ecosystem.</h2>
           <p>Each logo below represents a department workflow supported by GRADUS.</p>
@@ -27,9 +27,9 @@ export default async function DepartmentLogosSection() {
               <small>Updates automatically when new logo files are added.</small>
             </div>
 
-            <ul className={styles.logoGrid}>
-              {logos.map((logo) => (
-                <li className={styles.logoCard} key={logo.id}>
+            <ul className={`${styles.logoGrid} gradus-stagger`} style={{ "--gradus-stagger-step": "60ms" }}>
+              {logos.map((logo, index) => (
+                <li className={styles.logoCard} key={logo.id} style={{ "--gradus-index": index }}>
                   <div className={styles.logoMedia}>
                     <Image
                       alt={`${logo.name} department logo`}

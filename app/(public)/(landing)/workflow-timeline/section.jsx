@@ -88,14 +88,14 @@ export default function WorkflowTimelineSection() {
       ref={sectionRef}
     >
       <div className={styles.container}>
-        <header className={styles.heading}>
+        <header className={`${styles.heading} gradus-reveal`}>
           <p className={styles.kicker}>How GRADUS Works</p>
           <h2 id="workflow-title">A four-step academic flow from planning to recognition.</h2>
         </header>
 
-        <ol className={styles.timeline}>
+        <ol className={`${styles.timeline} gradus-stagger`} style={{ "--gradus-stagger-step": "140ms" }}>
           {steps.map((step, index) => (
-            <li className={styles.item} key={step.id}>
+            <li className={styles.item} key={step.id} style={{ "--gradus-index": index }}>
               <span className={styles.marker}>{index + 1}</span>
               <div className={styles.card}>
                 <h3>{step.title}</h3>
