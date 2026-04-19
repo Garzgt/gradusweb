@@ -1,5 +1,19 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Supabase Setup
+
+1. Copy `.env.example` to `.env.local`.
+2. Fill these values from your Supabase project settings:
+	- `NEXT_PUBLIC_SUPABASE_URL`
+	- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+	- `SUPABASE_SERVICE_ROLE_KEY`
+3. Restart the dev server after updating environment variables.
+
+Connection helpers are ready here:
+
+- `lib/supabaseClient.js` for browser/client usage
+- `lib/supabaseAdmin.js` for server/API usage only
+
 ## Getting Started
 
 First, run the development server:
