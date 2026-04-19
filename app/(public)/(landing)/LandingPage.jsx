@@ -50,9 +50,15 @@ export default function LandingPage() {
   return (
     <div className={styles.page}>
       <div aria-hidden="true" className={styles.entryPreloader}>
-        <div className={styles.entryPreloaderBar}>
-          <span />
+        <div className={styles.entryPreloaderScene}>
+          <span className={`${styles.entryDoor} ${styles.entryDoorLeft}`}>
+            <span className={`${styles.entryDoorHandle} ${styles.entryDoorHandleLeft}`} />
+          </span>
+          <span className={`${styles.entryDoor} ${styles.entryDoorRight}`}>
+            <span className={`${styles.entryDoorHandle} ${styles.entryDoorHandleRight}`} />
+          </span>
         </div>
+
         <div className={styles.entryPreloaderCenter}>
           <span className={styles.entryPreloaderLogoWrap}>
             <Image
@@ -63,7 +69,15 @@ export default function LandingPage() {
               width={62}
             />
           </span>
-          <p>Loading GRADUS experience</p>
+          <p>Opening GRADUS Campus Portal</p>
+          <span className={styles.entryLoadingTrack}>
+            <span className={styles.entryLoadingFill} />
+          </span>
+          <span className={styles.entryLoadingDots}>
+            <span />
+            <span />
+            <span />
+          </span>
         </div>
       </div>
 
