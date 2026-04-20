@@ -197,6 +197,42 @@
 }
 
 @media (max-width: 639px) {
+  .section {
+    padding: 1.85rem 0;
+  }
+
+  .container {
+    width: min(var(--max-content-width), calc(100% - 1.25rem));
+    padding: 0.95rem;
+  }
+
+  .heading {
+    max-width: none;
+    text-align: center;
+  }
+
+  .heading h2 {
+    font-size: clamp(1.2rem, 6.2vw, 1.55rem);
+    line-height: 1.24;
+    text-wrap: balance;
+  }
+
+  .heading p {
+    max-width: 34ch;
+    margin-inline: auto;
+    line-height: 1.42;
+    font-size: 0.91rem;
+  }
+
+  .metaRow {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .metaRow small {
+    width: 100%;
+  }
+
   .logoGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     margin-top: 0.9rem;
@@ -206,6 +242,12 @@
     max-width: 12rem;
     margin-inline: auto;
     width: 100%;
+  }
+}
+
+@media (max-width: 390px) {
+  .heading h2 {
+    font-size: 1.12rem;
   }
 }
 

@@ -189,6 +189,46 @@
 	background: rgba(255, 255, 255, 0.1);
 }
 
+@media (max-width: 639px) {
+	.container {
+		padding: 1.35rem 1rem 1.15rem;
+	}
+
+	.container h2 {
+		max-width: none;
+		font-size: clamp(1.24rem, 5.4vw, 1.55rem);
+		line-height: 1.24;
+		text-wrap: balance;
+	}
+
+	.container p {
+		max-width: 36ch;
+		line-height: 1.42;
+	}
+
+	.actions {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.58rem;
+	}
+
+	.actionButton {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		inline-size: 100%;
+		padding: 0.72rem 0.64rem;
+		min-block-size: 3rem;
+		font-size: 0.8rem;
+		line-height: 1.2;
+	}
+
+	.actions .actionButton:last-child {
+		grid-column: 1 / -1;
+	}
+}
+
 @media (min-width: 960px) {
 	.container h2,
 	.container p {

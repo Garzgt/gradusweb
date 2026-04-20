@@ -6,6 +6,8 @@ This document defines the technology stack used by GRADUS and the implementation
 
 - Framework: Next.js 16.2.1 (App Router)
 - UI runtime: React (via Next.js)
+- Mobile app framework: React Native (Expo)
+- Mobile portal integration: React Native WebView
 - Backend database: Supabase PostgreSQL
 - Realtime layer: Supabase Realtime channels/subscriptions
 - Authentication: Google Sign-In only

@@ -1,0 +1,167 @@
+BSIT CAPSTONE PROJECT: CONCEPT PAPER
+
+Title
+GRADUS: An Academic Governance Platform for Scheduling, Grading, Progress Tracking, and Recognition at Pampanga State University - Sto. Tomas Campus
+
+Introduction
+Academic operations at Pampanga State University - Sto. Tomas Campus involve many interconnected activities, but these activities are often managed through separate manual processes. Schedule planning, enrollment verification, grade consolidation, and recognition checking may be done by different offices with different tools, which slows down decision-making and creates room for inconsistencies.
+
+In schedule preparation, administrators must manually align teacher assignments, room constraints, section demand, and time-slot availability. This setup can produce overlapping teacher loads, room conflicts, and repeated revisions before final release. When schedule publication is delayed or unstable, enrollment and class operations are affected immediately.
+
+Enrollment workflows are also complex, especially for irregular students. Their evaluation requires checking prerequisites, curriculum progression, retake conditions, section availability, and time conflicts across offerings. Without a governed platform, this process becomes repetitive, heavily dependent on manual validation, and vulnerable to inconsistent decisions.
+
+On the grading side, teachers may compute grades correctly in spreadsheets, but governance issues remain when grade status transitions, student visibility rules, and compliance checks are not managed in one system. Academic recognition adds another layer of complexity because regular standing, full load, and grade thresholds must be validated consistently and fairly.
+
+GRADUS is proposed to address these gaps through a policy-aligned platform that unifies scheduling, enrollment, grading, progress tracking, and recognition in one governed workflow. The intent is not only automation, but also stronger consistency, traceability, and accountability in campus academic operations.
+
+Project Purpose
+This project aims to design and implement GRADUS as an academic governance platform that supports policy-driven decision-making across core academic workflows. The system is intended to reduce manual workload, improve record consistency, and provide clear operational controls for administrators, teachers, and students.
+
+Specifically, GRADUS is designed to ensure that schedule publication, enrollment execution, grade visibility, and recognition decisions follow explicit institutional rules. By centralizing these workflows, the system is expected to provide faster processing, clearer accountability, and more reliable academic outputs.
+
+Research Objectives
+General Objective:
+To develop and evaluate a rule-based academic governance platform that integrates scheduling, enrollment, grading, progress tracking, and recognition workflows for PSU Sto. Tomas Campus.
+
+Specific Objectives:
+1. Develop a deterministic scheduling workflow that prevents teacher, section, and venue conflicts before publication.
+2. Implement role-based access and institutional authentication controls for secure academic transactions.
+3. Build a standing evaluation workflow that classifies students as regular, irregular, or fresh based on defined institutional rules.
+4. Implement regular enrollment processing through LOI approval and published-schedule gating.
+5. Implement irregular enrollment assistance using prerequisite checks, retake rules, conflict detection, and unit-load limits.
+6. Provide a grading workflow that supports teacher encoding, status control, and posted-only student visibility.
+7. Integrate progress tracking through centralized academic records and computed grade outcomes.
+8. Automate recognition qualification checking for Dean's List and President's List based on policy criteria.
+9. Evaluate the system's effect on process consistency, turnaround time, and administrative workload.
+
+Scope and Limitation
+This study focuses on the design and implementation of GRADUS for PSU Sto. Tomas Campus.
+
+Scope:
+1. Scheduling Governance
+- Rule-based schedule generation and validation.
+- Conflict prevention for teacher overlap, room double-booking, and section time collisions.
+- Program and venue compatibility checks.
+- Draft-to-published lifecycle control for official schedule release.
+
+2. Student Onboarding and Standing Evaluation
+- Institutional email authentication and profile completion.
+- Academic history migration support for continuing students.
+- Rule-based classification into regular or irregular standing.
+- Fresh-student auto-classification for first-year, first-semester cases under defined conditions.
+
+3. Enrollment Workflows
+- Regular enrollment through LOI approval and section-based loading.
+- Irregular enrollment through subject-level evaluation of prerequisites, availability, and conflict-free scheduling.
+- Cross-section subject assignment for irregular students when allowed by policy.
+
+4. Grading and Progress Tracking
+- Teacher grade encoding with synchronization support.
+- Centralized grade records and GWA computation for enrolled subjects.
+- Posted-only visibility in student-facing views.
+
+5. Recognition Workflow
+- Automated eligibility checks for Dean's List and President's List.
+- Policy-based generation of recognition outputs for qualified students.
+
+Limitations:
+1. The implementation is intended for PSU Sto. Tomas Campus and is not designed as a multi-campus platform.
+2. Scheduling logic is deterministic and rule-based; AI-based optimization is outside the scope.
+3. Enrollment actions depend on published schedules and authorized approval workflows.
+4. Fresh-student detection is constrained by defined year-level and term conditions.
+5. Import-dependent data quality is affected by the availability and consistency of source academic records.
+6. Recognition evaluation is term-based and does not compute cumulative multi-term institutional ranking models.
+
+Benefits/Anticipated Outcomes
+- Students: clearer enrollment pathways, more consistent schedule access, and reliable visibility of official posted grades and outcomes.
+- Teachers: cleaner grading workflow, reduced manual reconciliation, and better alignment between class lists and enrollment records.
+- Program Coordinators: faster review of irregular plans and improved control over policy-compliant enrollment decisions.
+- University Administration: stronger governance controls, more transparent operations, and improved confidence in academic records.
+- Academic Operations: reduced processing delays, fewer workflow inconsistencies, and better audit readiness across modules.
+- Future Researchers: a practical reference for policy-driven academic platforms in higher education settings.
+
+Methodology
+This project follows a mixed-method and iterative development approach, combining workflow analysis, rule modeling, system implementation, and validation.
+
+1. Requirements Gathering and Policy Mapping
+- Conduct stakeholder interviews and process walkthroughs with administrative and academic users.
+- Document current pain points in scheduling, enrollment, grading, and recognition workflows.
+- Translate institutional rules into explicit system requirements and decision checkpoints.
+
+2. Process Design and Rule Modeling
+- Define end-to-end flows for regular and irregular enrollment, schedule publication, and grade visibility control.
+- Model governance rules such as posted-only grade visibility and published-only enrollment access.
+- Produce process artifacts (flowcharts, role boundaries, and decision matrices) for implementation reference.
+
+3. System Architecture and Data Design
+- Design modular components for web-based administration and student workflows.
+- Define data structures for schedules, enrollments, grading records, standing results, and recognition outputs.
+- Apply role-based access design for super admin, program coordinator, teacher, and student actors.
+
+4. Development and Integration
+- Implement core modules incrementally, prioritizing policy-critical workflows first.
+- Integrate scheduling, enrollment, grading, and recognition modules into a centralized data environment.
+- Implement synchronization behavior for teacher grading workflows and status-based visibility controls.
+
+5. Testing and Validation
+- Perform functional testing for each module and integration testing across workflows.
+- Validate rule compliance for prerequisite checks, conflict detection, publication gating, and grade visibility.
+- Run scenario-based tests for regular, irregular, and fresh-student pathways.
+- Collect user feedback on clarity, speed, and reliability of process outputs.
+
+6. Evaluation and Refinement
+- Compare workflow outcomes before and after system use using operational indicators.
+- Refine rules, interfaces, and process checkpoints based on test findings and stakeholder feedback.
+- Finalize deployment-ready documentation and user guidance.
+
+Proponents:
+1. [Insert Full Name] / [Insert Contact Number] / [Insert School Email]
+2. [Insert Full Name] / [Insert Contact Number] / [Insert School Email]
+3. [Insert Full Name] / [Insert Contact Number] / [Insert School Email]
+4. [Insert Full Name] / [Insert Contact Number] / [Insert School Email]
+5. [Insert Full Name] / [Insert Contact Number] / [Insert School Email]
+
+Technology Stack Used in Each System
+1. Web System (Student, Program Coordinator, and Super Admin Portal)
+- Programming languages: JavaScript, SQL
+- Frontend framework: Next.js 16.2.4 (App Router) with React 19.2.4
+- API framework: Next.js Route Handlers (API routes)
+- Styling stack: CSS Modules (primary), Tailwind CSS 4, PostCSS
+- Runtime and package tools: Node.js, npm scripts (dev, build, start, lint)
+- Code quality tools: ESLint 9, eslint-config-next 16.2.4
+
+2. Desktop System (Teacher Grading Workflow)
+- Application framework: Electron
+- Programming language: JavaScript
+- Data behavior: offline-first grade encoding with online sync
+- Integration behavior: student view updates only after sync and posted status
+
+3. Mobile System (Student App)
+- Mobile framework: React Native with Expo
+- Programming language: JavaScript
+- Integration tool: React Native WebView
+- Usage scope: academic history import flow connected to official university portal pages
+
+4. Backend and Data Services
+- Backend platform: Supabase
+- Database engine: PostgreSQL
+- Realtime service: Supabase Realtime channels/subscriptions
+- Authentication service: Supabase Auth with Google Sign-In
+- Data access and security: role-based policy checks, API validation controls, Row Level Security (RLS)
+
+5. Authentication and Access Control
+- Identity provider: Google Sign-In
+- Institutional policy: restricted to @pampangastateu.edu.ph accounts
+- Role model: super admin, program coordinator admin, teacher, student
+- Visibility policy: students can view posted grades only
+
+6. Core Rule and Governance Layer
+- Decision model: deterministic rule-based logic
+- Governed modules: scheduling, standing evaluation, enrollment eligibility, grading status flow, recognition qualification
+- Compliance model: publish/post state gates, role-scoped permissions, auditable policy execution
+- AI/ML scope: not used for institutional decision execution
+
+7. Development and Workflow Tools
+- Source control: Git-based version tracking
+- Environment and execution: Node.js local runtime with npm
+- Linting and standards: ESLint policy checks during development

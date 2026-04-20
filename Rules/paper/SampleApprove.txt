@@ -1,0 +1,75 @@
+BSIT CAPSTONE PROJECT: CONCEPT PAPER 
+
+Enhancing University Admissions Support Through an  
+AI-Powered Chatbot System 
+
+Introduction 
+
+The university admission process can be overwhelming due to extensive requirements, 
+deadlines, and procedural complexities. Admission offices often struggle with large 
+volumes of inquiries, leading to delays and confusion among applicants. Studies show 
+that artificial intelligence (AI) chatbots can enhance student engagement and 
+administrative efficiency. Gonda et al. (2021) found that AI-driven chatbots improve 
+student support services by providing real-time responses. Similarly, Brown and Williams 
+(2022) highlight that chatbots in educational institutions enhance accessibility and 
+convenience for prospective students. This project aims to develop an AI-based chatbot 
+to assist students in navigating the university admission process. 
+
+Project Purpose 
+
+This project seeks to design and implement an AI-powered chatbot capable of providing 
+instant and accurate responses to admission-related inquiries. It will assist students with 
+admission requirements, application deadlines, course offerings, tuition fees, and 
+scholarship opportunities. By automating these processes, the chatbot will enhance user 
+experience, reduce the workload of admission officers, and improve efficiency in 
+university admission services. 
+
+Research Objectives 
+1. Develop an AI-based chatbot for real-time admission assistance. 
+2. Assess the chatbot’s accuracy and reliability in responding to inquiries. 
+3. Evaluate the chatbot’s effectiveness in improving user experience and 
+accessibility. 
+4. Identify potential challenges and limitations in implementing AI chatbots in 
+university settings. 
+
+Scope and Limitation 
+
+This study will focus on designing and implementing an AI chatbot tailored for 
+university admission inquiries. It will cover admission requirements, deadlines, tuition 
+fees, and scholarship opportunities and be integrated into the university’s website. 
+However, it will not handle complex inquiries requiring human intervention, such as case
+specific admission appeals or detailed financial aid consultations. Its performance will 
+depend on the availability of accurate and up-to-date admission data from the university.
+
+Benefits/Anticipated Outcomes 
+
+● Prospective Students: 24/7 access to accurate admission information, reducing 
+uncertainty and enhancing decision-making. 
+● University Admission Staff: Reduced workload by automating repetitive 
+inquiries, allowing them to focus on complex tasks. 
+● University Administration: Data-driven insights from chatbot interactions to 
+optimize admission processes. 
+● Future Researchers: A foundation for further studies on AI-driven educational 
+solutions. 
+
+Methodology 
+
+This study follows a mixed-methods approach, integrating Applied Research, Quantitative 
+Research, Descriptive Research, and Survey Research within an Agile Software 
+Development Framework for iterative development and continuous improvement. 
+1. Requirement Gathering – Surveys and interviews will be conducted to identify 
+common admission-related inquiries. 
+o Tools: Google Forms, SurveyMonkey (data collection), MySQL/Firebase 
+(chatbot data storage). 
+2. Chatbot Development – The chatbot will be built using Natural Language 
+Processing (NLP) for accurate responses. 
+o Tools: JavaScript with Node.js (development), Dialogflow/Botpress (AI & 
+NLP), Express.js (web integration). 
+3. Testing & Deployment – The chatbot’s accuracy, response speed, and usability 
+will be tested before integration. 
+o Tools: Google Analytics (interaction tracking), Usability Testing Platforms 
+(performance monitoring). 
+4. Evaluation & Improvement – User feedback and chatbot performance data will 
+be analyzed for refinements. 
+o Tools: SPSS/Excel (statistical analysis), Tableau/Power BI (performance 
+visualization). 
