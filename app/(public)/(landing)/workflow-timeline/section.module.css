@@ -153,6 +153,14 @@
 	.section {
 		will-change: auto;
 	}
+
+	/* Keep all timeline steps visible on mobile; avoid delayed/hanging reveal states. */
+	.timeline > .item {
+		opacity: 1 !important;
+		transform: none !important;
+		animation: none !important;
+		filter: none !important;
+	}
 }
 
 @media (min-width: 960px) {

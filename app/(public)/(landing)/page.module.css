@@ -668,14 +668,14 @@
 	position: absolute;
 	right: 0;
 	top: calc(100% + 0.65rem);
-	width: min(80vw, 23rem);
+	width: min(92vw, 23rem);
 	border: 1px solid rgba(128, 0, 0, 0.35);
 	border-radius: var(--radius-md);
-	background: #ffffff;
+	background: linear-gradient(180deg, #ffffff 0%, #fffaf2 100%);
 	box-shadow: 0 16px 32px rgba(36, 38, 45, 0.18);
-	padding: 0.95rem;
+	padding: 0.9rem;
 	display: grid;
-	gap: 0.95rem;
+	gap: 0.78rem;
 	transform-origin: top right;
 	animation: mobilePanelIn 260ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
@@ -694,23 +694,78 @@
 
 .mobileMenuPanel nav {
 	display: grid;
-	gap: 0.35rem;
+	gap: 0.32rem;
 }
 
 .mobileMenuPanel nav a {
-	padding: 0.5rem 0.62rem;
+	padding: 0.48rem 0.62rem;
 	border-radius: var(--radius-sm);
 	font-weight: 600;
-	font-size: 0.95rem;
+	font-size: 0.93rem;
 	color: #2c2e36;
-	transition: background-color 180ms ease, color 180ms ease, padding-left 180ms ease;
+	transition: background-color 180ms ease, color 180ms ease, padding-left 180ms ease, transform 180ms ease;
 }
 
 .mobileMenuPanel nav a:hover,
 .mobileMenuPanel nav a:focus-visible {
 	background: var(--bg-surface);
 	color: var(--brand-primary);
-	padding-left: 0.92rem;
+	padding-left: 0.86rem;
+	transform: translateX(1px);
+}
+
+.mobileMenuPanel .actionsCompact {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.55rem;
+}
+
+.mobileMenuPanel .actionsCompact .actionButton {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	inline-size: 100%;
+	min-block-size: 2.72rem;
+	padding: 0.56rem 0.5rem;
+	font-size: 0.82rem;
+	line-height: 1.2;
+	white-space: normal;
+	text-wrap: balance;
+	border-width: 1px;
+	box-shadow: 0 6px 14px rgba(38, 41, 50, 0.08);
+}
+
+.mobileMenuPanel .actionsCompact .actionButton:last-child {
+	grid-column: 1 / -1;
+}
+
+.mobileMenuPanel .actionPrimary {
+	background: #ffffff;
+	border-color: rgba(128, 0, 0, 0.24);
+	color: var(--brand-primary);
+}
+
+.mobileMenuPanel .actionPrimary:hover,
+.mobileMenuPanel .actionPrimary:focus-visible {
+	background: #fff6eb;
+}
+
+.mobileMenuPanel .actionSecondary {
+	background: var(--accent-primary);
+	border-color: rgba(179, 108, 0, 0.35);
+	color: var(--text-on-accent);
+}
+
+.mobileMenuPanel .actionOutline {
+	background: #fff4d3;
+	border-color: rgba(128, 0, 0, 0.28);
+	color: #7d1b00;
+}
+
+.mobileMenuPanel .actionOutline:hover,
+.mobileMenuPanel .actionOutline:focus-visible {
+	background: #ffe8b2;
 }
 
 .main {
