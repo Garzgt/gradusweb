@@ -6,6 +6,7 @@ import PlatformAccessSection from "./platform-access/section";
 import WorkflowTimelineSection from "./workflow-timeline/section";
 import ScrollProgressTop from "./components/ScrollProgressTop";
 import CookieConsentBanner from "./components/CookieConsentBanner";
+import MobileMenu from "./components/MobileMenu";
 import ModulesShowcaseSection from "./modules-showcase/section";
 import RoleExperienceSection from "./role-experience/section";
 import TrustGovernanceSection from "./trust-governance/section";
@@ -126,21 +127,7 @@ export default function LandingPage() {
             <ActionButtons compact />
           </div>
 
-          <details className={styles.mobileMenu}>
-            <summary aria-label="Toggle menu" className={styles.mobileMenuButton}>
-              Menu
-            </summary>
-            <div className={styles.mobileMenuPanel}>
-              <nav aria-label="Mobile primary">
-                {navLinks.map((link) => (
-                  <a key={link.label} href={link.href}>
-                    {link.label}
-                  </a>
-                ))}
-              </nav>
-              <ActionButtons compact />
-            </div>
-          </details>
+          <MobileMenu navLinks={navLinks} primaryActions={primaryActions} />
         </div>
       </header>
 
