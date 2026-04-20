@@ -1,0 +1,232 @@
+.shell {
+	position: fixed;
+	inset: 0;
+	z-index: 160;
+	pointer-events: none;
+	display: flex;
+	align-items: flex-end;
+	justify-content: flex-end;
+	padding: 1rem;
+}
+
+.panel {
+	pointer-events: auto;
+	width: min(25rem, calc(100vw - 1rem));
+	border-radius: 1.05rem;
+	border: 1px solid rgba(128, 0, 0, 0.24);
+	background:
+		radial-gradient(circle at 0% 0%, rgba(255, 200, 76, 0.15), transparent 45%),
+		linear-gradient(180deg, #ffffff 0%, #fff8ef 100%);
+	box-shadow: 0 20px 40px rgba(20, 12, 12, 0.28);
+	padding: 0.92rem;
+	display: grid;
+	gap: 0.66rem;
+	animation: consentIn 320ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes consentIn {
+	from {
+		opacity: 0;
+		transform: translateY(10px) scale(0.98);
+	}
+
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	gap: 0.68rem;
+}
+
+.logoWrap {
+	inline-size: 2.45rem;
+	block-size: 2.45rem;
+	border-radius: 999px;
+	display: grid;
+	place-items: center;
+	background: linear-gradient(150deg, rgba(255, 255, 255, 0.92), rgba(255, 245, 224, 0.88));
+	border: 1px solid rgba(128, 0, 0, 0.24);
+	box-shadow: 0 8px 16px rgba(20, 10, 10, 0.14);
+	flex-shrink: 0;
+}
+
+.logoImage {
+	inline-size: 76%;
+	block-size: 76%;
+	object-fit: contain;
+}
+
+.headText {
+	display: grid;
+	gap: 0.18rem;
+	min-inline-size: 0;
+}
+
+.kicker {
+	margin: 0;
+	font-size: 0.69rem;
+	font-weight: 800;
+	letter-spacing: 0.075em;
+	text-transform: uppercase;
+	color: #8b0000;
+}
+
+.headText h2 {
+	margin: 0;
+	font-family: var(--font-display), Georgia, serif;
+	font-size: 1.14rem;
+	line-height: 1.2;
+	color: #2f313a;
+	text-wrap: balance;
+}
+
+.description {
+	margin: 0;
+	font-size: 0.84rem;
+	line-height: 1.42;
+	color: #464d5b;
+}
+
+.policyText {
+	margin: 0;
+	font-size: 0.79rem;
+	color: #616979;
+}
+
+.policyText a {
+	color: #8b0000;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.manageButton {
+	justify-self: start;
+	border: 1px solid rgba(128, 0, 0, 0.24);
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.9);
+	color: #7f0000;
+	font-size: 0.77rem;
+	font-weight: 700;
+	padding: 0.4rem 0.72rem;
+	transition: transform 180ms ease, background-color 180ms ease;
+}
+
+.manageButton:hover,
+.manageButton:focus-visible {
+	background: #fff4dd;
+	transform: translateY(-1px);
+}
+
+.preferences {
+	border: 1px solid rgba(128, 0, 0, 0.16);
+	border-radius: 0.88rem;
+	background: rgba(255, 255, 255, 0.75);
+	padding: 0.62rem;
+	display: grid;
+	gap: 0.52rem;
+}
+
+.preferenceRow {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 0.66rem;
+}
+
+.preferenceTitle {
+	display: block;
+	font-size: 0.8rem;
+	line-height: 1.2;
+	color: #323641;
+}
+
+.preferenceHint {
+	display: block;
+	margin-top: 0.08rem;
+	font-size: 0.72rem;
+	line-height: 1.28;
+	color: #6a7080;
+}
+
+.preferenceRow input {
+	margin-top: 0.2rem;
+	inline-size: 1rem;
+	block-size: 1rem;
+	accent-color: #8b0000;
+	flex-shrink: 0;
+}
+
+.actions {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.52rem;
+}
+
+.acceptButton,
+.rejectButton,
+.saveButton {
+	border-radius: 999px;
+	font-weight: 800;
+	font-size: 0.77rem;
+	padding: 0.56rem 0.66rem;
+	transition: transform 180ms ease, filter 180ms ease, background-color 180ms ease;
+}
+
+.acceptButton:hover,
+.rejectButton:hover,
+.saveButton:hover,
+.acceptButton:focus-visible,
+.rejectButton:focus-visible,
+.saveButton:focus-visible {
+	transform: translateY(-1px);
+	filter: brightness(1.02);
+}
+
+.acceptButton {
+	background: linear-gradient(135deg, #8b0000, #a80000);
+	color: #fff7ea;
+	border: 1px solid rgba(118, 0, 0, 0.8);
+}
+
+.rejectButton {
+	background: #ffffff;
+	color: #7f0000;
+	border: 1px solid rgba(128, 0, 0, 0.32);
+}
+
+.saveButton {
+	background: #ffb400;
+	color: #382300;
+	border: 1px solid rgba(163, 107, 0, 0.48);
+	inline-size: 100%;
+}
+
+@media (max-width: 639px) {
+	.shell {
+		justify-content: center;
+		padding: 0.52rem;
+	}
+
+	.panel {
+		width: calc(100vw - 0.64rem);
+		padding: 0.8rem 0.76rem;
+		border-radius: 1rem;
+	}
+
+	.headText h2 {
+		font-size: 1.02rem;
+	}
+
+	.description {
+		font-size: 0.8rem;
+	}
+
+	.actions {
+		grid-template-columns: 1fr;
+	}
+}

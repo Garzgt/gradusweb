@@ -5,6 +5,7 @@ import DepartmentLogosSection from "./department-logos/section";
 import PlatformAccessSection from "./platform-access/section";
 import WorkflowTimelineSection from "./workflow-timeline/section";
 import ScrollProgressTop from "./components/ScrollProgressTop";
+import CookieConsentBanner from "./components/CookieConsentBanner";
 import ModulesShowcaseSection from "./modules-showcase/section";
 import RoleExperienceSection from "./role-experience/section";
 import TrustGovernanceSection from "./trust-governance/section";
@@ -49,7 +50,7 @@ function ActionButtons({ compact = false }) {
 export default function LandingPage() {
   return (
     <div className={styles.page}>
-      <div aria-hidden="true" className={styles.entryPreloader}>
+      <div aria-hidden="true" className={styles.entryPreloader} data-landing-preloader="true">
         <div className={styles.entryPreloaderScene}>
           <span className={`${styles.entryDoor} ${styles.entryDoorLeft}`}>
             <span className={`${styles.entryDoorHandle} ${styles.entryDoorHandleLeft}`} />
@@ -142,6 +143,8 @@ export default function LandingPage() {
           </details>
         </div>
       </header>
+
+      <CookieConsentBanner />
 
       <main className={styles.main}>
         <HeroSection />
