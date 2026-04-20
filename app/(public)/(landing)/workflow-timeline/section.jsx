@@ -15,7 +15,10 @@ export default function WorkflowTimelineSection() {
     }
 
     const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const PARALLAX_SPEED = 1.5;
+    const mobileViewportQuery = window.matchMedia("(max-width: 959px)");
+    const DESKTOP_PARALLAX_SPEED = 1.5;
+    const MOBILE_PARALLAX_SPEED = 0.45;
+    const MOBILE_MAX_DELTA = 22;
     const MIN_WRAP_DISTANCE = 420;
     let ticking = false;
     let lastScrollY = window.scrollY;
@@ -29,10 +32,15 @@ export default function WorkflowTimelineSection() {
     const updateParallax = () => {
       const currentScrollY = window.scrollY;
       const scrollDelta = currentScrollY - lastScrollY;
+      const isMobileViewport = mobileViewportQuery.matches;
+      const parallaxSpeed = isMobileViewport ? MOBILE_PARALLAX_SPEED : DESKTOP_PARALLAX_SPEED;
+      const effectiveDelta = isMobileViewport
+        ? Math.max(Math.min(scrollDelta, MOBILE_MAX_DELTA), -MOBILE_MAX_DELTA)
+        : scrollDelta;
       lastScrollY = currentScrollY;
 
       // Opposite-direction parallax: scrolling down pushes image upward and vice versa.
-      backgroundOffset -= scrollDelta * PARALLAX_SPEED;
+      backgroundOffset -= effectiveDelta * parallaxSpeed;
 
       // Keep offset bounded so the repeated background loops cleanly.
       if (Math.abs(backgroundOffset) > wrapDistance) {

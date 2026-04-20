@@ -444,7 +444,9 @@
 	top: 0;
 	z-index: 80;
 	border-bottom: 1px solid rgba(255, 214, 132, 0.35);
+	-webkit-backdrop-filter: blur(11px);
 	backdrop-filter: blur(11px);
+	background-color: rgba(128, 0, 0, 0.95);
 	background: linear-gradient(125deg, rgba(128, 0, 0, 0.96), rgba(102, 0, 0, 0.93));
 	transform: translateY(0);
 	opacity: 1;
@@ -1061,6 +1063,12 @@
 }
 
 @media (max-width: 959px) {
+	.header {
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+		background: linear-gradient(125deg, rgba(128, 0, 0, 0.99), rgba(102, 0, 0, 0.98));
+	}
+
 	.headerActionsDesktop {
 		display: none;
 	}

@@ -9,6 +9,7 @@ function MemberMedia({ member }) {
         alt={member.imageAlt}
         className={styles.memberImage}
         fill
+        loading={member.imageSrc === "/images/team/Ejsziekiel-Salonga.jpg" ? "eager" : "lazy"}
         sizes="(max-width: 980px) 92vw, 22vw"
         src={member.imageSrc}
       />

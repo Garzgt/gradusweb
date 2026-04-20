@@ -226,3 +226,14 @@
 	}
 }
 
+@media (min-width: 960px) {
+	.heading {
+		max-width: none;
+	}
+
+	.heading h2 {
+		white-space: nowrap;
+		font-size: clamp(1.35rem, 1.62vw, 1.92rem);
+	}
+}
+

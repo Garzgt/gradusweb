@@ -22,6 +22,7 @@ export default function PublicAchieversSection() {
   const data = getPublicAchieversData();
   const topThree = data.achievers.slice(0, 3);
   const remaining = data.achievers.slice(3);
+  const publishedCount = data.achievers.length;
 
   return (
     <section aria-labelledby="public-achievers-title" className={styles.section} id="achievers">
@@ -29,6 +30,11 @@ export default function PublicAchieversSection() {
         <header className={`${styles.heading} gradus-reveal`}>
           <p className={styles.kicker}>Public Academic Achievers</p>
           <h2 id="public-achievers-title">Policy-safe recognition highlights for published outcomes.</h2>
+          <div className={styles.headingMeta}>
+            <span>Hall of Honors</span>
+            <span>Published Rankings</span>
+            <span>Policy-Verified</span>
+          </div>
         </header>
 
         <div className={styles.sectionVisual}>
@@ -42,6 +48,7 @@ export default function PublicAchieversSection() {
           <div className={styles.sectionVisualOverlay}>
             <strong>Recognition Board</strong>
             <span>Published term outcomes with policy-safe display fields</span>
+            <small>{publishedCount} ranked achievers published</small>
           </div>
         </div>
 
@@ -84,7 +91,7 @@ export default function PublicAchieversSection() {
 
         <div className={`${styles.topThreeGrid} gradus-stagger-rise`} style={{ "--gradus-stagger-step": "120ms" }}>
           {topThree.map((achiever, index) => (
-            <article className={styles.topCard} key={achiever.achieverId} style={{ "--gradus-index": index }}>
+            <article className={styles.topCard} data-rank={achiever.rank} key={achiever.achieverId} style={{ "--gradus-index": index }}>
               <span className={`${styles.rankBadge} ${getRankClass(achiever.rank)}`}>
                 {achiever.rank === 1 ? "1st" : achiever.rank === 2 ? "2nd" : "3rd"}
               </span>
@@ -94,6 +101,8 @@ export default function PublicAchieversSection() {
             </article>
           ))}
         </div>
+
+        <p className={styles.rankListTitle}>Extended Rankings</p>
 
         <ol className={styles.rankList} start={4}>
           {remaining.map((achiever) => (

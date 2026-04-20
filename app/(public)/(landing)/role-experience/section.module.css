@@ -1,11 +1,45 @@
 ﻿.section {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
 	padding: 2rem 0;
-	background: linear-gradient(180deg, #fff 0%, #f8f9fa 100%);
+	background:
+		radial-gradient(circle at 8% 12%, rgba(255, 180, 0, 0.18), transparent 38%),
+		radial-gradient(circle at 88% 84%, rgba(128, 0, 0, 0.12), transparent 42%),
+		linear-gradient(180deg, #fffdf8 0%, #f7f9fb 52%, #f9fafc 100%);
+}
+
+.section::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 0;
+	opacity: 0.5;
+	background-image:
+		linear-gradient(to right, rgba(128, 0, 0, 0.06) 1px, transparent 1px),
+		linear-gradient(to bottom, rgba(128, 0, 0, 0.06) 1px, transparent 1px);
+	background-size: 20px 20px;
+	mask-image: radial-gradient(circle at 50% 16%, #000 0%, #000 30%, transparent 78%);
+}
+
+.section::after {
+	content: "";
+	position: absolute;
+	left: -12%;
+	right: -12%;
+	bottom: -8.5rem;
+	height: 14rem;
+	pointer-events: none;
+	z-index: 0;
+	background: radial-gradient(circle at 50% 0%, rgba(255, 180, 0, 0.16), transparent 72%);
 }
 
 .container {
 	width: min(var(--max-content-width), calc(100% - 2rem));
 	margin: 0 auto;
+	position: relative;
+	z-index: 1;
 }
 
 .heading {
@@ -122,6 +156,23 @@
 }
 
 @media (max-width: 639px) {
+	.section::before {
+		opacity: 0.34;
+	}
+
+	/* Keep all role cards fully readable on mobile and avoid delayed/faded last-card state. */
+	.grid:global(.gradus-stagger-pop) > * {
+		opacity: 1;
+		transform: none;
+		animation: none !important;
+		filter: none;
+	}
+
+	.heading h2 {
+		font-size: clamp(1.28rem, 5.4vw, 1.58rem);
+		line-height: 1.24;
+	}
+
 	.grid {
 		grid-template-columns: 1fr;
 	}
@@ -130,6 +181,17 @@
 		max-width: 26rem;
 		margin-inline: auto;
 		width: 100%;
+	}
+}
+
+@media (min-width: 960px) {
+	.heading {
+		max-width: none;
+	}
+
+	.heading h2 {
+		white-space: nowrap;
+		font-size: clamp(1.35rem, 1.62vw, 1.92rem);
 	}
 }
 

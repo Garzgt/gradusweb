@@ -149,6 +149,23 @@
 	}
 }
 
+@media (max-width: 959px) {
+	.section {
+		will-change: auto;
+	}
+}
+
+@media (min-width: 960px) {
+	.heading {
+		max-width: none;
+	}
+
+	.heading h2 {
+		white-space: nowrap;
+		font-size: clamp(1.35rem, 1.62vw, 1.92rem);
+	}
+}
+
 @media (min-width: 980px) {
 	.timeline {
 		grid-template-columns: repeat(4, minmax(0, 1fr));

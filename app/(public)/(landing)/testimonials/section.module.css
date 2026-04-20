@@ -178,12 +178,31 @@
 	}
 }
 
+@media (min-width: 960px) {
+	.heading {
+		max-width: none;
+	}
+
+	.heading h2,
+	.subtitle {
+		white-space: nowrap;
+	}
+
+	.heading h2 {
+		font-size: clamp(1.35rem, 1.62vw, 1.92rem);
+	}
+
+	.subtitle {
+		max-width: none;
+	}
+}
+
 @media (max-width: 639px) {
 	.teamGrid {
 		max-width: 26rem;
 		margin-inline: auto;
 		width: 100%;
-		grid-template-columns: 1fr;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
 	.heading h2 {

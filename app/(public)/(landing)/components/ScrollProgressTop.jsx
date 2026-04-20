@@ -10,6 +10,7 @@ export default function ScrollProgressTop({ trackClassName, fillClassName }) {
     const track = trackRef.current;
     const fill = fillRef.current;
     const header = document.querySelector('[data-landing-header="true"]');
+    const mobileViewportQuery = window.matchMedia("(max-width: 959px)");
 
     if (!track || !fill || typeof window === "undefined") {
       return undefined;
@@ -25,8 +26,6 @@ export default function ScrollProgressTop({ trackClassName, fillClassName }) {
       }
 
       header.style.transform = "translateY(calc(-100% - 0.4rem))";
-      header.style.opacity = "0.98";
-      header.style.pointerEvents = "none";
       headerHidden = true;
     };
 
@@ -36,8 +35,6 @@ export default function ScrollProgressTop({ trackClassName, fillClassName }) {
       }
 
       header.style.transform = "translateY(0)";
-      header.style.opacity = "1";
-      header.style.pointerEvents = "auto";
       headerHidden = false;
     };
 
@@ -48,11 +45,12 @@ export default function ScrollProgressTop({ trackClassName, fillClassName }) {
       const ratio = maxScroll > 0 ? Math.min(Math.max(currentScroll / maxScroll, 0), 1) : 0;
       const delta = currentScroll - lastScrollY;
       const menuOpen = Boolean(header?.querySelector("details[open]"));
+      const canAutoHideHeader = !mobileViewportQuery.matches;
 
       fill.style.transform = `scaleX(${ratio.toFixed(4)})`;
       track.style.opacity = currentScroll > 8 ? "1" : "0";
 
-      if (!menuOpen) {
+      if (!menuOpen && canAutoHideHeader) {
         if (currentScroll <= 14 || delta < -6) {
           showHeader();
         } else if (delta > 7 && currentScroll > 80) {
@@ -85,8 +83,6 @@ export default function ScrollProgressTop({ trackClassName, fillClassName }) {
 
       if (header) {
         header.style.transform = "";
-        header.style.opacity = "";
-        header.style.pointerEvents = "";
       }
     };
   }, []);

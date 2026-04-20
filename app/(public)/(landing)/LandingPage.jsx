@@ -18,8 +18,8 @@ const navLinks = [
   { label: "Departments", href: "#departments" },
   { label: "Features", href: "#features" },
   { label: "Roles", href: "#roles" },
-  { label: "Team", href: "#team" },
   { label: "Achievers", href: "#achievers" },
+  { label: "Team", href: "#team" },
   { label: "FAQ", href: "#faq" },
   { label: "Contact", href: "#contact" },
 ];
@@ -65,6 +65,7 @@ export default function LandingPage() {
               alt="GRADUS preloader logo"
               className={styles.entryPreloaderLogo}
               height={62}
+              loading="eager"
               src="/images/gradus-logo-new.png"
               width={62}
             />
@@ -98,6 +99,7 @@ export default function LandingPage() {
                 alt="GRADUS logo"
                 className={styles.brandMarkImage}
                 height={42}
+                loading="eager"
                 src="/images/gradus-logo-new.png"
                 width={42}
               />
