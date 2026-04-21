@@ -60,7 +60,7 @@ function redirectToLogin(request) {
   return response;
 }
 
-export async function middleware(request) {
+export async function proxy(request) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 

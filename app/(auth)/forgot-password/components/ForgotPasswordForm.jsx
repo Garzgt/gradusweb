@@ -59,8 +59,8 @@ export default function ForgotPasswordForm() {
         <div className={styles.successIcon} aria-hidden="true">✓</div>
         <h2 className={styles.successTitle}>Check your email</h2>
         <p className={styles.successBody}>
-          If <strong>{email}</strong> is associated with an admin account, you will receive a
-          password reset link within a few minutes. The link expires in 15 minutes.
+          We sent a password reset link to <strong>{email}</strong>.
+          The link expires in 15 minutes.
         </p>
         <button
           type="button"

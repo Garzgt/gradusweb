@@ -19,17 +19,56 @@ function hashToken(raw) {
   return createHash("sha256").update(raw).digest("hex");
 }
 
+function resolveResetBaseUrl(request) {
+  const configured = process.env.APP_BASE_URL?.trim();
+
+  if (!configured) {
+    return request.nextUrl.origin;
+  }
+
+  try {
+    const url = new URL(configured);
+    const isLocalHost = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+
+    if (process.env.NODE_ENV === "production" && isLocalHost) {
+      return request.nextUrl.origin;
+    }
+
+    return url.origin;
+  } catch {
+    return request.nextUrl.origin;
+  }
+}
+
+function getBrevoConfig() {
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim();
+  const senderName = process.env.BREVO_SENDER_NAME?.trim() || "GRADUS Admin Portal";
+
+  const missing = [];
+  if (!apiKey) missing.push("BREVO_API_KEY");
+  if (!senderEmail) missing.push("BREVO_SENDER_EMAIL");
+
+  if (missing.length > 0) {
+    throw new Error(`Missing Brevo env: ${missing.join(", ")}`);
+  }
+
+  return { apiKey, senderEmail, senderName };
+}
+
 async function sendBrevoEmail(toEmail, resetLink) {
+  const brevo = getBrevoConfig();
+
   const res = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "api-key": process.env.BREVO_API_KEY,
+      "api-key": brevo.apiKey,
     },
     body: JSON.stringify({
       sender: {
-        name: process.env.BREVO_SENDER_NAME,
-        email: process.env.BREVO_SENDER_EMAIL,
+        name: brevo.senderName,
+        email: brevo.senderEmail,
       },
       to: [{ email: toEmail }],
       subject: "GRADUS Admin — Password Reset Request",
@@ -62,13 +101,15 @@ async function sendBrevoEmail(toEmail, resetLink) {
     const errText = await res.text();
     throw new Error(`Brevo error: ${errText}`);
   }
+
+  return res.json();
 }
 
 export async function POST(request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
 
   if (isRateLimited(ip)) {
-    return NextResponse.json({ ok: true }); // generic — don't expose rate limit to client
+    return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
   }
 
   let body;
@@ -90,20 +131,21 @@ export async function POST(request) {
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
 
-  // Always return generic success — do not reveal whether email exists.
-  // Querying profiles is more robust than listUsers() when auth admin listing is degraded.
   const { data: profile } = await supabase
     .from("profiles")
     .select("user_id, email, app_role, is_active")
     .eq("email", normalizedEmail)
-    .single();
+    .maybeSingle();
 
   if (
     !profile ||
     profile.is_active !== true ||
     !["super_admin", "program_coordinator", "program_coordinator_admin"].includes(profile.app_role)
   ) {
-    return NextResponse.json({ ok: true });
+    return NextResponse.json(
+      { error: "Email is not registered for an active admin account." },
+      { status: 404 }
+    );
   }
 
   const userId = profile.user_id;
@@ -125,17 +167,37 @@ export async function POST(request) {
     expires_at: expiresAt,
   });
 
-  const resetLink = `${process.env.APP_BASE_URL}/reset-password?token=${rawToken}`;
+  const resetBaseUrl = resolveResetBaseUrl(request);
+  const resetLink = `${resetBaseUrl}/reset-password?token=${rawToken}`;
 
+  let emailDispatchState = "sent";
   try {
     await sendBrevoEmail(normalizedEmail, resetLink);
-  } catch {
-    // Do not expose email send failure to client
+  } catch (error) {
+    emailDispatchState = "failed";
+
+    await supabase.from("admin_audit_logs").insert({
+      event: "forgot_password_email_failed",
+      user_id: userId,
+      metadata: {
+        email: normalizedEmail,
+        ip,
+        reason: error instanceof Error ? error.message : "unknown",
+      },
+    });
   }
 
   await supabase
     .from("admin_audit_logs")
-    .insert({ event: "forgot_password_request", user_id: userId, metadata: { email: normalizedEmail, ip } });
+    .insert({
+      event: "forgot_password_request",
+      user_id: userId,
+      metadata: {
+        email: normalizedEmail,
+        ip,
+        email_dispatch: emailDispatchState,
+      },
+    });
 
   return NextResponse.json({ ok: true });
 }

@@ -1,9 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { confirmPasswordReset } from "../services/resetPasswordService";
 import styles from "../page.module.css";
+
+async function validateResetToken(token) {
+  const res = await fetch("/api/auth/validate-reset-token", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+
+  return res.ok;
+}
 
 export default function ResetPasswordForm() {
   const router = useRouter();
@@ -18,8 +28,36 @@ export default function ResetPasswordForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [validatingToken, setValidatingToken] = useState(Boolean(token));
+  const [tokenValid, setTokenValid] = useState(Boolean(token));
 
-  if (!token) {
+  useEffect(() => {
+    let alive = true;
+
+    async function runValidation() {
+      if (!token) {
+        setValidatingToken(false);
+        setTokenValid(false);
+        return;
+      }
+
+      setValidatingToken(true);
+      const isValid = await validateResetToken(token);
+
+      if (alive) {
+        setTokenValid(isValid);
+        setValidatingToken(false);
+      }
+    }
+
+    runValidation();
+
+    return () => {
+      alive = false;
+    };
+  }, [token]);
+
+  if (!token || (!validatingToken && !tokenValid)) {
     return (
       <div className={styles.invalidPanel} role="alert">
         <p className={styles.invalidText}>
@@ -28,6 +66,14 @@ export default function ResetPasswordForm() {
         <a href="/forgot-password" className={styles.submitBtn}>
           Request New Link
         </a>
+      </div>
+    );
+  }
+
+  if (validatingToken) {
+    return (
+      <div className={styles.successPanel} role="status" aria-live="polite">
+        <p className={styles.successBody}>Validating reset link…</p>
       </div>
     );
   }
@@ -70,7 +116,12 @@ export default function ResetPasswordForm() {
       await confirmPasswordReset(token, password);
       setDone(true);
     } catch (err) {
-      setError(err.message ?? "Something went wrong. Please try again.");
+      const message = err.message ?? "Something went wrong. Please try again.";
+      setError(message);
+
+      if (message.toLowerCase().includes("invalid") || message.toLowerCase().includes("expired")) {
+        setTokenValid(false);
+      }
     } finally {
       setLoading(false);
     }
@@ -152,7 +203,7 @@ export default function ResetPasswordForm() {
 
       <button
         type="submit"
-        disabled={loading}
+        disabled={loading || !tokenValid}
         className={styles.submitBtn}
         aria-busy={loading}
       >

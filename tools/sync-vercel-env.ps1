@@ -28,7 +28,10 @@ $required = @(
   'NEXT_PUBLIC_SUPABASE_ANON_KEY',
   'SUPABASE_SERVICE_ROLE_KEY',
   'NEXT_PUBLIC_RECAPTCHA_SITE_KEY',
-  'RECAPTCHA_SECRET_KEY'
+  'RECAPTCHA_SECRET_KEY',
+  'BREVO_API_KEY',
+  'BREVO_SENDER_EMAIL',
+  'BREVO_SENDER_NAME'
 )
 
 $targets = @('production', 'preview', 'development')
