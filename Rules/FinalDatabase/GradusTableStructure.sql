@@ -355,7 +355,7 @@ CREATE TABLE public.password_reset_tokens (
 );
 CREATE TABLE public.profiles (
   user_id uuid NOT NULL,
-  email text NOT NULL UNIQUE CHECK (lower(email) ~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$'::text),
+  email text NOT NULL UNIQUE CHECK (lower(email) ~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$'::text),
   full_name text NOT NULL,
   app_role USER-DEFINED NOT NULL,
   avatar_url text,
@@ -531,7 +531,7 @@ CREATE TABLE public.students (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   user_id uuid UNIQUE,
   student_number text NOT NULL UNIQUE,
-  email text NOT NULL UNIQUE CHECK (lower(email) ~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$'::text),
+  email text NOT NULL UNIQUE CHECK (lower(email) ~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$'::text),
   first_name text NOT NULL,
   middle_name text,
   last_name text NOT NULL,

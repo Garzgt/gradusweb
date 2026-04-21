@@ -8,12 +8,16 @@ This note records schema-level drift fixes that were applied after the original 
 
 ## What changed
 
-- Email-domain regex checks were corrected for:
+- Email-domain regex checks were aligned to allow only:
+- @pampangastateu.edu.ph
+- @gmail.com
+
+- These checks apply to:
 - public.profiles (profiles_email_domain_chk)
 - public.students (students_email_domain_chk)
 
 - Trigger function corrected:
-- public.handle_new_user() now uses the same corrected PSU email regex
+- public.handle_new_user() now uses the same two-domain regex gate
 
 - Auth health fixes added:
 - Default auth.instances row is seeded idempotently

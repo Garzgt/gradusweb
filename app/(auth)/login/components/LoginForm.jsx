@@ -104,12 +104,6 @@ export default function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} className={styles.form} noValidate>
-      {error && (
-        <div role="alert" className={styles.formError} aria-live="assertive">
-          {error}
-        </div>
-      )}
-
       <div className={styles.fieldGroup}>
         <label htmlFor="admin-email" className={styles.fieldLabel}>
           School Email
@@ -164,7 +158,28 @@ export default function LoginForm() {
             Caps Lock is on
           </p>
         )}
+        {error && (
+          <div role="alert" className={styles.formError} aria-live="assertive">
+            {error}
+          </div>
+        )}
       </div>
+
+      <button
+        type="submit"
+        disabled={loading || !siteKey}
+        className={styles.submitBtn}
+        aria-busy={loading}
+      >
+        {loading ? (
+          <>
+            <span className={styles.spinner} aria-hidden="true" />
+            Signing in…
+          </>
+        ) : (
+          "Sign In"
+        )}
+      </button>
 
       <div className={styles.optionsRow}>
         <label className={styles.checkboxLabel}>
@@ -185,22 +200,6 @@ export default function LoginForm() {
       <div className={styles.recaptchaWrap}>
         <div ref={recaptchaContainerRef} />
       </div>
-
-      <button
-        type="submit"
-        disabled={loading || !siteKey}
-        className={styles.submitBtn}
-        aria-busy={loading}
-      >
-        {loading ? (
-          <>
-            <span className={styles.spinner} aria-hidden="true" />
-            Signing in…
-          </>
-        ) : (
-          "Sign In"
-        )}
-      </button>
     </form>
   );
 }

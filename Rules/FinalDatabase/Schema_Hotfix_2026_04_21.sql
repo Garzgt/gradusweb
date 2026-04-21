@@ -1,8 +1,8 @@
 -- ============================================================================
 -- GRADUS SCHEMA HOTFIX (2026-04-21)
 -- Purpose:
--- 1) Align email-domain checks with real PSU email format matching.
--- 2) Align handle_new_user() trigger logic with the same email-domain check.
+-- 1) Align email-domain checks to allow only PSU or Gmail domains.
+-- 2) Align handle_new_user() trigger logic with the same two-domain check.
 -- 3) Seed auth.instances default row for projects missing it.
 -- 4) Repair auth.users.instance_id values that are null/invalid.
 --
@@ -17,14 +17,14 @@ alter table public.profiles
 
 alter table public.profiles
   add constraint profiles_email_domain_chk
-  check (lower(email) ~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$');
+  check (lower(email) ~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$');
 
 alter table public.students
   drop constraint if exists students_email_domain_chk;
 
 alter table public.students
   add constraint students_email_domain_chk
-  check (lower(email) ~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$');
+  check (lower(email) ~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$');
 
 -- ----------------------------------------------------------------------------
 -- 2) Trigger function fix (new auth user profile bootstrap)
@@ -40,7 +40,7 @@ begin
     return new;
   end if;
 
-  if lower(new.email) !~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$' then
+  if lower(new.email) !~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$' then
     return new;
   end if;
 

@@ -1,7 +1,7 @@
 -- ============================================================================
 -- GRADUS FULL SUPABASE SCHEMA (Realtime + RLS + Storage)
 -- Ready to paste in Supabase SQL Editor
--- 2026-04-21: Email-domain regexes below were corrected to use single-escaped dots.
+-- 2026-04-21: Email-domain regex policy allows only @pampangastateu.edu.ph or @gmail.com.
 -- ============================================================================
 -- NOTES
 -- 1) This script is designed for a fresh or mostly empty project.
@@ -261,7 +261,7 @@ begin
     return new;
   end if;
 
-  if lower(new.email) !~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$' then
+  if lower(new.email) !~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$' then
     return new;
   end if;
 
@@ -291,7 +291,7 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint profiles_email_domain_chk
-    check (lower(email) ~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$')
+    check (lower(email) ~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$')
 );
 
 create table if not exists public.programs (
@@ -354,7 +354,7 @@ create table if not exists public.students (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint students_email_domain_chk
-    check (lower(email) ~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$')
+    check (lower(email) ~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$')
 );
 
 create table if not exists public.academic_terms (

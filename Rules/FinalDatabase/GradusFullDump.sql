@@ -1,7 +1,7 @@
 --
 -- PostgreSQL database dump
 --
--- 2026-04-21: Snapshot notes include email-domain regex hotfix alignment.
+-- 2026-04-21: Snapshot includes two-domain email policy (@pampangastateu.edu.ph, @gmail.com).
 
 \restrict RVEgTB78RRel7Ka3gIR9NASOCO9075eoUPKUxLakqlE81C1J0CV1WiDIrzMzDWW
 
@@ -738,7 +738,7 @@ begin
     return new;
   end if;
 
-    if lower(new.email) !~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$' then
+        if lower(new.email) !~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$' then
     return new;
   end if;
 
@@ -3025,7 +3025,7 @@ CREATE TABLE "public"."profiles" (
     "is_active" boolean DEFAULT true NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "profiles_email_domain_chk" CHECK (("lower"("email") ~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$'::"text"))
+    CONSTRAINT "profiles_email_domain_chk" CHECK (("lower"("email") ~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$'::"text"))
 );
 
 
@@ -3402,7 +3402,7 @@ CREATE TABLE "public"."students" (
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     CONSTRAINT "students_current_year_level_check" CHECK ((("current_year_level" >= 1) AND ("current_year_level" <= 6))),
-    CONSTRAINT "students_email_domain_chk" CHECK (("lower"("email") ~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$'::"text"))
+    CONSTRAINT "students_email_domain_chk" CHECK (("lower"("email") ~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$'::"text"))
 );
 
 
