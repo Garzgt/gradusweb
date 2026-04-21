@@ -34,7 +34,7 @@ Specific Objectives:
 8. Automate recognition qualification checking for Dean's List and President's List based on policy criteria.
 9. Evaluate the system's effect on process consistency, turnaround time, and administrative workload.
 
-Scope and Limitation
+Scope and Limitations
 This study focuses on the design and implementation of GRADUS for PSU Sto. Tomas Campus.
 
 Scope:
@@ -62,7 +62,7 @@ Scope:
 
 5. Recognition Workflow
 - Automated eligibility checks for Dean's List and President's List.
-- Policy-based generation of recognition outputs for qualified students.
+- Policy-based generation of recognition outputs, including downloadable digital certificates, for qualified students.
 
 Limitations:
 1. The implementation is intended for PSU Sto. Tomas Campus and is not designed as a multi-campus platform.
@@ -81,7 +81,7 @@ Benefits/Anticipated Outcomes
 - Future Researchers: a practical reference for policy-driven academic platforms in higher education settings.
 
 Methodology
-This project follows a mixed-method and iterative development approach, combining workflow analysis, rule modeling, system implementation, and validation.
+This project follows a mixed-methods and iterative development approach, combining workflow analysis, rule modeling, system implementation, and validation.
 
 1. Requirements Gathering and Policy Mapping
 - Conduct stakeholder interviews and process walkthroughs with administrative and academic users.
@@ -140,7 +140,7 @@ Technology Stack Used in Each System
 - Mobile framework: React Native with Expo
 - Programming language: JavaScript
 - Integration tool: React Native WebView
-- Usage scope: academic history import flow connected to official university portal pages
+- Usage scope: academic history import workflows connected to official university portal pages
 
 4. Backend and Data Services
 - Backend platform: Supabase
