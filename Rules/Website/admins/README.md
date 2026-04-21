@@ -14,6 +14,9 @@ This folder contains separated detailed role guides.
 - [Program-Coordinator-Admin-Sidebar.md](../Program-coordinator-Admin/Program-Coordinator-Admin-Sidebar.md)
 - [Color-Scheme.md](../Program-coordinator-Admin/Color-Scheme.md)
 
+3. Shared Admin Access Rules
+- [Admin-Login-Rules.md](./Admin-Login-Rules.md)
+
 ## Role Model Summary
 
 1. Super Admin

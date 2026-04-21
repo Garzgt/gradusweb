@@ -734,6 +734,27 @@ create table if not exists public.approval_audit_logs (
   updated_at timestamptz not null default now()
 );
 
+-- ----------------------------------------------------------------------------
+-- Admin auth security
+-- ----------------------------------------------------------------------------
+create table if not exists public.password_reset_tokens (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  token_hash text not null,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (token_hash)
+);
+
+create table if not exists public.admin_audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  event text not null,
+  user_id uuid references auth.users(id) on delete set null,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.enrollments (
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references public.students(id) on delete cascade,
@@ -1122,6 +1143,10 @@ create index if not exists idx_class_offerings_term_program on public.class_offe
 create index if not exists idx_grade_components_class_student_status on public.grade_components(class_offering_id, student_id, status);
 create index if not exists idx_grades_class_student_status on public.grades(class_offering_id, student_id, status);
 create index if not exists idx_notifications_recipient_read on public.notifications(recipient_user_id, is_read);
+create index if not exists idx_password_reset_tokens_user_used on public.password_reset_tokens(user_id, used_at);
+create index if not exists idx_password_reset_tokens_expires_at on public.password_reset_tokens(expires_at);
+create index if not exists idx_admin_audit_logs_event_created_at on public.admin_audit_logs(event, created_at desc);
+create index if not exists idx_admin_audit_logs_user_created_at on public.admin_audit_logs(user_id, created_at desc);
 
 -- ----------------------------------------------------------------------------
 -- Security helper functions for RLS
@@ -1302,6 +1327,8 @@ alter table public.grade_audit_logs enable row level security;
 alter table public.academic_honors enable row level security;
 alter table public.notifications enable row level security;
 alter table public.media_uploads enable row level security;
+alter table public.password_reset_tokens enable row level security;
+alter table public.admin_audit_logs enable row level security;
 
 -- ----------------------------------------------------------------------------
 -- RLS policies: identity + master data
@@ -1940,6 +1967,20 @@ to authenticated
 with check (
   public.is_super_admin()
   or (public.is_program_coordinator() and program_id = public.current_program_id())
+);
+
+drop policy if exists admin_audit_logs_select_policy on public.admin_audit_logs;
+create policy admin_audit_logs_select_policy
+on public.admin_audit_logs
+for select
+to authenticated
+using (
+  exists (
+    select 1
+    from public.profiles p
+    where p.user_id = auth.uid()
+      and p.app_role::text = 'super_admin'
+  )
 );
 
 drop policy if exists enrollments_select_policy on public.enrollments;
