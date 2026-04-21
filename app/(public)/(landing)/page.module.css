@@ -539,7 +539,7 @@
 .navDesktop {
 	display: none;
 	align-items: center;
-	gap: 1.1rem;
+	gap: 1.2rem;
 }
 
 .navDesktop a {
@@ -547,9 +547,10 @@
 	color: #fff8eb;
 	font-weight: 600;
 	font-size: 0.9rem;
+	letter-spacing: 0.01em;
 	transition: color 180ms ease, transform 180ms ease;
 	white-space: nowrap;
-	padding: 0.2rem 0;
+	padding: 0.2rem 0.08rem;
 }
 
 .navDesktop a::after {
@@ -579,6 +580,7 @@
 
 .headerActionsDesktop {
 	display: none;
+	margin-left: 0.95rem;
 }
 
 .actions,
@@ -1100,7 +1102,7 @@
 	}
 
 	.navDesktop {
-		gap: 0.7rem;
+		gap: 0.82rem;
 	}
 
 	.navDesktop a {
@@ -1109,6 +1111,10 @@
 
 	.actionsCompact {
 		gap: 0.35rem;
+	}
+
+	.headerActionsDesktop {
+		margin-left: 0.75rem;
 	}
 
 	.actionsCompact .actionButton {

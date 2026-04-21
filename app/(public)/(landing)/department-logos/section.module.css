@@ -74,6 +74,49 @@
   color: var(--text-secondary);
 }
 
+.rankingsCtaRow {
+  margin-top: 1.05rem;
+  display: flex;
+  justify-content: center;
+}
+
+.rankingsButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: clamp(12rem, 24vw, 15.5rem);
+  border-radius: 999px;
+  padding: 0.82rem 1.6rem;
+  background: linear-gradient(132deg, #6d0000 0%, #9c0000 48%, #cf8400 100%);
+  color: #fff8eb;
+  font-size: clamp(0.92rem, 1.55vw, 1.05rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  border: 1px solid rgba(92, 0, 0, 0.36);
+  box-shadow:
+    0 14px 28px rgba(42, 11, 11, 0.27),
+    0 0 0 1px rgba(255, 210, 126, 0.3) inset;
+  transition: transform 220ms ease, box-shadow 220ms ease, filter 220ms ease, background-position 280ms ease;
+  background-size: 150% 150%;
+  background-position: 10% 50%;
+}
+
+.rankingsButton:hover,
+.rankingsButton:focus-visible {
+  transform: translateY(-2px) scale(1.02);
+  filter: brightness(1.08);
+  background-position: 90% 50%;
+  box-shadow:
+    0 20px 34px rgba(42, 11, 11, 0.35),
+    0 0 0 2px rgba(255, 208, 116, 0.5) inset;
+}
+
+.rankingsButton:focus-visible {
+  outline: 2px solid rgba(125, 0, 0, 0.45);
+  outline-offset: 3px;
+}
+
 .metaRow {
   margin-top: 0.9rem;
   display: flex;
@@ -209,6 +252,15 @@
   .heading {
     max-width: none;
     text-align: center;
+  }
+
+  .rankingsCtaRow {
+    margin-top: 0.95rem;
+  }
+
+  .rankingsButton {
+    width: min(100%, 16.2rem);
+    padding: 0.78rem 1.2rem;
   }
 
   .heading h2 {

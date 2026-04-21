@@ -10,7 +10,6 @@ import MobileMenu from "./components/MobileMenu";
 import ModulesShowcaseSection from "./modules-showcase/section";
 import RoleExperienceSection from "./role-experience/section";
 import TrustGovernanceSection from "./trust-governance/section";
-import PublicAchieversSection from "./public-achievers/section";
 import TestimonialsSection from "./testimonials/section";
 import FaqSection from "./faq/section";
 import FinalCtaSection from "./final-cta/section";
@@ -20,7 +19,6 @@ const navLinks = [
   { label: "Departments", href: "#departments" },
   { label: "Features", href: "#features" },
   { label: "Roles", href: "#roles" },
-  { label: "Achievers", href: "#achievers" },
   { label: "Team", href: "#team" },
   { label: "FAQ", href: "#faq" },
   { label: "Contact", href: "#contact" },
@@ -141,7 +139,6 @@ export default function LandingPage() {
         <ModulesShowcaseSection />
         <RoleExperienceSection />
         <TrustGovernanceSection />
-        <PublicAchieversSection />
         <TestimonialsSection />
         <FaqSection />
         <FinalCtaSection />
@@ -212,7 +209,7 @@ export default function LandingPage() {
                 <a href="#team">Team</a>
               </li>
               <li>
-                <a href="#achievers">Achievers</a>
+                <a href="/achievers">Achievers</a>
               </li>
             </ul>
           </section>

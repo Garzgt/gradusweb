@@ -50,6 +50,12 @@ export default async function DepartmentLogosSection() {
             <small>Add image files to public/images/departments to render them here automatically.</small>
           </div>
         )}
+
+        <div className={styles.rankingsCtaRow}>
+          <a className={styles.rankingsButton} href="/achievers">
+            View Rankings
+          </a>
+        </div>
       </div>
     </section>
   );
