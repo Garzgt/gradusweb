@@ -38,17 +38,24 @@ export default function TestimonialsSection() {
 
         <div className={`${styles.teamGrid} gradus-stagger-photo`} style={{ "--gradus-stagger-step": "90ms" }}>
           {content.teamMembers.map((member, index) => (
-            <article className={styles.memberCard} key={member.id} style={{ "--gradus-index": index }}>
+            <article
+              className={styles.memberCard}
+              data-adviser={member.isAdviser ? "true" : "false"}
+              data-desktop-slot={member.desktopSlot ?? ""}
+              data-mobile-slot={member.mobileSlot ?? ""}
+              key={member.id}
+              style={{ "--gradus-index": index }}
+            >
               <div className={styles.memberMedia}>
                 <MemberMedia member={member} />
               </div>
 
               <div className={styles.memberBody}>
+                <h3>{member.name}</h3>
                 <div className={styles.memberTags}>
                   <span className={styles.memberUnit}>{member.unit}</span>
                   <span className={styles.memberRole}>{member.role}</span>
                 </div>
-                <h3>{member.name}</h3>
                 <p>{member.responsibility}</p>
               </div>
             </article>
