@@ -47,41 +47,51 @@ export async function POST(request) {
 
   const tokenHash = hashToken(token);
   const now = new Date().toISOString();
+  const consumedAt = new Date().toISOString();
 
-  const { data: resetRecord } = await supabase
+  // Atomically claim the token so it can only be consumed once.
+  const { data: claimedToken } = await supabase
     .from("password_reset_tokens")
-    .select("*")
+    .update({ used_at: consumedAt })
     .eq("token_hash", tokenHash)
     .is("used_at", null)
     .gt("expires_at", now)
-    .single();
+    .select("id, user_id")
+    .maybeSingle();
 
-  if (!resetRecord) {
+  if (!claimedToken) {
     await supabase.from("admin_audit_logs").insert({
       event: "reset_token_invalid",
-      metadata: { ip, reason: "not_found_or_expired" },
+      metadata: { ip, reason: "not_found_expired_or_already_used" },
     });
     return NextResponse.json({ error: "Reset link is invalid or has expired." }, { status: 400 });
   }
 
-  const { error: updateError } = await supabase.auth.admin.updateUserById(resetRecord.user_id, {
+  const { error: updateError } = await supabase.auth.admin.updateUserById(claimedToken.user_id, {
     password: newPassword,
   });
 
   if (updateError) {
+    // Best-effort rollback: if password update fails, allow this token to be retried.
+    await supabase
+      .from("password_reset_tokens")
+      .update({ used_at: null })
+      .eq("id", claimedToken.id)
+      .eq("used_at", consumedAt);
+
     return NextResponse.json({ error: "Failed to update password. Please try again." }, { status: 500 });
   }
 
-  // Mark token as used and invalidate all other pending tokens for this user
+  // Invalidate all other pending tokens for this user.
   await supabase
     .from("password_reset_tokens")
-    .update({ used_at: new Date().toISOString() })
-    .eq("user_id", resetRecord.user_id)
+    .update({ used_at: consumedAt })
+    .eq("user_id", claimedToken.user_id)
     .is("used_at", null);
 
   await supabase.from("admin_audit_logs").insert({
     event: "reset_token_consumed",
-    user_id: resetRecord.user_id,
+    user_id: claimedToken.user_id,
     metadata: { ip },
   });
 

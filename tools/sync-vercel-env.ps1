@@ -14,10 +14,21 @@ Get-Content .env.local | ForEach-Object {
   }
 }
 
+if (
+  (-not $envMap.ContainsKey('NEXT_PUBLIC_RECAPTCHA_SITE_KEY') -or [string]::IsNullOrWhiteSpace($envMap['NEXT_PUBLIC_RECAPTCHA_SITE_KEY'])) -and
+  $envMap.ContainsKey('RECAPTCHA_SITE_KEY') -and
+  -not [string]::IsNullOrWhiteSpace($envMap['RECAPTCHA_SITE_KEY'])
+) {
+  $envMap['NEXT_PUBLIC_RECAPTCHA_SITE_KEY'] = $envMap['RECAPTCHA_SITE_KEY']
+  Write-Output 'INFO: Using RECAPTCHA_SITE_KEY as NEXT_PUBLIC_RECAPTCHA_SITE_KEY for backward compatibility.'
+}
+
 $required = @(
   'NEXT_PUBLIC_SUPABASE_URL',
   'NEXT_PUBLIC_SUPABASE_ANON_KEY',
-  'SUPABASE_SERVICE_ROLE_KEY'
+  'SUPABASE_SERVICE_ROLE_KEY',
+  'NEXT_PUBLIC_RECAPTCHA_SITE_KEY',
+  'RECAPTCHA_SECRET_KEY'
 )
 
 $targets = @('production', 'preview', 'development')
@@ -37,4 +48,4 @@ foreach ($key in $required) {
   }
 }
 
-Write-Output 'DONE: Supabase env variables synced to Vercel (production, preview, development).'
+Write-Output 'DONE: Required env variables (Supabase + reCAPTCHA) synced to Vercel (production, preview, development).'

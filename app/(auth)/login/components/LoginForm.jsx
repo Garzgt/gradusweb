@@ -7,6 +7,7 @@ import styles from "../page.module.css";
 
 export default function LoginForm() {
   const router = useRouter();
+  const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -20,18 +21,28 @@ export default function LoginForm() {
   const scriptLoadedRef = useRef(false);
 
   const renderWidget = useCallback(() => {
+    if (!siteKey) {
+      setError("Login verification is unavailable. Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY.");
+      return;
+    }
+
     if (
       recaptchaContainerRef.current &&
       window.grecaptcha?.render &&
       widgetIdRef.current === null
     ) {
       widgetIdRef.current = window.grecaptcha.render(recaptchaContainerRef.current, {
-        sitekey: process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY,
+        sitekey: siteKey,
       });
     }
-  }, []);
+  }, [siteKey]);
 
   useEffect(() => {
+    if (!siteKey) {
+      setError("Login verification is unavailable. Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY.");
+      return;
+    }
+
     if (scriptLoadedRef.current) return;
     scriptLoadedRef.current = true;
 
@@ -47,12 +58,15 @@ export default function LoginForm() {
       "https://www.google.com/recaptcha/api.js?onload=__gradusRecaptchaReady&render=explicit";
     script.async = true;
     script.defer = true;
+    script.onerror = () => {
+      setError("Could not load reCAPTCHA. Check network, domain settings, or browser privacy extensions.");
+    };
     document.head.appendChild(script);
 
     return () => {
       delete window.__gradusRecaptchaReady;
     };
-  }, [renderWidget]);
+  }, [renderWidget, siteKey]);
 
   function handlePasswordKeyEvent(e) {
     setCapsLock(e.getModifierState("CapsLock"));
@@ -174,7 +188,7 @@ export default function LoginForm() {
 
       <button
         type="submit"
-        disabled={loading}
+        disabled={loading || !siteKey}
         className={styles.submitBtn}
         aria-busy={loading}
       >

@@ -1,5 +1,7 @@
 -- GRADUS Admin Auth SQL Patch
 -- Paste this whole script in Supabase SQL Editor and run once.
+-- Note (2026-04-21): Also apply Rules/FinalDatabase/Schema_Hotfix_2026_04_21.sql
+-- to align older projects with current auth/email-domain constraint fixes.
 
 create extension if not exists pgcrypto;
 

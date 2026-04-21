@@ -44,6 +44,8 @@ async function writeAuditLog(event, userId, meta) {
 }
 
 export async function POST(request) {
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0].trim();
+  const isHttps = forwardedProto === "https" || request.nextUrl.protocol === "https:";
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
 
   if (isRateLimited(ip)) {
@@ -100,30 +102,34 @@ export async function POST(request) {
   await writeAuditLog("login_success", user.id, { email, ip, role });
 
   const redirectTo = ROLE_REDIRECTS[role] ?? "/admin";
-  const isProd = process.env.NODE_ENV === "production";
+  const shouldRemember = rememberMe === true || rememberMe === "true";
 
   const cookieBase = {
     httpOnly: true,
-    secure: isProd,
+    secure: isHttps,
     sameSite: "strict",
     path: "/",
   };
 
-  const sessionMaxAge = rememberMe ? 7 * 24 * 60 * 60 : 8 * 60 * 60;
+  const persistentLifetime = shouldRemember ? { maxAge: 7 * 24 * 60 * 60 } : {};
 
   const response = NextResponse.json({ redirectTo });
 
   response.cookies.set("gradus_access_token", data.session.access_token, {
     ...cookieBase,
-    maxAge: sessionMaxAge,
+    ...persistentLifetime,
   });
   response.cookies.set("gradus_refresh_token", data.session.refresh_token, {
     ...cookieBase,
-    maxAge: 7 * 24 * 60 * 60,
+    ...persistentLifetime,
   });
   response.cookies.set("gradus_role", role, {
     ...cookieBase,
-    maxAge: sessionMaxAge,
+    ...persistentLifetime,
+  });
+  response.cookies.set("gradus_remember_me", shouldRemember ? "1" : "0", {
+    ...cookieBase,
+    ...persistentLifetime,
   });
 
   return response;

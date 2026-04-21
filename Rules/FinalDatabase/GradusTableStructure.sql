@@ -1,5 +1,6 @@
 -- WARNING: This schema is for context only and is not meant to be run.
 -- Table order and constraints may not be valid for execution.
+-- 2026-04-21: Regex-based email checks reflect the current hotfix state.
 
 CREATE TABLE public.academic_honors (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -354,7 +355,7 @@ CREATE TABLE public.password_reset_tokens (
 );
 CREATE TABLE public.profiles (
   user_id uuid NOT NULL,
-  email text NOT NULL UNIQUE CHECK (lower(email) ~ '^[a-z0-9._%+-]+@pampangastateu\\.edu\\.ph$'::text),
+  email text NOT NULL UNIQUE CHECK (lower(email) ~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$'::text),
   full_name text NOT NULL,
   app_role USER-DEFINED NOT NULL,
   avatar_url text,
@@ -530,7 +531,7 @@ CREATE TABLE public.students (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   user_id uuid UNIQUE,
   student_number text NOT NULL UNIQUE,
-  email text NOT NULL UNIQUE CHECK (lower(email) ~ '^[a-z0-9._%+-]+@pampangastateu\\.edu\\.ph$'::text),
+  email text NOT NULL UNIQUE CHECK (lower(email) ~ '^[a-z0-9._%+-]+@pampangastateu\.edu\.ph$'::text),
   first_name text NOT NULL,
   middle_name text,
   last_name text NOT NULL,
