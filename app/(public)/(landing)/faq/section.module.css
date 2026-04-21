@@ -39,13 +39,7 @@
 	background: #ffffff;
 	box-shadow: var(--shadow-card);
 	overflow: clip;
-	transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
-}
-
-.accordion details:hover {
-	border-color: rgba(128, 0, 0, 0.28);
-	transform: translateY(-2px);
-	box-shadow: 0 12px 22px rgba(36, 38, 45, 0.1);
+	transition: none;
 }
 
 .accordion details[open] {

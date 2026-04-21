@@ -1,4 +1,6 @@
 .section {
+	position: relative;
+	isolation: isolate;
 	padding: 2rem 0;
 	background: linear-gradient(180deg, #fbfbfc 0%, #ffffff 100%);
 }
@@ -10,6 +12,8 @@
 
 .heading {
 	max-width: 72ch;
+	margin: 0 auto;
+	text-align: center;
 }
 
 .kicker {
@@ -28,10 +32,11 @@
 }
 
 .subtitle {
-	margin: 0.6rem 0 0;
+	margin: 0.6rem auto 0;
 	color: #5b6270;
 	font-size: 0.95rem;
 	max-width: 62ch;
+	text-align: center;
 }
 
 .teamGrid {
@@ -49,13 +54,7 @@
 	padding: 0.72rem;
 	display: grid;
 	gap: 0.72rem;
-	transition: transform 240ms ease, box-shadow 240ms ease, border-color 240ms ease;
-}
-
-.memberCard:hover {
-	transform: translateY(-4px);
-	border-color: rgba(128, 0, 0, 0.24);
-	box-shadow: 0 18px 30px rgba(38, 41, 50, 0.12);
+	transition: none;
 }
 
 .memberMedia {
@@ -223,6 +222,15 @@
 }
 
 @media (min-width: 960px) {
+	.section {
+		background:
+			linear-gradient(180deg, rgba(251, 251, 252, 0.74) 0%, rgba(255, 255, 255, 0.78) 100%),
+			url("/images/team/team-background.jpg");
+		background-size: cover;
+		background-position: center;
+		background-repeat: no-repeat;
+	}
+
 	.heading {
 		max-width: none;
 	}

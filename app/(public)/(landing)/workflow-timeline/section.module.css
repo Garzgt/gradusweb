@@ -68,9 +68,12 @@
 	background: linear-gradient(#ffd56c, #ffb400);
 	border-radius: 999px;
 	opacity: 0.92;
+	z-index: 0;
 }
 
 .item {
+	position: relative;
+	z-index: 1;
 	display: grid;
 	grid-template-columns: auto 1fr;
 	gap: 0.8rem;
@@ -78,6 +81,8 @@
 }
 
 .marker {
+	position: relative;
+	z-index: 2;
 	inline-size: 1.6rem;
 	block-size: 1.6rem;
 	border-radius: 999px;

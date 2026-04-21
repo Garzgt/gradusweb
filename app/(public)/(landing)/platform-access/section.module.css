@@ -47,17 +47,8 @@
 	box-shadow: var(--shadow-card);
 	display: flex;
 	flex-direction: column;
-	transition: transform 320ms cubic-bezier(0.22, 0.61, 0.36, 1),
-		box-shadow 320ms ease,
-		border-color 320ms ease;
+	transition: none;
 	min-height: 100%;
-}
-
-.card:hover,
-.card:focus-within {
-	transform: translateY(-6px);
-	border-color: rgba(128, 0, 0, 0.28);
-	box-shadow: 0 22px 44px rgba(36, 38, 45, 0.14);
 }
 
 .cardMedia {
@@ -69,12 +60,7 @@
 
 .cardMediaImage {
 	object-fit: cover;
-	transition: transform 600ms cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-.card:hover .cardMediaImage,
-.card:focus-within .cardMediaImage {
-	transform: scale(1.06);
+	transition: none;
 }
 
 .card header {

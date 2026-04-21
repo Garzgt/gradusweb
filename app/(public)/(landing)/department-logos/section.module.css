@@ -160,21 +160,7 @@
   text-align: center;
   box-shadow: var(--shadow-card);
   min-height: 100%;
-  transition: transform 320ms cubic-bezier(0.22, 0.61, 0.36, 1),
-    box-shadow 320ms ease,
-    border-color 320ms ease;
-}
-
-.logoCard:hover,
-.logoCard:focus-within {
-  transform: translateY(-5px) scale(1.03);
-  border-color: rgba(128, 0, 0, 0.28);
-  box-shadow: 0 18px 30px rgba(36, 38, 45, 0.16);
-}
-
-.logoCard:hover .logoImage,
-.logoCard:focus-within .logoImage {
-  transform: rotate(-3deg) scale(1.04);
+  transition: none;
 }
 
 .logoMedia {
@@ -190,7 +176,7 @@
 .logoImage {
   object-fit: contain;
   padding: 0.45rem;
-  transition: transform 360ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: none;
 }
 
 .logoCard p {

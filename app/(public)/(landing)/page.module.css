@@ -423,6 +423,51 @@
 	text-wrap: pretty;
 }
 
+/* Performance mode: disable landing card entrance animations */
+.page :global(.gradus-stagger) > *,
+.page :global(.gradus-stagger-flip) > *,
+.page :global(.gradus-stagger-swing) > *,
+.page :global(.gradus-stagger-pop) > *,
+.page :global(.gradus-stagger-track) > *,
+.page :global(.gradus-stagger-bounce) > *,
+.page :global(.gradus-stagger-rise) > *,
+.page :global(.gradus-stagger-tilt) > *,
+.page :global(.gradus-stagger-photo) > * {
+	opacity: 1 !important;
+	transform: none !important;
+	filter: none !important;
+	animation: none !important;
+	will-change: auto !important;
+}
+
+.page :global(.gradus-stagger.is-visible) > *,
+.page :global(.gradus-stagger-flip.is-visible) > *,
+.page :global(.gradus-stagger-swing.is-visible) > *,
+.page :global(.gradus-stagger-pop.is-visible) > *,
+.page :global(.gradus-stagger-track.is-visible) > *,
+.page :global(.gradus-stagger-bounce.is-visible) > *,
+.page :global(.gradus-stagger-rise.is-visible) > *,
+.page :global(.gradus-stagger-tilt.is-visible) > *,
+.page :global(.gradus-stagger-photo.is-visible) > * {
+	animation: none !important;
+}
+
+@supports (animation-timeline: view()) {
+	.page :global(.gradus-stagger) > *,
+	.page :global(.gradus-stagger-flip) > *,
+	.page :global(.gradus-stagger-swing) > *,
+	.page :global(.gradus-stagger-pop) > *,
+	.page :global(.gradus-stagger-track) > *,
+	.page :global(.gradus-stagger-bounce) > *,
+	.page :global(.gradus-stagger-rise) > *,
+	.page :global(.gradus-stagger-tilt) > *,
+	.page :global(.gradus-stagger-photo) > * {
+		animation: none !important;
+		animation-timeline: auto !important;
+		animation-range: normal !important;
+	}
+}
+
 .skipLink {
 	position: absolute;
 	top: -4rem;
@@ -775,15 +820,14 @@
 }
 
 .main > section {
-	animation: sectionRise 650ms ease both;
+	animation: none;
 }
 
 @supports (animation-timeline: view()) {
 	.main > section {
-		animation-name: sectionReveal;
-		animation-duration: 1ms;
-		animation-timeline: view();
-		animation-range: entry 8% cover 24%;
+		animation: none;
+		animation-timeline: auto;
+		animation-range: normal;
 	}
 }
 

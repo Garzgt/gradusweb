@@ -134,10 +134,10 @@ export default function LandingPage() {
       <main className={styles.main}>
         <HeroSection />
         <DepartmentLogosSection />
-        <PlatformAccessSection />
-        <WorkflowTimelineSection />
         <ModulesShowcaseSection />
+        <WorkflowTimelineSection />
         <RoleExperienceSection />
+        <PlatformAccessSection />
         <TrustGovernanceSection />
         <TestimonialsSection />
         <FaqSection />
