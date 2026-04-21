@@ -79,29 +79,48 @@ export async function POST(request) {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
 
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail) {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.SUPABASE_SERVICE_ROLE_KEY,
     { auth: { persistSession: false, autoRefreshToken: false } }
   );
 
-  // Always return generic success — do not reveal whether email exists
-  const { data: userList } = await supabase.auth.admin.listUsers();
-  const user = userList?.users?.find((u) => u.email?.toLowerCase() === email.toLowerCase());
+  // Always return generic success — do not reveal whether email exists.
+  // Querying profiles is more robust than listUsers() when auth admin listing is degraded.
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("user_id, email, app_role, is_active")
+    .eq("email", normalizedEmail)
+    .single();
 
-  if (!user) {
+  if (
+    !profile ||
+    profile.is_active !== true ||
+    !["super_admin", "program_coordinator", "program_coordinator_admin"].includes(profile.app_role)
+  ) {
     return NextResponse.json({ ok: true });
   }
 
+  const userId = profile.user_id;
+
   // Invalidate any existing unused tokens for this user
-  await supabase.from("password_reset_tokens").update({ used_at: new Date().toISOString() }).eq("user_id", user.id).is("used_at", null);
+  await supabase
+    .from("password_reset_tokens")
+    .update({ used_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .is("used_at", null);
 
   const rawToken = randomBytes(32).toString("hex");
   const tokenHash = hashToken(rawToken);
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 
   await supabase.from("password_reset_tokens").insert({
-    user_id: user.id,
+    user_id: userId,
     token_hash: tokenHash,
     expires_at: expiresAt,
   });
@@ -109,12 +128,14 @@ export async function POST(request) {
   const resetLink = `${process.env.APP_BASE_URL}/reset-password?token=${rawToken}`;
 
   try {
-    await sendBrevoEmail(email, resetLink);
+    await sendBrevoEmail(normalizedEmail, resetLink);
   } catch {
     // Do not expose email send failure to client
   }
 
-  await supabase.from("admin_audit_logs").insert({ event: "forgot_password_request", user_id: user.id, metadata: { email, ip } });
+  await supabase
+    .from("admin_audit_logs")
+    .insert({ event: "forgot_password_request", user_id: userId, metadata: { email: normalizedEmail, ip } });
 
   return NextResponse.json({ ok: true });
 }
