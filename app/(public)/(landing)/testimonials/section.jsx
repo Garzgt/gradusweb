@@ -56,7 +56,6 @@ export default function TestimonialsSection() {
                   <span className={styles.memberUnit}>{member.unit}</span>
                   <span className={styles.memberRole}>{member.role}</span>
                 </div>
-                <p>{member.responsibility}</p>
               </div>
             </article>
           ))}
