@@ -6,6 +6,6 @@ export const ROLES = {
 export const ADMIN_ROLES = [ROLES.SUPER_ADMIN, ROLES.PROGRAM_COORDINATOR];
 
 export const ROLE_REDIRECTS = {
-  [ROLES.SUPER_ADMIN]: "/super-admin",
-  [ROLES.PROGRAM_COORDINATOR]: "/admin",
+  [ROLES.SUPER_ADMIN]: "/super-admin/dashboard",
+  [ROLES.PROGRAM_COORDINATOR]: "/admin/dashboard",
 };

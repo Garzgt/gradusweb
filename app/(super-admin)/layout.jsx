@@ -1,8 +1,9 @@
 ﻿import { requireAdminRole } from "../../lib/auth/requireRole";
 import { ROLES } from "../../config/roles";
+import SuperAdminShell from "../../components/layout/SuperAdminShell";
 
 export default async function Layout({ children }) {
-  await requireAdminRole([ROLES.SUPER_ADMIN]);
+  const session = await requireAdminRole([ROLES.SUPER_ADMIN]);
 
-  return <>{children}</>;
+  return <SuperAdminShell adminEmail={session?.user?.email}>{children}</SuperAdminShell>;
 }
