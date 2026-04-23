@@ -9,7 +9,9 @@ import {
   YEAR_LEVEL_OPTIONS,
   applySubjectTypePreset,
   fromBooleanActiveFilter,
+  getDeliveryPatternOptionsForSubjectType,
   getPageRangeMeta,
+  getVenueSubtypeOptionsForType,
   normalizeHexColor,
   normalizeSubjectCode,
   normalizeSubjectTitle,
@@ -24,6 +26,8 @@ const VENUE_TYPE_VALUES = new Set(VENUE_TYPE_OPTIONS.map((item) => item.value));
 const SEMESTER_VALUES = new Set(SEMESTER_OPTIONS.map((item) => item.value));
 const YEAR_LEVEL_VALUES = new Set(YEAR_LEVEL_OPTIONS);
 const ACTIVE_FILTER_VALUES = new Set(ACTIVE_FILTER_OPTIONS.map((item) => item.value));
+const FILTER_SEMESTER_VALUES = SEMESTER_VALUES;
+const FILTER_YEAR_LEVEL_VALUES = YEAR_LEVEL_VALUES;
 
 const SUBJECT_LIST_SELECT = [
   "id",
@@ -319,11 +323,11 @@ function sanitizeSubjectPayload(payload) {
   if (!title) throw createValidationError("Subject title is required.");
 
   if (!YEAR_LEVEL_VALUES.has(yearLevel)) {
-    throw createValidationError("Year level must be between 1 and 6.");
+    throw createValidationError("Year level must be between 1 and 4.");
   }
 
   if (!SEMESTER_VALUES.has(semester)) {
-    throw createValidationError("Semester must be 1, 2, or 3.");
+    throw createValidationError("Semester must be 1 or 2.");
   }
 
   if (!SUBJECT_TYPE_VALUES.has(subjectType)) {
@@ -342,7 +346,7 @@ function sanitizeSubjectPayload(payload) {
     throw createValidationError("Required venue subtype must be 120 characters or fewer.");
   }
 
-  const preparedPayload = applySubjectTypePreset({
+  let preparedPayload = applySubjectTypePreset({
     curriculum_version_id: curriculumVersionId,
     subject_code: subjectCode,
     title,
@@ -359,8 +363,40 @@ function sanitizeSubjectPayload(payload) {
     is_active: payload?.is_active !== false,
   });
 
+  if (preparedPayload.subject_type === "nstp") {
+    preparedPayload = {
+      ...preparedPayload,
+      required_venue_type: null,
+      required_venue_subtype: null,
+    };
+  }
+
   if (!DELIVERY_PATTERN_VALUES.has(preparedPayload.delivery_pattern)) {
     throw createValidationError("Invalid delivery pattern.");
+  }
+
+  const allowedDeliveryPatterns = getDeliveryPatternOptionsForSubjectType(
+    preparedPayload.subject_type
+  ).map((item) => item.value);
+
+  if (!allowedDeliveryPatterns.includes(preparedPayload.delivery_pattern)) {
+    throw createValidationError("Selected delivery pattern is not allowed for the subject type.");
+  }
+
+  if (preparedPayload.required_venue_type) {
+    const allowedVenueSubtypes = getVenueSubtypeOptionsForType(
+      preparedPayload.required_venue_type
+    ).map((item) => item.value);
+
+    if (!preparedPayload.required_venue_subtype) {
+      throw createValidationError("Venue subtype is required when venue type is selected.");
+    }
+
+    if (!allowedVenueSubtypes.includes(preparedPayload.required_venue_subtype)) {
+      throw createValidationError("Selected venue subtype is not valid for the venue type.");
+    }
+  } else if (preparedPayload.required_venue_subtype) {
+    throw createValidationError("Select a venue type before choosing a venue subtype.");
   }
 
   if (
@@ -448,8 +484,11 @@ export function parseSubjectSearchParams(rawInput) {
     ? assertUuid(curriculumVersionIdRaw, "curriculum version id")
     : "";
 
-  const yearLevel = parseOptionalInteger(readParamValue(rawInput, "yearLevel"), YEAR_LEVEL_VALUES);
-  const semester = parseOptionalInteger(readParamValue(rawInput, "semester"), SEMESTER_VALUES);
+  const yearLevel = parseOptionalInteger(
+    readParamValue(rawInput, "yearLevel"),
+    FILTER_YEAR_LEVEL_VALUES
+  );
+  const semester = parseOptionalInteger(readParamValue(rawInput, "semester"), FILTER_SEMESTER_VALUES);
   const subjectType = parseOptionalEnum(readParamValue(rawInput, "subjectType"), SUBJECT_TYPE_VALUES);
   const activeFilter = parseOptionalEnum(
     readParamValue(rawInput, "active"),

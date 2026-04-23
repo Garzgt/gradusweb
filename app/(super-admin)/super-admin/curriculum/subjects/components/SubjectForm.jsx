@@ -5,35 +5,104 @@ import styles from "../page.module.css";
 import PrerequisiteSelector from "./PrerequisiteSelector";
 import SubjectColorPicker from "./SubjectColorPicker";
 import {
-  DELIVERY_PATTERN_OPTIONS,
+  formatUnits,
   SEMESTER_OPTIONS,
   SUBJECT_TYPE_OPTIONS,
   SUBJECT_TYPE_PRESETS,
   VENUE_TYPE_OPTIONS,
   YEAR_LEVEL_OPTIONS,
+  getDeliveryPatternOptionsForSubjectType,
+  getVenueSubtypeOptionsForType,
   normalizeHexColor,
 } from "../utils/subjectUtils";
+
+const FORM_TYPE_PRESET_OVERRIDES = {
+  pe: {
+    lec_units: 2,
+    lab_units: 0,
+    credit_units: 2,
+    delivery_pattern: "single_day",
+    required_venue_type: "open_area",
+    required_venue_subtype: "PE Area",
+  },
+  nstp: {
+    lec_units: 0,
+    lab_units: 0,
+    credit_units: 3,
+    delivery_pattern: "single_day",
+    forceNoVenue: true,
+  },
+};
+
+function getFormTypePreset(subjectType) {
+  return FORM_TYPE_PRESET_OVERRIDES[subjectType] ?? SUBJECT_TYPE_PRESETS[subjectType] ?? null;
+}
+
+function toUnitInputValue(value) {
+  return formatUnits(value);
+}
 
 function getDefaultVersionId(versions) {
   const activeVersion = (versions ?? []).find((item) => item.is_active);
   return activeVersion?.id ?? versions?.[0]?.id ?? "";
 }
 
+function coerceOptionValue(value, validValues, fallback) {
+  const parsed = Number.parseInt(String(value ?? "").trim(), 10);
+  if (Number.isFinite(parsed) && validValues.includes(parsed)) {
+    return String(parsed);
+  }
+
+  return fallback;
+}
+
 function getInitialFields({ mode, subject, versions }) {
   if (mode === "edit" && subject) {
+    const formPreset = getFormTypePreset(subject.subject_type);
+    const safeYearLevel = coerceOptionValue(subject.year_level, YEAR_LEVEL_OPTIONS, "1");
+    const safeSemester = coerceOptionValue(
+      subject.semester,
+      SEMESTER_OPTIONS.map((item) => item.value),
+      "1"
+    );
+    const fallbackDeliveryPattern = getDeliveryPatternOptionsForSubjectType(
+      subject.subject_type
+    )?.[0]?.value;
+    const safeDeliveryPattern = getDeliveryPatternOptionsForSubjectType(
+      subject.subject_type
+    ).some((item) => item.value === subject.delivery_pattern)
+      ? subject.delivery_pattern
+      : fallbackDeliveryPattern || "split_lec_lab";
+
+    const safeVenueType = VENUE_TYPE_OPTIONS.some((item) => item.value === subject.required_venue_type)
+      ? subject.required_venue_type
+      : "";
+    const effectiveVenueType = formPreset?.forceNoVenue
+      ? ""
+      : (formPreset?.required_venue_type ?? safeVenueType);
+    const venueSubtypeOptions = getVenueSubtypeOptionsForType(effectiveVenueType);
+    const safeVenueSubtype = formPreset?.forceNoVenue
+      ? ""
+      : (formPreset?.required_venue_subtype ??
+        (effectiveVenueType
+          ? venueSubtypeOptions.some((item) => item.value === subject.required_venue_subtype)
+            ? subject.required_venue_subtype
+            : venueSubtypeOptions?.[0]?.value || ""
+          : ""));
+
     return {
       curriculum_version_id: subject.curriculum_version_id,
       subject_code: subject.subject_code,
       title: subject.title,
-      year_level: String(subject.year_level),
-      semester: String(subject.semester),
+      year_level: safeYearLevel,
+      semester: safeSemester,
       subject_type: subject.subject_type,
-      delivery_pattern: subject.delivery_pattern,
-      lec_units: String(subject.lec_units),
-      lab_units: String(subject.lab_units),
-      credit_units: String(subject.credit_units),
-      required_venue_type: subject.required_venue_type ?? "",
-      required_venue_subtype: subject.required_venue_subtype ?? "",
+      delivery_pattern: formPreset?.delivery_pattern ?? safeDeliveryPattern,
+      lec_units: formPreset ? toUnitInputValue(formPreset.lec_units) : String(subject.lec_units),
+      lab_units: formPreset ? toUnitInputValue(formPreset.lab_units) : String(subject.lab_units),
+      credit_units: formPreset ? toUnitInputValue(formPreset.credit_units) : String(subject.credit_units),
+      required_venue_type: formPreset?.forceNoVenue ? "" : effectiveVenueType,
+      required_venue_subtype: formPreset?.forceNoVenue ? "" : safeVenueSubtype,
       color_hex: normalizeHexColor(subject.color_hex),
       is_active: Boolean(subject.is_active),
       prerequisite_ids: (subject.prerequisites ?? []).map((item) => item.id),
@@ -88,8 +157,82 @@ export default function SubjectForm({
     return (programs ?? []).find((item) => item.id === selectedVersion.program_id) ?? null;
   }, [programs, selectedVersion]);
 
-  const typePreset = SUBJECT_TYPE_PRESETS[fields.subject_type] ?? null;
+  const typePreset = getFormTypePreset(fields.subject_type);
   const isTypePresetLocked = Boolean(typePreset);
+  const isNstpSubject = fields.subject_type === "nstp";
+  const availableDeliveryPatternOptions = useMemo(() => {
+    return getDeliveryPatternOptionsForSubjectType(fields.subject_type);
+  }, [fields.subject_type]);
+  const availableVenueSubtypeOptions = useMemo(() => {
+    return getVenueSubtypeOptionsForType(fields.required_venue_type);
+  }, [fields.required_venue_type]);
+
+  useEffect(() => {
+    if (
+      availableDeliveryPatternOptions.some((item) => item.value === fields.delivery_pattern)
+    ) {
+      return;
+    }
+
+    const nextValue = availableDeliveryPatternOptions?.[0]?.value;
+    if (!nextValue) return;
+
+    setFields((prev) => ({
+      ...prev,
+      delivery_pattern: nextValue,
+    }));
+  }, [availableDeliveryPatternOptions, fields.delivery_pattern]);
+
+  useEffect(() => {
+    if (!fields.required_venue_type) {
+      if (!fields.required_venue_subtype) return;
+
+      setFields((prev) => ({
+        ...prev,
+        required_venue_subtype: "",
+      }));
+
+      return;
+    }
+
+    if (
+      availableVenueSubtypeOptions.some((item) => item.value === fields.required_venue_subtype)
+    ) {
+      return;
+    }
+
+    setFields((prev) => ({
+      ...prev,
+      required_venue_subtype: availableVenueSubtypeOptions?.[0]?.value || "",
+    }));
+  }, [availableVenueSubtypeOptions, fields.required_venue_subtype, fields.required_venue_type]);
+
+  useEffect(() => {
+    const activePreset = getFormTypePreset(fields.subject_type);
+
+    if (activePreset?.credit_units !== undefined) {
+      const presetCredit = toUnitInputValue(activePreset.credit_units);
+      if (fields.credit_units === presetCredit) return;
+
+      setFields((prev) => ({
+        ...prev,
+        credit_units: presetCredit,
+      }));
+      return;
+    }
+
+    const lecUnits = Number(fields.lec_units);
+    const labUnits = Number(fields.lab_units);
+    const computedCredit = (Number.isFinite(lecUnits) ? lecUnits : 0) + (Number.isFinite(labUnits) ? labUnits : 0);
+    const computedCreditText = toUnitInputValue(Math.max(0, computedCredit));
+
+    if (fields.credit_units === computedCreditText) return;
+
+    setFields((prev) => ({
+      ...prev,
+      credit_units: computedCreditText,
+    }));
+  }, [fields.credit_units, fields.lab_units, fields.lec_units, fields.subject_type]);
 
   function setField(key, value) {
     setFields((prev) => ({ ...prev, [key]: value }));
@@ -98,20 +241,38 @@ export default function SubjectForm({
   }
 
   function handleTypeChange(value) {
-    const preset = SUBJECT_TYPE_PRESETS[value];
+    const preset = getFormTypePreset(value);
+    const defaultDeliveryPattern = getDeliveryPatternOptionsForSubjectType(value)?.[0]?.value;
 
     if (!preset) {
-      setField("subject_type", value);
+      setFields((prev) => ({
+        ...prev,
+        subject_type: value,
+        delivery_pattern: defaultDeliveryPattern || prev.delivery_pattern,
+      }));
+
+      setErrors((prev) => ({
+        ...prev,
+        subject_type: undefined,
+        delivery_pattern: undefined,
+      }));
+      setFormError("");
       return;
     }
 
     setFields((prev) => ({
       ...prev,
       subject_type: value,
-      lec_units: String(preset.lec_units),
-      lab_units: String(preset.lab_units),
-      credit_units: String(preset.credit_units),
-      delivery_pattern: preset.delivery_pattern,
+      lec_units: toUnitInputValue(preset.lec_units),
+      lab_units: toUnitInputValue(preset.lab_units),
+      credit_units: toUnitInputValue(preset.credit_units),
+      delivery_pattern: preset.delivery_pattern || defaultDeliveryPattern || prev.delivery_pattern,
+      required_venue_type: preset.forceNoVenue
+        ? ""
+        : (preset.required_venue_type ?? prev.required_venue_type),
+      required_venue_subtype: preset.forceNoVenue
+        ? ""
+        : (preset.required_venue_subtype ?? prev.required_venue_subtype),
     }));
 
     setErrors((prev) => ({
@@ -121,6 +282,8 @@ export default function SubjectForm({
       lab_units: undefined,
       credit_units: undefined,
       delivery_pattern: undefined,
+      required_venue_type: undefined,
+      required_venue_subtype: undefined,
     }));
   }
 
@@ -147,6 +310,25 @@ export default function SubjectForm({
     setFormError("");
   }
 
+  function handleVenueTypeChange(value) {
+    if (isNstpSubject) return;
+
+    const subtypeOptions = getVenueSubtypeOptionsForType(value);
+
+    setFields((prev) => ({
+      ...prev,
+      required_venue_type: value,
+      required_venue_subtype: value ? subtypeOptions?.[0]?.value || "" : "",
+    }));
+
+    setErrors((prev) => ({
+      ...prev,
+      required_venue_type: undefined,
+      required_venue_subtype: undefined,
+    }));
+    setFormError("");
+  }
+
   function validate() {
     const nextErrors = {};
 
@@ -163,13 +345,21 @@ export default function SubjectForm({
     }
 
     const yearLevel = Number.parseInt(fields.year_level, 10);
-    if (!Number.isFinite(yearLevel) || yearLevel < 1 || yearLevel > 6) {
-      nextErrors.year_level = "Year level must be between 1 and 6.";
+    if (!Number.isFinite(yearLevel) || yearLevel < 1 || yearLevel > 4) {
+      nextErrors.year_level = "Year level must be between 1 and 4.";
     }
 
     const semester = Number.parseInt(fields.semester, 10);
-    if (!Number.isFinite(semester) || ![1, 2, 3].includes(semester)) {
-      nextErrors.semester = "Semester must be 1, 2, or 3.";
+    if (!Number.isFinite(semester) || ![1, 2].includes(semester)) {
+      nextErrors.semester = "Semester must be 1 or 2.";
+    }
+
+    const allowedDeliveryPatterns = getDeliveryPatternOptionsForSubjectType(fields.subject_type).map(
+      (item) => item.value
+    );
+
+    if (!allowedDeliveryPatterns.includes(fields.delivery_pattern)) {
+      nextErrors.delivery_pattern = "Select a delivery pattern allowed for the chosen subject type.";
     }
 
     const lecUnits = Number(fields.lec_units);
@@ -191,6 +381,26 @@ export default function SubjectForm({
     const colorHex = normalizeHexColor(fields.color_hex);
     if (!/^#[0-9A-Fa-f]{6}$/.test(colorHex)) {
       nextErrors.color_hex = "Color must be a valid hex code like #3B82F6.";
+    }
+
+    if (isNstpSubject) {
+      if (fields.required_venue_type || fields.required_venue_subtype) {
+        nextErrors.required_venue_type = "NSTP uses no venue restriction.";
+      }
+    } else if (fields.required_venue_type) {
+      if (!fields.required_venue_subtype) {
+        nextErrors.required_venue_subtype = "Venue subtype is required.";
+      } else {
+        const isValidSubtype = getVenueSubtypeOptionsForType(fields.required_venue_type).some(
+          (item) => item.value === fields.required_venue_subtype
+        );
+
+        if (!isValidSubtype) {
+          nextErrors.required_venue_subtype = "Choose a valid venue subtype for the selected venue type.";
+        }
+      }
+    } else if (fields.required_venue_subtype) {
+      nextErrors.required_venue_subtype = "Select a venue type first.";
     }
 
     return nextErrors;
@@ -216,8 +426,10 @@ export default function SubjectForm({
       lec_units: Number(fields.lec_units),
       lab_units: Number(fields.lab_units),
       credit_units: Number(fields.credit_units),
-      required_venue_type: fields.required_venue_type || null,
-      required_venue_subtype: fields.required_venue_subtype,
+      required_venue_type: isNstpSubject ? null : (fields.required_venue_type || null),
+      required_venue_subtype: isNstpSubject
+        ? null
+        : (fields.required_venue_type ? fields.required_venue_subtype : null),
       color_hex: normalizeHexColor(fields.color_hex),
       is_active: Boolean(fields.is_active),
       prerequisite_ids: fields.prerequisite_ids,
@@ -231,222 +443,295 @@ export default function SubjectForm({
   }
 
   const isCreate = mode === "create";
+  const formTitle = isCreate ? "Create Subject" : "Update Subject";
+  const formSubtitle = isCreate
+    ? "Define a curriculum subject with schedule-ready constraints."
+    : "Update curriculum metadata while keeping schedule constraints intact.";
 
   return (
     <div className={styles.formOverlay}>
-      <div className={styles.formPanel}>
-        <h2 className={styles.formTitle}>{isCreate ? "Create Subject" : "Update Subject"}</h2>
+      <div className={styles.formPanel} role="dialog" aria-modal="true" aria-labelledby="subject-form-title">
+        <div className={styles.formHeader}>
+          <div className={styles.formHeaderCopy}>
+            <span className={styles.formEyebrow}>Curriculum Governance</span>
+            <h2 id="subject-form-title" className={styles.formTitle}>{formTitle}</h2>
+            <p className={styles.formSubtitle}>{formSubtitle}</p>
+          </div>
+
+          <button
+            type="button"
+            className={styles.formCloseBtn}
+            onClick={onCancel}
+            disabled={submitting}
+          >
+            Close
+          </button>
+        </div>
 
         <form className={styles.formBody} onSubmit={handleSubmit} noValidate>
-          <div className={styles.formGrid}>
-            <div className={styles.formField}>
-              <label className={styles.filterLabel}>Department</label>
-              <input
-                className={styles.input}
-                value={selectedProgram ? `${selectedProgram.code} - ${selectedProgram.name}` : "No department"}
-                disabled
-              />
-            </div>
+          <section className={styles.formSection}>
+            <h3 className={styles.formSectionTitle}>Academic Placement</h3>
 
-            <div className={styles.formField}>
-              <label className={styles.filterLabel}>Curriculum Version</label>
-              <select
-                className={`${styles.input} ${errors.curriculum_version_id ? styles.inputError : ""}`}
-                value={fields.curriculum_version_id}
-                onChange={(event) => handleVersionChange(event.target.value)}
-                disabled={submitting || (versions ?? []).length === 0}
-              >
-                {(versions ?? []).map((version) => {
-                  const program = (programs ?? []).find((item) => item.id === version.program_id);
+            <div className={styles.formGrid}>
+              <div className={styles.formField}>
+                <label className={styles.filterLabel}>Department</label>
+                <input
+                  className={`${styles.input} ${styles.inputReadonly}`}
+                  value={selectedProgram ? `${selectedProgram.code} - ${selectedProgram.name}` : "No department"}
+                  disabled
+                />
+              </div>
 
-                  return (
-                    <option key={version.id} value={version.id}>
-                      {(program?.code ?? "N/A")} - {version.name}
+              <div className={styles.formField}>
+                <label className={styles.filterLabel}>Curriculum Version</label>
+                <select
+                  className={`${styles.input} ${errors.curriculum_version_id ? styles.inputError : ""}`}
+                  value={fields.curriculum_version_id}
+                  onChange={(event) => handleVersionChange(event.target.value)}
+                  disabled={submitting || (versions ?? []).length === 0}
+                >
+                  {(versions ?? []).map((version) => {
+                    const program = (programs ?? []).find((item) => item.id === version.program_id);
+
+                    return (
+                      <option key={version.id} value={version.id}>
+                        {(program?.code ?? "N/A")} - {version.name}
+                      </option>
+                    );
+                  })}
+                </select>
+                {errors.curriculum_version_id && (
+                  <span className={styles.fieldError}>{errors.curriculum_version_id}</span>
+                )}
+              </div>
+
+              <div className={styles.formField}>
+                <label className={styles.filterLabel}>Subject Code</label>
+                <input
+                  className={`${styles.input} ${errors.subject_code ? styles.inputError : ""}`}
+                  value={fields.subject_code}
+                  onChange={(event) => setField("subject_code", event.target.value.toUpperCase())}
+                  disabled={submitting}
+                  maxLength={32}
+                />
+                {errors.subject_code && <span className={styles.fieldError}>{errors.subject_code}</span>}
+              </div>
+
+              <div className={styles.formField}>
+                <label className={styles.filterLabel}>Subject Title</label>
+                <input
+                  className={`${styles.input} ${errors.title ? styles.inputError : ""}`}
+                  value={fields.title}
+                  onChange={(event) => setField("title", event.target.value)}
+                  disabled={submitting}
+                />
+                {errors.title && <span className={styles.fieldError}>{errors.title}</span>}
+              </div>
+
+              <div className={styles.formField}>
+                <label className={styles.filterLabel}>Year Level</label>
+                <select
+                  className={`${styles.input} ${errors.year_level ? styles.inputError : ""}`}
+                  value={fields.year_level}
+                  onChange={(event) => setField("year_level", event.target.value)}
+                  disabled={submitting}
+                >
+                  {YEAR_LEVEL_OPTIONS.map((yearLevel) => (
+                    <option key={yearLevel} value={yearLevel}>
+                      Year {yearLevel}
                     </option>
-                  );
-                })}
-              </select>
-              {errors.curriculum_version_id && (
-                <span className={styles.fieldError}>{errors.curriculum_version_id}</span>
-              )}
+                  ))}
+                </select>
+                {errors.year_level && <span className={styles.fieldError}>{errors.year_level}</span>}
+              </div>
+
+              <div className={styles.formField}>
+                <label className={styles.filterLabel}>Semester</label>
+                <select
+                  className={`${styles.input} ${errors.semester ? styles.inputError : ""}`}
+                  value={fields.semester}
+                  onChange={(event) => setField("semester", event.target.value)}
+                  disabled={submitting}
+                >
+                  {SEMESTER_OPTIONS.map((semester) => (
+                    <option key={semester.value} value={semester.value}>
+                      {semester.label}
+                    </option>
+                  ))}
+                </select>
+                {errors.semester && <span className={styles.fieldError}>{errors.semester}</span>}
+              </div>
+
+              <label className={`${styles.checkboxRow} ${styles.formSpan2}`}>
+                <input
+                  type="checkbox"
+                  checked={fields.is_active}
+                  onChange={(event) => setField("is_active", event.target.checked)}
+                  disabled={submitting}
+                />
+                <span>Set subject as active</span>
+              </label>
             </div>
+          </section>
+
+          <section className={styles.formSection}>
+            <h3 className={styles.formSectionTitle}>Schedule Profile</h3>
+
+            <div className={styles.formGrid}>
+              <div className={styles.formField}>
+                <label className={styles.filterLabel}>Subject Type</label>
+                <select
+                  className={styles.input}
+                  value={fields.subject_type}
+                  onChange={(event) => handleTypeChange(event.target.value)}
+                  disabled={submitting}
+                >
+                  {SUBJECT_TYPE_OPTIONS.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className={styles.formField}>
+                <label className={styles.filterLabel}>Delivery Pattern</label>
+                <select
+                  className={`${styles.input} ${errors.delivery_pattern ? styles.inputError : ""}`}
+                  value={fields.delivery_pattern}
+                  onChange={(event) => setField("delivery_pattern", event.target.value)}
+                  disabled={submitting || isTypePresetLocked}
+                >
+                  {availableDeliveryPatternOptions.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+                {isTypePresetLocked && (
+                  <span className={styles.helperText}>
+                    Automatically enforced by selected subject type.
+                  </span>
+                )}
+                {errors.delivery_pattern && (
+                  <span className={styles.fieldError}>{errors.delivery_pattern}</span>
+                )}
+              </div>
+
+              <div className={`${styles.formSpan2} ${styles.formUnitsRow}`}>
+                <div className={styles.formField}>
+                  <label className={styles.filterLabel}>Lecture Units</label>
+                  <input
+                    className={`${styles.input} ${errors.lec_units ? styles.inputError : ""}`}
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={fields.lec_units}
+                    onChange={(event) => setField("lec_units", event.target.value)}
+                    disabled={submitting || isTypePresetLocked}
+                  />
+                  {errors.lec_units && <span className={styles.fieldError}>{errors.lec_units}</span>}
+                </div>
+
+                <div className={styles.formField}>
+                  <label className={styles.filterLabel}>Lab Units</label>
+                  <input
+                    className={`${styles.input} ${errors.lab_units ? styles.inputError : ""}`}
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={fields.lab_units}
+                    onChange={(event) => setField("lab_units", event.target.value)}
+                    disabled={submitting || isTypePresetLocked}
+                  />
+                  {errors.lab_units && <span className={styles.fieldError}>{errors.lab_units}</span>}
+                </div>
+
+                <div className={styles.formField}>
+                  <label className={styles.filterLabel}>Credit Units</label>
+                  <input
+                    className={`${styles.input} ${styles.inputReadonly} ${
+                      errors.credit_units ? styles.inputError : ""
+                    }`}
+                    type="text"
+                    value={fields.credit_units}
+                    readOnly
+                    disabled
+                  />
+                  {errors.credit_units && <span className={styles.fieldError}>{errors.credit_units}</span>}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className={styles.formSection}>
+            <h3 className={styles.formSectionTitle}>Venue and Visual</h3>
+
+            <div className={styles.formGrid}>
+              <div className={styles.formField}>
+                <label className={styles.filterLabel}>Required Venue Type</label>
+                <select
+                  className={`${styles.input} ${errors.required_venue_type ? styles.inputError : ""}`}
+                  value={fields.required_venue_type}
+                  onChange={(event) => handleVenueTypeChange(event.target.value)}
+                  disabled={submitting || isNstpSubject}
+                >
+                  <option value="">No venue restriction</option>
+                  {VENUE_TYPE_OPTIONS.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+                {errors.required_venue_type && (
+                  <span className={styles.fieldError}>{errors.required_venue_type}</span>
+                )}
+                {isNstpSubject && (
+                  <span className={styles.helperText}>NSTP always uses no venue restriction.</span>
+                )}
+              </div>
+
+              <div className={styles.formField}>
+                <label className={styles.filterLabel}>Venue Subtype</label>
+                <select
+                  className={`${styles.input} ${errors.required_venue_subtype ? styles.inputError : ""}`}
+                  value={fields.required_venue_subtype}
+                  onChange={(event) => setField("required_venue_subtype", event.target.value)}
+                  disabled={submitting || isNstpSubject || !fields.required_venue_type}
+                >
+                  {isNstpSubject && <option value="">No venue subtype</option>}
+
+                  {!isNstpSubject && !fields.required_venue_type && (
+                    <option value="">Select venue type first</option>
+                  )}
+
+                  {availableVenueSubtypeOptions.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+                {errors.required_venue_subtype && (
+                  <span className={styles.fieldError}>{errors.required_venue_subtype}</span>
+                )}
+              </div>
+
+              <div className={`${styles.formField} ${styles.formSpan2}`}>
+                <label className={styles.filterLabel}>Subject Color</label>
+                <SubjectColorPicker
+                  value={fields.color_hex}
+                  onChange={(value) => setField("color_hex", value)}
+                  disabled={submitting}
+                />
+                {errors.color_hex && <span className={styles.fieldError}>{errors.color_hex}</span>}
+              </div>
+            </div>
+          </section>
+
+          <section className={styles.formSection}>
+            <h3 className={styles.formSectionTitle}>Prerequisites</h3>
 
             <div className={styles.formField}>
-              <label className={styles.filterLabel}>Subject Code</label>
-              <input
-                className={`${styles.input} ${errors.subject_code ? styles.inputError : ""}`}
-                value={fields.subject_code}
-                onChange={(event) => setField("subject_code", event.target.value.toUpperCase())}
-                disabled={submitting}
-                maxLength={32}
-              />
-              {errors.subject_code && <span className={styles.fieldError}>{errors.subject_code}</span>}
-            </div>
-
-            <div className={styles.formField}>
-              <label className={styles.filterLabel}>Subject Title</label>
-              <input
-                className={`${styles.input} ${errors.title ? styles.inputError : ""}`}
-                value={fields.title}
-                onChange={(event) => setField("title", event.target.value)}
-                disabled={submitting}
-              />
-              {errors.title && <span className={styles.fieldError}>{errors.title}</span>}
-            </div>
-
-            <div className={styles.formField}>
-              <label className={styles.filterLabel}>Year Level</label>
-              <select
-                className={`${styles.input} ${errors.year_level ? styles.inputError : ""}`}
-                value={fields.year_level}
-                onChange={(event) => setField("year_level", event.target.value)}
-                disabled={submitting}
-              >
-                {YEAR_LEVEL_OPTIONS.map((yearLevel) => (
-                  <option key={yearLevel} value={yearLevel}>
-                    Year {yearLevel}
-                  </option>
-                ))}
-              </select>
-              {errors.year_level && <span className={styles.fieldError}>{errors.year_level}</span>}
-            </div>
-
-            <div className={styles.formField}>
-              <label className={styles.filterLabel}>Semester</label>
-              <select
-                className={`${styles.input} ${errors.semester ? styles.inputError : ""}`}
-                value={fields.semester}
-                onChange={(event) => setField("semester", event.target.value)}
-                disabled={submitting}
-              >
-                {SEMESTER_OPTIONS.map((semester) => (
-                  <option key={semester.value} value={semester.value}>
-                    {semester.label}
-                  </option>
-                ))}
-              </select>
-              {errors.semester && <span className={styles.fieldError}>{errors.semester}</span>}
-            </div>
-
-            <div className={styles.formField}>
-              <label className={styles.filterLabel}>Subject Type</label>
-              <select
-                className={styles.input}
-                value={fields.subject_type}
-                onChange={(event) => handleTypeChange(event.target.value)}
-                disabled={submitting}
-              >
-                {SUBJECT_TYPE_OPTIONS.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className={styles.formField}>
-              <label className={styles.filterLabel}>Delivery Pattern</label>
-              <select
-                className={`${styles.input} ${errors.delivery_pattern ? styles.inputError : ""}`}
-                value={fields.delivery_pattern}
-                onChange={(event) => setField("delivery_pattern", event.target.value)}
-                disabled={submitting || isTypePresetLocked}
-              >
-                {DELIVERY_PATTERN_OPTIONS.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-              {isTypePresetLocked && (
-                <span className={styles.helperText}>Automatically enforced by selected subject type.</span>
-              )}
-              {errors.delivery_pattern && (
-                <span className={styles.fieldError}>{errors.delivery_pattern}</span>
-              )}
-            </div>
-
-            <div className={styles.formField}>
-              <label className={styles.filterLabel}>Lecture Units</label>
-              <input
-                className={`${styles.input} ${errors.lec_units ? styles.inputError : ""}`}
-                type="number"
-                min="0"
-                step="0.5"
-                value={fields.lec_units}
-                onChange={(event) => setField("lec_units", event.target.value)}
-                disabled={submitting || isTypePresetLocked}
-              />
-              {errors.lec_units && <span className={styles.fieldError}>{errors.lec_units}</span>}
-            </div>
-
-            <div className={styles.formField}>
-              <label className={styles.filterLabel}>Lab Units</label>
-              <input
-                className={`${styles.input} ${errors.lab_units ? styles.inputError : ""}`}
-                type="number"
-                min="0"
-                step="0.5"
-                value={fields.lab_units}
-                onChange={(event) => setField("lab_units", event.target.value)}
-                disabled={submitting || isTypePresetLocked}
-              />
-              {errors.lab_units && <span className={styles.fieldError}>{errors.lab_units}</span>}
-            </div>
-
-            <div className={styles.formField}>
-              <label className={styles.filterLabel}>Credit Units</label>
-              <input
-                className={`${styles.input} ${errors.credit_units ? styles.inputError : ""}`}
-                type="number"
-                min="0"
-                step="0.5"
-                value={fields.credit_units}
-                onChange={(event) => setField("credit_units", event.target.value)}
-                disabled={submitting || isTypePresetLocked}
-              />
-              {errors.credit_units && <span className={styles.fieldError}>{errors.credit_units}</span>}
-            </div>
-
-            <div className={styles.formField}>
-              <label className={styles.filterLabel}>Required Venue Type</label>
-              <select
-                className={styles.input}
-                value={fields.required_venue_type}
-                onChange={(event) => setField("required_venue_type", event.target.value)}
-                disabled={submitting}
-              >
-                <option value="">No venue restriction</option>
-                {VENUE_TYPE_OPTIONS.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className={styles.formField}>
-              <label className={styles.filterLabel}>Venue Subtype (Optional)</label>
-              <input
-                className={styles.input}
-                value={fields.required_venue_subtype}
-                onChange={(event) => setField("required_venue_subtype", event.target.value)}
-                disabled={submitting}
-                placeholder="e.g. Computer Lab"
-              />
-            </div>
-
-            <div className={`${styles.formField} ${styles.formSpan2}`}>
-              <label className={styles.filterLabel}>Subject Color</label>
-              <SubjectColorPicker
-                value={fields.color_hex}
-                onChange={(value) => setField("color_hex", value)}
-                disabled={submitting}
-              />
-              {errors.color_hex && <span className={styles.fieldError}>{errors.color_hex}</span>}
-            </div>
-
-            <div className={`${styles.formField} ${styles.formSpan2}`}>
               <label className={styles.filterLabel}>Prerequisites (Optional)</label>
               <PrerequisiteSelector
                 options={prerequisiteCatalog}
@@ -457,19 +742,9 @@ export default function SubjectForm({
                 disabled={submitting}
               />
             </div>
+          </section>
 
-            <label className={`${styles.checkboxRow} ${styles.formSpan2}`}>
-              <input
-                type="checkbox"
-                checked={fields.is_active}
-                onChange={(event) => setField("is_active", event.target.checked)}
-                disabled={submitting}
-              />
-              <span>Set subject as active</span>
-            </label>
-          </div>
-
-          {formError && <div className={styles.fieldError}>{formError}</div>}
+          {formError && <div className={styles.formErrorBanner}>{formError}</div>}
 
           <div className={styles.formActions}>
             <button type="button" className={styles.btnCancel} onClick={onCancel} disabled={submitting}>

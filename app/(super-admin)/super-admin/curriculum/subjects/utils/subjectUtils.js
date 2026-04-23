@@ -16,6 +16,24 @@ export const DELIVERY_PATTERN_OPTIONS = [
   { value: "single_day", label: "Single Day" },
 ];
 
+export const DELIVERY_PATTERN_OPTIONS_BY_SUBJECT_TYPE = {
+  lecture_only: [
+    { value: "split_lec_lab", label: "Split Lecture (1.5h x 2 days)" },
+    { value: "flexible", label: "Flexible (1 or 2 days)" },
+    { value: "single_day", label: "Single Day" },
+  ],
+  lecture_lab: [
+    { value: "split_lec_lab", label: "Split Lecture + Lab" },
+    { value: "combined_lec_lab", label: "Combined Lecture + Lab" },
+  ],
+  pe: [{ value: "single_day", label: "Single Day" }],
+  practicum: [{ value: "single_day", label: "Single Day" }],
+  ojt: [{ value: "single_day", label: "Single Day" }],
+  internship: [{ value: "single_day", label: "Single Day" }],
+  field_study: [{ value: "single_day", label: "Single Day" }],
+  nstp: [{ value: "single_day", label: "Single Day" }],
+};
+
 export const VENUE_TYPE_OPTIONS = [
   { value: "lecture", label: "Lecture Room" },
   { value: "lab", label: "Laboratory" },
@@ -23,13 +41,26 @@ export const VENUE_TYPE_OPTIONS = [
   { value: "off_campus", label: "Off Campus" },
 ];
 
+export const VENUE_SUBTYPE_OPTIONS_BY_TYPE = {
+  lecture: [{ value: "General", label: "General" }],
+  lab: [
+    { value: "Computer Lab", label: "Computer Lab" },
+    { value: "Kitchen", label: "Kitchen" },
+    { value: "Function Hall", label: "Function Hall" },
+  ],
+  open_area: [
+    { value: "PE Area", label: "PE Area" },
+    { value: "Conference Hall", label: "Conference Hall" },
+  ],
+  off_campus: [{ value: "External", label: "External" }],
+};
+
 export const SEMESTER_OPTIONS = [
   { value: 1, label: "1st Semester" },
   { value: 2, label: "2nd Semester" },
-  { value: 3, label: "Summer" },
 ];
 
-export const YEAR_LEVEL_OPTIONS = [1, 2, 3, 4, 5, 6];
+export const YEAR_LEVEL_OPTIONS = [1, 2, 3, 4];
 
 export const ACTIVE_FILTER_OPTIONS = [
   { value: "all", label: "All statuses" },
@@ -174,6 +205,24 @@ export function getDeliveryPatternByValue(value) {
   return DELIVERY_PATTERN_OPTIONS.find((item) => item.value === value) ?? null;
 }
 
+export function getDeliveryPatternOptionsForSubjectType(subjectType) {
+  const options = DELIVERY_PATTERN_OPTIONS_BY_SUBJECT_TYPE[subjectType];
+  if (Array.isArray(options) && options.length > 0) {
+    return options;
+  }
+
+  return DELIVERY_PATTERN_OPTIONS;
+}
+
 export function getVenueTypeByValue(value) {
   return VENUE_TYPE_OPTIONS.find((item) => item.value === value) ?? null;
+}
+
+export function getVenueSubtypeOptionsForType(venueType) {
+  const options = VENUE_SUBTYPE_OPTIONS_BY_TYPE[venueType];
+  if (Array.isArray(options) && options.length > 0) {
+    return options;
+  }
+
+  return [];
 }

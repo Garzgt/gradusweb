@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   createSubjectAction,
@@ -13,10 +13,7 @@ import SubjectForm from "./SubjectForm";
 import SubjectTypeTag from "./SubjectTypeTag";
 import styles from "../page.module.css";
 import {
-  ACTIVE_FILTER_OPTIONS,
-  SEMESTER_OPTIONS,
   SUBJECT_PAGE_SIZE_OPTIONS,
-  SUBJECT_TYPE_OPTIONS,
   formatDeliveryPatternLabel,
   formatSemesterLabel,
   formatUnits,
@@ -26,12 +23,9 @@ function buildFilterQuery(filters, pagination) {
   const params = new URLSearchParams();
 
   if (filters.q) params.set("q", filters.q);
-  if (filters.programId) params.set("programId", filters.programId);
   if (filters.curriculumVersionId) params.set("curriculumVersionId", filters.curriculumVersionId);
   if (filters.yearLevel) params.set("yearLevel", String(filters.yearLevel));
   if (filters.semester) params.set("semester", String(filters.semester));
-  if (filters.subjectType) params.set("subjectType", filters.subjectType);
-  if (filters.active && filters.active !== "all") params.set("active", filters.active);
 
   params.set("page", String(pagination.page));
   params.set("pageSize", String(pagination.pageSize));
@@ -42,18 +36,16 @@ function buildFilterQuery(filters, pagination) {
 function mapFiltersFromData(data) {
   return {
     q: data.filters?.q ?? "",
-    programId: data.filters?.programId ?? "",
     curriculumVersionId: data.filters?.curriculumVersionId ?? "",
     yearLevel: data.filters?.yearLevel ? String(data.filters.yearLevel) : "",
     semester: data.filters?.semester ? String(data.filters.semester) : "",
-    subjectType: data.filters?.subjectType ?? "",
-    active: data.filters?.active ?? "all",
   };
 }
 
 export default function SubjectList({ initialData, initialLoadError }) {
   const router = useRouter();
   const pathname = usePathname();
+  const shouldSkipAutoFilterRef = useRef(true);
 
   const [pageData, setPageData] = useState(initialData);
   const [filters, setFilters] = useState(() => mapFiltersFromData(initialData));
@@ -61,10 +53,13 @@ export default function SubjectList({ initialData, initialLoadError }) {
   const [formState, setFormState] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [isListLoading, setIsListLoading] = useState(false);
 
   useEffect(() => {
     setPageData(initialData);
     setFilters(mapFiltersFromData(initialData));
+    shouldSkipAutoFilterRef.current = true;
+    setIsListLoading(false);
   }, [initialData]);
 
   useEffect(() => {
@@ -74,51 +69,55 @@ export default function SubjectList({ initialData, initialLoadError }) {
     return () => window.clearTimeout(timeoutId);
   }, [toast]);
 
-  const versionsForSelectedProgram = useMemo(() => {
-    if (!filters.programId) return pageData.versions;
-    return (pageData.versions ?? []).filter((version) => version.program_id === filters.programId);
-  }, [pageData.versions, filters.programId]);
-
   const subjects = pageData.subjects ?? [];
+  const skeletonRowCount = Math.min(Math.max(pageData.pagination?.pageSize ?? 6, 4), 8);
   const isFiltered = Boolean(
-    filters.q ||
-      filters.programId ||
-      filters.curriculumVersionId ||
-      filters.yearLevel ||
-      filters.semester ||
-      filters.subjectType ||
-      (filters.active && filters.active !== "all")
+    filters.q || filters.curriculumVersionId || filters.yearLevel || filters.semester
   );
 
-  function navigateWithQuery(nextFilters, nextPagination) {
+  const navigateWithQuery = useCallback((nextFilters, nextPagination, options = {}) => {
+    const { replaceHistory = false } = options;
     const query = buildFilterQuery(nextFilters, nextPagination);
-    const nextPath = query ? `${pathname}?${query}` : pathname;
-    router.push(nextPath, { scroll: false });
-  }
+    const currentQuery = typeof window !== "undefined" ? window.location.search.slice(1) : "";
 
-  function handleApplyFilters() {
-    navigateWithQuery(filters, {
-      page: 1,
-      pageSize: pageData.pagination.pageSize,
-    });
-  }
+    if (query === currentQuery) return;
+
+    setIsListLoading(true);
+
+    const nextPath = query ? `${pathname}?${query}` : pathname;
+    if (replaceHistory) {
+      router.replace(nextPath, { scroll: false });
+      return;
+    }
+
+    router.push(nextPath, { scroll: false });
+  }, [pathname, router]);
+
+  useEffect(() => {
+    if (shouldSkipAutoFilterRef.current) {
+      shouldSkipAutoFilterRef.current = false;
+      return undefined;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      navigateWithQuery(filters, {
+        page: 1,
+        pageSize: pageData.pagination.pageSize,
+      }, { replaceHistory: true });
+    }, 240);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [filters, pageData.pagination.pageSize, navigateWithQuery]);
 
   function handleResetFilters() {
     const resetFilters = {
       q: "",
-      programId: "",
       curriculumVersionId: "",
       yearLevel: "",
       semester: "",
-      subjectType: "",
-      active: "all",
     };
 
     setFilters(resetFilters);
-    navigateWithQuery(resetFilters, {
-      page: 1,
-      pageSize: pageData.pagination.pageSize,
-    });
   }
 
   function handlePageChange(nextPage) {
@@ -252,50 +251,14 @@ export default function SubjectList({ initialData, initialLoadError }) {
 
       <section className={styles.filterPanel}>
         <div className={styles.filterGrid}>
-          <div className={`${styles.filterField} ${styles.filterSpan2}`}>
+          <div className={styles.filterField}>
             <label className={styles.filterLabel}>Search</label>
             <input
               className={styles.input}
               value={filters.q}
               onChange={(event) => setFilters((prev) => ({ ...prev, q: event.target.value }))}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  handleApplyFilters();
-                }
-              }}
               placeholder="Search by subject code or title"
             />
-          </div>
-
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel}>Department</label>
-            <select
-              className={styles.input}
-              value={filters.programId}
-              onChange={(event) => {
-                const nextProgramId = event.target.value;
-                setFilters((prev) => ({
-                  ...prev,
-                  programId: nextProgramId,
-                  curriculumVersionId:
-                    nextProgramId &&
-                    !(pageData.versions ?? []).some(
-                      (version) =>
-                        version.id === prev.curriculumVersionId && version.program_id === nextProgramId
-                    )
-                      ? ""
-                      : prev.curriculumVersionId,
-                }));
-              }}
-            >
-              <option value="">All departments</option>
-              {(pageData.programs ?? []).map((program) => (
-                <option key={program.id} value={program.id}>
-                  {program.code} - {program.name}
-                </option>
-              ))}
-            </select>
           </div>
 
           <div className={styles.filterField}>
@@ -308,7 +271,7 @@ export default function SubjectList({ initialData, initialLoadError }) {
               }
             >
               <option value="">All versions</option>
-              {versionsForSelectedProgram.map((version) => (
+              {(pageData.versions ?? []).map((version) => (
                 <option key={version.id} value={version.id}>
                   {version.program?.code ?? "N/A"} - {version.name}
                   {version.is_active ? " (Active)" : ""}
@@ -325,7 +288,7 @@ export default function SubjectList({ initialData, initialLoadError }) {
               onChange={(event) => setFilters((prev) => ({ ...prev, yearLevel: event.target.value }))}
             >
               <option value="">All years</option>
-              {[1, 2, 3, 4, 5, 6].map((yearLevel) => (
+              {[1, 2, 3, 4].map((yearLevel) => (
                 <option key={yearLevel} value={yearLevel}>
                   Year {yearLevel}
                 </option>
@@ -341,59 +304,53 @@ export default function SubjectList({ initialData, initialLoadError }) {
               onChange={(event) => setFilters((prev) => ({ ...prev, semester: event.target.value }))}
             >
               <option value="">All semesters</option>
-              {SEMESTER_OPTIONS.map((semester) => (
-                <option key={semester.value} value={semester.value}>
-                  {semester.label}
+              {[1, 2].map((semester) => (
+                <option key={semester} value={semester}>
+                  {semester === 1 ? "1st Semester" : "2nd Semester"}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel}>Subject Type</label>
-            <select
-              className={styles.input}
-              value={filters.subjectType}
-              onChange={(event) =>
-                setFilters((prev) => ({ ...prev, subjectType: event.target.value }))
-              }
-            >
-              <option value="">All types</option>
-              {SUBJECT_TYPE_OPTIONS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+          <div className={`${styles.filterField} ${styles.filterActionField}`}>
+            <span className={styles.filterLabel}>&nbsp;</span>
+            <button type="button" className={styles.btnGhost} onClick={handleResetFilters}>
+              Reset
+            </button>
           </div>
-
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel}>Status</label>
-            <select
-              className={styles.input}
-              value={filters.active}
-              onChange={(event) => setFilters((prev) => ({ ...prev, active: event.target.value }))}
-            >
-              {ACTIVE_FILTER_OPTIONS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className={styles.filterActions}>
-          <button type="button" className={styles.btnSecondary} onClick={handleApplyFilters}>
-            Apply Filters
-          </button>
-          <button type="button" className={styles.btnGhost} onClick={handleResetFilters}>
-            Reset
-          </button>
         </div>
       </section>
 
-      {subjects.length === 0 ? (
+      {isListLoading ? (
+        <>
+          <section className={styles.subjectSkeletonList} aria-live="polite" aria-busy="true">
+            {Array.from({ length: skeletonRowCount }).map((_, index) => (
+              <article className={styles.subjectSkeletonRow} key={`subject-skeleton-${index}`}>
+                <div className={styles.subjectSkeletonMain}>
+                  <span className={`${styles.subjectSkeletonShimmer} ${styles.subjectSkeletonLineShort}`} />
+                  <span className={`${styles.subjectSkeletonShimmer} ${styles.subjectSkeletonLineWide}`} />
+
+                  <div className={styles.subjectSkeletonChipRow}>
+                    <span className={`${styles.subjectSkeletonShimmer} ${styles.subjectSkeletonChip}`} />
+                    <span className={`${styles.subjectSkeletonShimmer} ${styles.subjectSkeletonChip}`} />
+                    <span className={`${styles.subjectSkeletonShimmer} ${styles.subjectSkeletonChip}`} />
+                  </div>
+                </div>
+
+                <div className={styles.subjectSkeletonActions}>
+                  <span className={`${styles.subjectSkeletonShimmer} ${styles.subjectSkeletonActionBtn}`} />
+                  <span className={`${styles.subjectSkeletonShimmer} ${styles.subjectSkeletonActionBtn}`} />
+                  <span className={`${styles.subjectSkeletonShimmer} ${styles.subjectSkeletonActionBtn}`} />
+                </div>
+              </article>
+            ))}
+          </section>
+
+          <section className={styles.subjectSkeletonFooter}>
+            <span className={`${styles.subjectSkeletonShimmer} ${styles.subjectSkeletonFooterBar}`} />
+          </section>
+        </>
+      ) : subjects.length === 0 ? (
         <div className={styles.emptyState}>
           <h2 className={styles.emptyTitle}>No curriculum subjects found</h2>
           <p className={styles.emptyBody}>
@@ -413,81 +370,45 @@ export default function SubjectList({ initialData, initialLoadError }) {
           <section className={styles.subjectGrid}>
             {subjects.map((subject) => (
               <article className={styles.subjectCard} key={subject.id}>
-                <div className={styles.cardHeader}>
-                  <div className={styles.cardHeaderLeft}>
+                <div className={styles.subjectCardMain}>
+                  <div className={styles.cardHeader}>
+                    <div className={styles.cardHeaderLeft}>
+                      <span
+                        className={styles.colorDot}
+                        style={{ backgroundColor: subject.color_hex ?? "#3B82F6" }}
+                      />
+                      <span className={styles.subjectCode}>{subject.subject_code}</span>
+                      <h2 className={styles.cardTitle}>{subject.title}</h2>
+                    </div>
+
                     <span
-                      className={styles.colorDot}
-                      style={{ backgroundColor: subject.color_hex ?? "#3B82F6" }}
-                    />
-                    <span className={styles.subjectCode}>{subject.subject_code}</span>
-                  </div>
-
-                  <span
-                    className={`${styles.statusBadge} ${
-                      subject.is_active ? styles.statusActive : styles.statusInactive
-                    }`}
-                  >
-                    {subject.is_active ? "Active" : "Archived"}
-                  </span>
-                </div>
-
-                <h2 className={styles.cardTitle}>{subject.title}</h2>
-                <p className={styles.cardSubtitle}>
-                  {subject.program?.code ?? "N/A"} • {subject.curriculum_version?.name ?? "Unknown version"}
-                </p>
-
-                <div className={styles.chipRow}>
-                  <span className={styles.chip}>
-                    Year {subject.year_level} • {formatSemesterLabel(subject.semester)}
-                  </span>
-                  <SubjectTypeTag value={subject.subject_type} />
-                  <span className={`${styles.chip} ${styles.chipMuted}`}>
-                    {formatDeliveryPatternLabel(subject.delivery_pattern)}
-                  </span>
-                </div>
-
-                <div className={styles.subjectMeta}>
-                  <div>
-                    <span className={styles.subjectMetaLabel}>Units</span>
-                    <span className={styles.subjectMetaValue}>
-                      {formatUnits(subject.credit_units)} credit ({formatUnits(subject.lec_units)} lec /
-                      {" "}
-                      {formatUnits(subject.lab_units)} lab)
+                      className={`${styles.statusBadge} ${
+                        subject.is_active ? styles.statusActive : styles.statusInactive
+                      }`}
+                    >
+                      {subject.is_active ? "Active" : "Archived"}
                     </span>
                   </div>
 
-                  <div>
-                    <span className={styles.subjectMetaLabel}>Venue</span>
-                    <span className={styles.subjectMetaValue}>
-                      {subject.required_venue_type
-                        ? `${subject.required_venue_type.replaceAll("_", " ")}${
-                            subject.required_venue_subtype
-                              ? ` / ${subject.required_venue_subtype}`
-                              : ""
-                          }`
-                        : "No fixed venue requirement"}
+                  <p className={styles.cardSubtitle}>
+                    {subject.program?.code ?? "N/A"} • {subject.curriculum_version?.name ?? "Unknown version"}
+                    {' '}• Year {subject.year_level} • {formatSemesterLabel(subject.semester)} •{" "}
+                    {formatUnits(subject.credit_units)} units
+                  </p>
+
+                  <div className={styles.chipRow}>
+                    <SubjectTypeTag value={subject.subject_type} />
+                    <span className={`${styles.chip} ${styles.chipMuted}`}>
+                      {formatDeliveryPatternLabel(subject.delivery_pattern)}
+                    </span>
+                    <span className={styles.chip}>
+                      {(subject.prerequisites ?? []).length === 0
+                        ? "No prerequisites"
+                        : `${(subject.prerequisites ?? []).length} prerequisite${
+                            (subject.prerequisites ?? []).length === 1 ? "" : "s"
+                          }`}
                     </span>
                   </div>
-                </div>
-
-                <div className={styles.prerequisiteRow}>
-                  {(subject.prerequisites ?? []).length === 0 ? (
-                    <span className={styles.prerequisiteBadge}>No prerequisites</span>
-                  ) : (
-                    <>
-                      {(subject.prerequisites ?? []).slice(0, 3).map((item) => (
-                        <span key={item.id} className={styles.prerequisiteBadge}>
-                          {item.subject_code}
-                        </span>
-                      ))}
-
-                      {(subject.prerequisites ?? []).length > 3 && (
-                        <span className={styles.prerequisiteBadge}>
-                          +{(subject.prerequisites ?? []).length - 3} more
-                        </span>
-                      )}
-                    </>
-                  )}
                 </div>
 
                 <div className={styles.cardActions}>
