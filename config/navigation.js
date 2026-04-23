@@ -19,7 +19,11 @@ export const SUPER_ADMIN_NAVIGATION = [
     href: "/super-admin/curriculum",
     icon: "curriculum",
     children: [
-      { key: "programs", label: "Programs", href: "/super-admin/curriculum/programs" },
+      {
+        key: "programs",
+        label: "Departments",
+        href: "/super-admin/curriculum/programs",
+      },
       {
         key: "curriculum-versions",
         label: "Curriculum Versions",

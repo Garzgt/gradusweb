@@ -7,25 +7,68 @@
 
 /* ── Page header ── */
 .pageHeader {
-  display: none;
+  background: #ffffff;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
 }
 
 .addRow {
+  display: none;
+}
+
+.pageHeaderLeft {
+  min-width: 0;
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pageEyebrow {
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #9aabbc;
 }
 
 .pageTitle {
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 700;
   color: #1e2f45;
   margin: 0;
 }
 
 .pageSubtitle {
-  font-size: 0.82rem;
-  color: #9aabbc;
-  margin: 2px 0 0 0;
+  font-size: 0.845rem;
+  color: #6b7d94;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.metaPill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 100px;
+  border: 1px solid #d0e4f7;
+  background: #eff6ff;
+  color: #4a87d0;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 /* ── Toast ── */
@@ -121,6 +164,7 @@
 .termDates {
   font-size: 0.82rem;
   color: #6b7d94;
+  line-height: 1.45;
 }
 
 .termRight {
@@ -129,6 +173,7 @@
   gap: 10px;
   flex-wrap: wrap;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .termBadges {
@@ -298,6 +343,8 @@
   display: grid;
   place-items: center;
   z-index: 200;
+  padding: 18px;
+  overflow-y: auto;
 }
 
 .dialog {
@@ -306,6 +353,8 @@
   padding: 24px;
   width: min(420px, 90vw);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
 }
 
 .dialogTitle {
@@ -389,6 +438,8 @@
   padding: 24px;
   width: min(480px, 92vw);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
 }
 
 .dialogDangerHeader {
@@ -442,6 +493,8 @@
   display: grid;
   place-items: center;
   z-index: 200;
+  padding: 18px;
+  overflow-y: auto;
 }
 
 .formPanel {
@@ -450,6 +503,8 @@
   padding: 24px;
   width: min(480px, 92vw);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
 }
 
 .formTitle {
@@ -549,9 +604,15 @@
 
 /* ── Responsive ── */
 @media (max-width: 900px) {
+  .pageHeader {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
   .termRight {
     flex-direction: column;
     align-items: flex-start;
+    margin-left: 0;
   }
 }
 
@@ -561,8 +622,23 @@
     align-items: flex-start;
   }
 
-  .termDates {
-    display: none;
+  .btnPrimary,
+  .btnCancel,
+  .btnConfirm,
+  .btnConfirmDanger,
+  .btnSubmit {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .dialogActions,
+  .formActions {
+    flex-direction: column;
+  }
+
+  .termActions {
+    width: 100%;
+    justify-content: flex-start;
   }
 
   .formGrid {

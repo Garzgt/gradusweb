@@ -14,6 +14,8 @@ export default function TermList({ terms }) {
   const [showCreate, setShowCreate] = useState(false);
   const [pending, setPending] = useState(null);
 
+  const activeTerm = terms.find((term) => term.is_active);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 3000);
@@ -74,10 +76,34 @@ export default function TermList({ terms }) {
           className={`${styles.toast} ${
             toast.type === "success" ? styles.toastSuccess : styles.toastError
           }`}
+          role="status"
+          aria-live="polite"
         >
           {toast.message}
         </div>
       )}
+
+      <section className={styles.pageHeader}>
+        <div className={styles.pageHeaderLeft}>
+          <span className={styles.pageEyebrow}>Term Governance</span>
+          <h1 className={styles.pageTitle}>Academic Terms</h1>
+          <p className={styles.pageSubtitle}>
+            Control active and locked terms for enrollment, scheduling, and grading.
+          </p>
+          <div className={styles.metaRow}>
+            <span className={styles.metaPill}>{terms.length} total terms</span>
+            <span className={styles.metaPill}>
+              {activeTerm
+                ? `Active: ${activeTerm.school_year} ${SEMESTER_LABEL[activeTerm.semester]}`
+                : "No active term"}
+            </span>
+          </div>
+        </div>
+
+        <button className={styles.btnPrimary} onClick={() => setShowCreate(true)}>
+          {terms.length === 0 ? "Create First Term" : "+ Add Term"}
+        </button>
+      </section>
 
       {terms.length === 0 ? (
         <div className={styles.emptyState}>
@@ -88,9 +114,6 @@ export default function TermList({ terms }) {
           <p className={styles.emptyBody}>
             Create a term to unlock scheduling, enrollment, and grading workflows.
           </p>
-          <button className={styles.btnPrimary} onClick={() => setShowCreate(true)}>
-            Create First Term
-          </button>
         </div>
       ) : (
         <div className={styles.termsList}>
@@ -173,12 +196,6 @@ export default function TermList({ terms }) {
           ))}
         </div>
       )}
-
-      <div className={styles.addRow}>
-        <button className={styles.btnPrimary} onClick={() => setShowCreate(true)}>
-          + Add Term
-        </button>
-      </div>
 
       {confirm && (
         <div className={styles.dialogOverlay}>
