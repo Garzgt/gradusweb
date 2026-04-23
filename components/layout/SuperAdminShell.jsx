@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import SuperAdminHeader from "./SuperAdminHeader";
 import SuperAdminSidebar from "./SuperAdminSidebar";
 import {
@@ -12,9 +12,25 @@ import {
 } from "../../config/navigation";
 import styles from "./SuperAdminShell.module.css";
 
+function HomeIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" width="13" height="13">
+      <path d="M3 9.5L10 3l7 6.5" />
+      <path d="M5 8.5v8h3.5v-4h3v4H15v-8" />
+    </svg>
+  );
+}
+
+function ChevronRight() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" width="11" height="11">
+      <path d="M6 3l5 5-5 5" />
+    </svg>
+  );
+}
+
 export default function SuperAdminShell({ children, adminEmail }) {
   const pathname = usePathname() ?? "";
-  const router = useRouter();
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -40,12 +56,13 @@ export default function SuperAdminShell({ children, adminEmail }) {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } catch {
-      // Route transition below still clears the active UI session.
+      // Full reload below still clears the active UI session.
     }
 
-    router.replace("/login");
-    router.refresh();
-    setIsLoggingOut(false);
+    // Full page reload so reCAPTCHA on the login page initialises cleanly.
+    // router.replace + router.refresh keeps window.grecaptcha in a stale state
+    // that causes the widget to silently fail to render without a manual refresh.
+    window.location.replace("/login");
   }
 
   return (
@@ -72,34 +89,46 @@ export default function SuperAdminShell({ children, adminEmail }) {
         />
 
         <main className={styles.content} id="super-admin-main-content">
-          <div className={styles.pageBar}>
-            <ul className={styles.pageBreadcrumb}>
-              <li>
-                <Link href={SUPER_ADMIN_HOME}>Home</Link>
-              </li>
-              <li className={styles.breadcrumbSeparator} aria-hidden="true">
-                &gt;
+
+          {/* ── Breadcrumb bar ── */}
+          <nav className={styles.pageBar} aria-label="Breadcrumb">
+            <ol className={styles.breadcrumb}>
+              <li className={styles.breadcrumbItem}>
+                <Link href={SUPER_ADMIN_HOME} className={styles.breadcrumbHome}>
+                  <HomeIcon />
+                  <span>Home</span>
+                </Link>
               </li>
 
               {activeTrail.section !== activeTrail.current ? (
                 <>
-                  <li>
-                    <Link href={activeTrail.sectionHref}>{activeTrail.section}</Link>
+                  <li className={styles.breadcrumbSep} aria-hidden="true">
+                    <ChevronRight />
                   </li>
-                  <li className={styles.breadcrumbSeparator} aria-hidden="true">
-                    &gt;
+                  <li className={styles.breadcrumbItem}>
+                    <Link href={activeTrail.sectionHref} className={styles.breadcrumbLink}>
+                      {activeTrail.section}
+                    </Link>
                   </li>
-                  <li>
-                    <span>{activeTrail.current}</span>
+                  <li className={styles.breadcrumbSep} aria-hidden="true">
+                    <ChevronRight />
+                  </li>
+                  <li className={styles.breadcrumbItem}>
+                    <span className={styles.breadcrumbCurrent}>{activeTrail.current}</span>
                   </li>
                 </>
               ) : (
-                <li>
-                  <span>{activeTrail.current}</span>
-                </li>
+                <>
+                  <li className={styles.breadcrumbSep} aria-hidden="true">
+                    <ChevronRight />
+                  </li>
+                  <li className={styles.breadcrumbItem}>
+                    <span className={styles.breadcrumbCurrent}>{activeTrail.current}</span>
+                  </li>
+                </>
               )}
-            </ul>
-          </div>
+            </ol>
+          </nav>
 
           <div className={styles.pageSurface}>{children}</div>
         </main>

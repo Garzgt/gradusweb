@@ -6,8 +6,8 @@
 /* ── Sidebar shell ─────────────────────────────────────────── */
 .sidebar {
   position: sticky;
-  top: 46px;
-  height: calc(100vh - 46px);
+  top: 54px;
+  height: calc(100vh - 54px);
   overflow-y: auto;
   background: #202736;
   color: #8d9ab0;

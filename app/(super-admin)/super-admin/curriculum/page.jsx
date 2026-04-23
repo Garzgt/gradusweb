@@ -1,8 +1,2 @@
-﻿export default function Page() {
-  return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /curriculum</p>
-    </main>
-  );
-}
+import { redirect } from "next/navigation";
+export default function Page() { redirect("/super-admin/curriculum/programs"); }

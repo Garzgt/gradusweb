@@ -1,8 +1,9 @@
-﻿export default function Page() {
+import ComingSoon from "../../../../components/ui/ComingSoon";
+export default function Page() {
   return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /academic-terms</p>
-    </main>
+    <ComingSoon
+      title="Academic Terms"
+      description="Open, close, and manage the academic term lifecycle. Activating a term unlocks enrollment, scheduling, and grading workflows."
+    />
   );
 }

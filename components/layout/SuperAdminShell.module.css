@@ -26,67 +26,104 @@
 }
 
 .frame {
-  min-height: calc(100vh - 46px);
+  min-height: calc(100vh - 54px);
   display: grid;
   grid-template-columns: 235px minmax(0, 1fr);
 }
 
 .content {
   min-width: 0;
-  height: calc(100vh - 46px);
+  height: calc(100vh - 54px);
   overflow-y: auto;
   background: #f1f3fa;
-  border-left: 1px solid #f0f5f7;
-  border-bottom: 1px solid #f0f5f7;
-  padding: 10px 20px 10px 10px;
+  border-left: 1px solid #e8eef5;
+  padding: 12px 20px 12px 12px;
   scrollbar-width: thin;
   scrollbar-color: #a5afbf #dce2ec;
 }
 
+/* ── Breadcrumb bar ────────────────────────────────────────── */
 .pageBar {
-  margin-bottom: 10px;
-  border-radius: 4px;
+  margin-bottom: 14px;
   background: #ffffff;
-  padding: 0;
+  border: 1px solid #e4eaf2;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  padding: 0 4px;
 }
 
-.pageBreadcrumb {
+.breadcrumb {
   margin: 0;
-  padding: 8px;
+  padding: 8px 10px;
   list-style: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.breadcrumbItem {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
 }
 
-.pageBreadcrumb li {
+/* Home link — icon + text */
+.breadcrumbHome {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
+  color: #8a9db5;
+  font-size: 12.5px;
+  font-weight: 400;
+  padding: 3px 5px;
+  border-radius: 5px;
+  transition: color 80ms ease, background 80ms ease;
 }
 
-.pageBreadcrumb a,
-.pageBreadcrumb span {
-  color: #888888;
-  font-size: 14px;
-  line-height: 1;
+.breadcrumbHome:hover {
+  color: #4a6fa0;
+  background: #f0f5fb;
 }
 
-.pageBreadcrumb a:hover {
-  color: #666666;
+/* Ancestor section link */
+.breadcrumbLink {
+  display: inline-flex;
+  align-items: center;
+  color: #8a9db5;
+  font-size: 12.5px;
+  font-weight: 400;
+  padding: 3px 5px;
+  border-radius: 5px;
+  transition: color 80ms ease, background 80ms ease;
 }
 
-.breadcrumbSeparator {
-  color: #aaaaaa;
-  font-size: 14px;
+.breadcrumbLink:hover {
+  color: #4a6fa0;
+  background: #f0f5fb;
 }
 
+/* Chevron separator */
+.breadcrumbSep {
+  display: inline-flex;
+  align-items: center;
+  color: #c4cdd8;
+  padding: 0 1px;
+}
+
+/* Current page — darker + semi-bold, not a link */
+.breadcrumbCurrent {
+  display: inline-flex;
+  align-items: center;
+  color: #1e2f45;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 3px 5px;
+}
+
+/* ── Page surface ───────────────────────────────────────────── */
 .pageSurface {
-  min-height: calc(100vh - 46px - 64px);
+  min-height: calc(100vh - 54px - 80px);
   background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  padding: 0;
 }
 
 .pageSurface > :first-child {
@@ -97,6 +134,7 @@
   margin-bottom: 0;
 }
 
+/* ── Scrollbar ──────────────────────────────────────────────── */
 .content::-webkit-scrollbar {
   width: 8px;
 }
@@ -116,26 +154,22 @@
   background: linear-gradient(180deg, #8796ad, #7786a0);
 }
 
+/* ── Responsive ─────────────────────────────────────────────── */
 @media (max-width: 1023px) {
   .frame {
     display: block;
-    min-height: calc(100vh - 46px);
+    min-height: calc(100vh - 54px);
   }
 
   .content {
     height: auto;
     overflow: visible;
-    padding: 8px;
+    padding: 10px;
     border-left: 0;
-    border-bottom: 0;
   }
 
   .pageBar {
-    margin-bottom: 8px;
-  }
-
-  .pageBreadcrumb {
-    padding: 8px 10px;
+    margin-bottom: 10px;
   }
 
   .pageSurface {
@@ -145,6 +179,6 @@
 
 @media (max-width: 639px) {
   .content {
-    padding: 6px;
+    padding: 8px;
   }
 }
