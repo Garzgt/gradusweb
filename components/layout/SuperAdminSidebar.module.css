@@ -1,140 +1,238 @@
+/* ── Overlay (mobile only) ─────────────────────────────────── */
 .overlay {
   display: none;
 }
 
+/* ── Sidebar shell ─────────────────────────────────────────── */
 .sidebar {
   position: sticky;
   top: 46px;
   height: calc(100vh - 46px);
   overflow-y: auto;
-  background: #28303b;
-  color: #b4bcc8;
-  border-right: 0;
-  padding: 0;
+  background: #202736;
+  color: #8d9ab0;
+  border-right: 1px solid #28334a;
   display: flex;
   flex-direction: column;
-  gap: 0;
   scrollbar-width: thin;
-  scrollbar-color: #556b86 #232a34;
+  scrollbar-color: #354560 #1b2236;
 }
 
 .sidebar::-webkit-scrollbar {
-  width: 9px;
+  width: 5px;
 }
 
 .sidebar::-webkit-scrollbar-track {
-  background: #232a34;
-  border-radius: 999px;
+  background: #1b2236;
 }
 
 .sidebar::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #5f7693, #4f6480);
+  background: #354560;
   border-radius: 999px;
-  border: 2px solid #232a34;
 }
 
 .sidebar::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, #6681a3, #586f8c);
+  background: #40577a;
 }
 
+/* ── Mobile header (hidden on desktop) ─────────────────────── */
 .mobileHeader {
   display: none;
 }
 
-.nav {
+.mobileHeaderLeading {
   display: flex;
-  flex-direction: column;
-  gap: 0;
+  align-items: center;
+  gap: 0.55rem;
 }
 
-.group {
-  border-radius: 0;
-  border: 0;
-  background: transparent;
-}
-
-.itemRow {
+.mobileBadge {
+  width: 28px;
+  height: 28px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0;
-  padding: 0;
-  border-top: 1px solid #3d4957;
-}
-
-.itemRow:hover {
-  background: #36414f;
-}
-
-.itemRowActive {
-  background: #4e637d;
-}
-
-.primaryLink {
-  min-width: 0;
-  min-height: 42px;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  border-radius: 0;
-  padding: 10px 15px;
-  color: #b4bcc8;
-  font-size: 14px;
-  font-weight: 300;
-  background: transparent;
-}
-
-.primaryLink:hover {
-  background: transparent;
+  place-items: center;
+  border-radius: 6px;
+  background: linear-gradient(145deg, #2b6fa0, #1a5d8e);
   color: #ffffff;
-}
-
-.primaryLinkActive {
-  background: transparent;
-  color: #ffffff;
-}
-
-.iconWrap {
-  width: 16px;
-  height: 16px;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
   flex-shrink: 0;
-  color: #606c7d;
 }
 
-.primaryLinkActive .iconWrap,
-.primaryLink:hover .iconWrap,
-.itemRowActive .iconWrap,
-.itemRow:hover .iconWrap {
-  color: #ffffff;
+.mobileHeaderTitle {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #dde6f2;
 }
 
-.expandButton {
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: #606c7d;
+.mobileHeaderClose {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #28334a;
+  border-radius: 6px;
+  background: #253048;
+  color: #8d9ab0;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: background 80ms ease, color 80ms ease;
+}
+
+.mobileHeaderClose:hover {
+  background: #2d3a52;
+  color: #dde6f2;
+}
+
+/* ── Nav container ─────────────────────────────────────────── */
+.nav {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 6px;
+  flex: 1;
+  gap: 1px;
+}
+
+/* ── Group wrapper ─────────────────────────────────────────── */
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Item row ──────────────────────────────────────────────── */
+.itemRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  border-radius: 7px;
+  transition: background-color 80ms ease;
+}
+
+.itemRow:hover {
+  background: #263046;
+}
+
+/* Only the currently expanded group (or the active leaf) gets the full blue bg */
+.itemRowActive {
+  background: #1c3356;
+}
+
+.itemRowActive:hover {
+  background: #1f3a60;
+}
+
+.itemRow:active {
+  background: #19304f;
+}
+
+/*
+  Collapsed parent whose child is the current page.
+  Shows a left-edge accent without the full blue background,
+  so it doesn't visually compete with the currently expanded group.
+*/
+.itemRowCollapsedActive {
+  box-shadow: inset 3px 0 0 #3a6299;
+}
+
+.itemRowCollapsedActive:hover {
+  background: #222e44;
+}
+
+/* ── Primary link ──────────────────────────────────────────── */
+.primaryLink {
+  min-width: 0;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 8px 10px;
+  color: #8d9ab0;
+  font-size: 0.81rem;
+  font-weight: 400;
+  background: transparent;
+  border-radius: 7px 0 0 7px;
+  transition: color 80ms ease;
+}
+
+.primaryLink:hover {
+  color: #c8d6e8;
+}
+
+.primaryLinkActive {
+  color: #dde8f5;
+  font-weight: 500;
+}
+
+/* ── Icon ──────────────────────────────────────────────────── */
+.iconWrap {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #3e5270;
+  transition: color 80ms ease;
+}
+
+.iconWrap svg {
+  width: 100%;
+  height: 100%;
+}
+
+.primaryLink:hover .iconWrap {
+  color: #5d8ab8;
+}
+
+.primaryLinkActive .iconWrap {
+  color: #5594d6;
+}
+
+/* Collapsed-active parent: keep icon in accent blue */
+.itemRowCollapsedActive .iconWrap {
+  color: #4a7ab8;
+}
+
+/* ── Link label ────────────────────────────────────────────── */
+.linkLabel {
+  min-width: 0;
+  line-height: 1.3;
+}
+
+/* ── Expand / collapse button ──────────────────────────────── */
+.expandButton {
+  width: 36px;
+  min-height: 38px;
+  border: none;
+  border-radius: 0 7px 7px 0;
+  background: transparent;
+  color: #3e5270;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: color 80ms ease;
 }
 
 .expandButton:hover {
-  background: transparent;
-  color: #ffffff;
+  color: #8d9ab0;
 }
 
+.expandButtonActive {
+  color: #5594d6;
+}
+
+/* ── Chevron arrow ─────────────────────────────────────────── */
 .chevron {
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
+  width: 7px;
+  height: 7px;
+  border-right: 1.8px solid currentColor;
+  border-bottom: 1.8px solid currentColor;
   transform: rotate(45deg);
-  margin-bottom: 4px;
-  transition: transform 220ms ease;
+  margin-bottom: 3px;
+  transition: transform 180ms ease;
 }
 
 .chevronExpanded {
@@ -142,88 +240,117 @@
   margin-bottom: -2px;
 }
 
+/* ── Sub-list ──────────────────────────────────────────────── */
 .subList {
-  margin: 0;
+  margin: 2px 0 4px 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 0;
-  width: 100%;
+  gap: 1px;
 }
 
 .subList li {
   width: 100%;
 }
 
+/* ── Sub-link ──────────────────────────────────────────────── */
 .subLink {
-  min-height: 34px;
-  border-radius: 0;
+  min-height: 32px;
+  border-radius: 6px;
   width: 100%;
   box-sizing: border-box;
-  padding: 8px 15px 8px 42px;
+  padding: 7px 10px 7px 36px;
   display: flex;
   align-items: center;
-  color: #9eabba;
-  font-size: 13px;
-  font-weight: 300;
+  gap: 0.45rem;
+  color: #607080;
+  font-size: 0.78rem;
+  font-weight: 400;
+  transition: background-color 80ms ease, color 80ms ease;
 }
 
 .subLink:hover {
-  color: #ffffff;
-  background: #36414f;
+  color: #b8c8da;
+  background: #1e2d42;
+}
+
+.subLink:active {
+  background: #1a2839;
 }
 
 .subLinkActive {
-  color: #ffffff;
-  background: #4e637d;
+  color: #90bef0;
+  background: #1a3054;
+  font-weight: 500;
 }
 
+.subLinkActive:hover {
+  background: #1c3358;
+  color: #a8cef5;
+}
+
+/* ── Sub-dot ───────────────────────────────────────────────── */
+.subDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+  opacity: 0.4;
+  margin-left: -14px;
+  transition: opacity 80ms ease;
+}
+
+.subLink:hover .subDot {
+  opacity: 0.7;
+}
+
+.subLinkActive .subDot {
+  opacity: 1;
+  background: #5594d6;
+}
+
+/* ── Footer / sign-out ─────────────────────────────────────── */
 .footer {
-  margin-top: auto;
-  border-top: 1px solid #3d4957;
-  padding: 10px;
+  border-top: 1px solid #28334a;
+  padding: 10px 8px;
+  flex-shrink: 0;
 }
 
 .logoutButton {
   width: 100%;
   min-height: 36px;
-  border: 1px solid #4b5867;
-  border-radius: 4px;
-  background: #33404d;
-  color: #ffffff;
-  font-size: 13px;
+  border: 1px solid #2b3a52;
+  border-radius: 7px;
+  background: #1a2334;
+  color: #7a8da0;
+  font-size: 0.78rem;
   font-weight: 500;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  transition: background 80ms ease, color 80ms ease, border-color 80ms ease;
 }
 
 .logoutButton:hover:not(:disabled) {
-  background: #3a4958;
+  background: #243150;
+  color: #c8d6e8;
+  border-color: #3a5272;
+}
+
+.logoutButton:active:not(:disabled) {
+  background: #1e2a44;
 }
 
 .logoutButton:disabled {
   cursor: wait;
-  opacity: 0.7;
+  opacity: 0.5;
 }
 
-.mobileHeaderTitle {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #ffffff;
-}
-
-.mobileHeaderClose {
-  width: 44px;
-  height: 44px;
-  border: none;
-  border-radius: 0.62rem;
-  background: #36414f;
-  color: #ffffff;
-  cursor: pointer;
-  font-size: 1.15rem;
-  line-height: 1;
-}
-
+/* ── Mobile breakpoint ─────────────────────────────────────── */
 @media (max-width: 1023px) {
   .overlay {
     display: block;
@@ -233,8 +360,8 @@
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    background: rgba(18, 22, 28, 0.44);
-    transition: opacity 240ms ease;
+    background: rgba(8, 12, 22, 0.65);
+    transition: opacity 200ms ease;
     z-index: 109;
   }
 
@@ -249,29 +376,30 @@
     top: 0;
     left: 0;
     z-index: 110;
-    width: min(88vw, 285px);
-    max-width: 285px;
+    width: min(88vw, 275px);
+    max-width: 275px;
     height: 100vh;
     transform: translateX(-104%);
-    transition: transform 240ms ease;
-    border-right: 1px solid #3d4957;
-    padding-top: 0;
+    transition: transform 230ms ease;
+    border-right: 1px solid #28334a;
   }
 
   .sidebarOpen {
     transform: translateX(0);
   }
 
+  /* Show mobile header only on mobile */
   .mobileHeader {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: 0;
-    padding: 8px 10px;
-    border-bottom: 1px solid #3d4957;
+    padding: 11px 12px;
+    border-bottom: 1px solid #28334a;
+    background: #171e2d;
+    flex-shrink: 0;
   }
 
   .subLink {
-    min-height: 40px;
+    min-height: 36px;
   }
 }

@@ -101,7 +101,7 @@ export const SUPER_ADMIN_NAVIGATION = [
       {
         key: "capacity-watch",
         label: "Capacity Watch",
-        href: "/super-admin/enrollment-oversight",
+        href: "/super-admin/enrollment-oversight/capacity-watch",
       },
     ],
   },
@@ -219,17 +219,10 @@ export function isNavItemActive(pathname, item) {
 
 export function getActiveSuperAdminTrail(pathname) {
   for (const item of SUPER_ADMIN_NAVIGATION) {
-    if (isPathActive(pathname, item.href)) {
-      return {
-        section: item.label,
-        sectionHref: item.href,
-        current: item.label,
-        currentHref: item.href,
-      };
-    }
-
     for (const child of item.children ?? []) {
-      if (isPathActive(pathname, child.href)) {
+      // Check submenu links first so child pages render Home > Parent > Child.
+      // Skip aliases that point to the same href as the parent item.
+      if (child.href !== item.href && isPathActive(pathname, child.href)) {
         return {
           section: item.label,
           sectionHref: item.href,
@@ -237,6 +230,15 @@ export function getActiveSuperAdminTrail(pathname) {
           currentHref: child.href,
         };
       }
+    }
+
+    if (isPathActive(pathname, item.href)) {
+      return {
+        section: item.label,
+        sectionHref: item.href,
+        current: item.label,
+        currentHref: item.href,
+      };
     }
   }
 

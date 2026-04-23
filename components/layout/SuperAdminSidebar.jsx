@@ -20,18 +20,14 @@ function NavIcon({ icon }) {
       return (
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
           <rect x="3" y="5" width="18" height="16" rx="2" />
-          <path d="M8 3v4" />
-          <path d="M16 3v4" />
-          <path d="M3 10h18" />
+          <path d="M8 3v4M16 3v4M3 10h18" />
         </svg>
       );
     case "curriculum":
       return (
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
           <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 0 4 23v-17.5Z" />
-          <path d="M8 7h8" />
-          <path d="M8 11h8" />
-          <path d="M8 15h5" />
+          <path d="M8 7h8M8 11h8M8 15h5" />
         </svg>
       );
     case "sections":
@@ -55,31 +51,21 @@ function NavIcon({ icon }) {
     case "venues":
       return (
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-          <path d="M3 21h18" />
-          <path d="M5 21V9l7-4 7 4v12" />
-          <path d="M9 13h2" />
-          <path d="M13 13h2" />
-          <path d="M9 17h2" />
-          <path d="M13 17h2" />
+          <path d="M3 21h18M5 21V9l7-4 7 4v12" />
+          <path d="M9 13h2M13 13h2M9 17h2M13 17h2" />
         </svg>
       );
     case "scheduling":
       return (
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
           <rect x="3" y="4" width="18" height="16" rx="2" />
-          <path d="M3 10h18" />
-          <path d="M8 4v4" />
-          <path d="M16 4v4" />
-          <path d="M8 14h3" />
-          <path d="M13 14h3" />
+          <path d="M3 10h18M8 4v4M16 4v4M8 14h3M13 14h3" />
         </svg>
       );
     case "enrollment":
       return (
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-          <path d="M4 6h16" />
-          <path d="M4 12h10" />
-          <path d="M4 18h7" />
+          <path d="M4 6h16M4 12h10M4 18h7" />
           <circle cx="18" cy="17" r="3" />
           <path d="m20.2 19.2 2.2 2.2" />
         </svg>
@@ -87,19 +73,14 @@ function NavIcon({ icon }) {
     case "grades":
       return (
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-          <path d="M4 20V8" />
-          <path d="M10 20V4" />
-          <path d="M16 20v-7" />
-          <path d="M22 20v-5" />
+          <path d="M4 20V8M10 20V4M16 20v-7M22 20v-5" />
         </svg>
       );
     case "reports":
       return (
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
           <path d="M6 3h9l4 4v14H6z" />
-          <path d="M15 3v5h4" />
-          <path d="M9 13h6" />
-          <path d="M9 17h6" />
+          <path d="M15 3v5h4M9 13h6M9 17h6" />
         </svg>
       );
     case "audit":
@@ -141,6 +122,24 @@ function NavIcon({ icon }) {
   }
 }
 
+function SignOutIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="15" height="15">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" width="16" height="16">
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  );
+}
+
 export default function SuperAdminSidebar({
   isLoggingOut,
   isOpen,
@@ -149,51 +148,50 @@ export default function SuperAdminSidebar({
   onLogout,
   pathname,
 }) {
-  const activeByKey = useMemo(() => {
-    const next = {};
-
+  const activeGroupKey = useMemo(() => {
     for (const item of navigation) {
-      if (item.children?.length) {
-        next[item.key] = isNavItemActive(pathname, item);
+      if (item.children?.length && isNavItemActive(pathname, item)) {
+        return item.key;
       }
     }
-
-    return next;
+    return null;
   }, [navigation, pathname]);
 
-  const [expandedByKey, setExpandedByKey] = useState({});
+  const [manualGroupState, setManualGroupState] = useState({ pathname: "", key: null });
 
   function toggleGroup(key) {
-    setExpandedByKey((current) => {
-      const currentlyOpen = Boolean(current[key] ?? activeByKey[key]);
-      const shouldOpen = !currentlyOpen;
-      const next = {};
-
-      for (const navItem of navigation) {
-        if (navItem.children?.length) {
-          next[navItem.key] = false;
-        }
-      }
-
-      if (shouldOpen) {
-        next[key] = true;
-      }
-
-      return next;
+    setManualGroupState((currentState) => {
+      const activeOrOpenKey =
+        currentState.pathname === pathname ? currentState.key : activeGroupKey;
+      return {
+        pathname,
+        key: activeOrOpenKey === key ? null : key,
+      };
     });
+  }
+
+  function clearManualGroupSelection() {
+    setManualGroupState({ pathname: "", key: null });
   }
 
   function handlePrimaryItemClick(event, item) {
     const hasChildren = Array.isArray(item.children) && item.children.length > 0;
-
     if (hasChildren) {
       event.preventDefault();
       toggleGroup(item.key);
       return;
     }
-
+    clearManualGroupSelection();
     onClose();
   }
+
+  function handleChildItemClick() {
+    clearManualGroupSelection();
+    onClose();
+  }
+
+  const effectiveOpenGroupKey =
+    manualGroupState.pathname === pathname ? manualGroupState.key : activeGroupKey;
 
   return (
     <>
@@ -204,66 +202,94 @@ export default function SuperAdminSidebar({
         type="button"
       />
 
-      <aside className={`${styles.sidebar} ${isOpen ? styles.sidebarOpen : ""}`} aria-label="Super admin navigation">
+      <aside
+        className={`${styles.sidebar} ${isOpen ? styles.sidebarOpen : ""}`}
+        aria-label="Super admin navigation"
+      >
+        {/* Mobile-only header — shows branding + close button when sidebar overlays */}
         <div className={styles.mobileHeader}>
-          <span className={styles.mobileHeaderTitle}>Super Admin Navigation</span>
-
+          <div className={styles.mobileHeaderLeading}>
+            <span className={styles.mobileBadge} aria-hidden="true">SA</span>
+            <span className={styles.mobileHeaderTitle}>Super Admin</span>
+          </div>
           <button
             aria-label="Close navigation menu"
             className={styles.mobileHeaderClose}
             onClick={onClose}
             type="button"
           >
-            x
+            <CloseIcon />
           </button>
         </div>
 
-        <nav className={styles.nav}>
+        <nav className={styles.nav} aria-label="Main navigation">
           {navigation.map((item) => {
             const hasChildren = Array.isArray(item.children) && item.children.length > 0;
             const isActive = isNavItemActive(pathname, item);
-            const isExpanded = hasChildren ? Boolean(expandedByKey[item.key] ?? activeByKey[item.key]) : false;
+            const isExpanded = hasChildren && effectiveOpenGroupKey === item.key;
+
+            // When any group is open, suppress the leaf-item active background so
+            // only ONE item (the open group) ever shows the full blue highlight.
+            const anyGroupExpanded = effectiveOpenGroupKey !== null;
+            const isRowActive = hasChildren ? isExpanded : (isActive && !anyGroupExpanded);
+
+            // Parent is collapsed but one of its children is the current page —
+            // shows a subtle accent without a full active background.
+            const isCollapsedActiveParent = hasChildren && isActive && !isExpanded;
 
             return (
               <div className={styles.group} key={item.key}>
-                <div className={`${styles.itemRow} ${isActive || isExpanded ? styles.itemRowActive : ""}`}>
+                <div
+                  className={[
+                    styles.itemRow,
+                    isRowActive ? styles.itemRowActive : "",
+                    isCollapsedActiveParent ? styles.itemRowCollapsedActive : "",
+                  ].join(" ")}
+                >
                   <Link
-                    className={`${styles.primaryLink} ${isActive ? styles.primaryLinkActive : ""}`}
+                    className={`${styles.primaryLink} ${isRowActive || isCollapsedActiveParent ? styles.primaryLinkActive : ""}`}
                     href={item.href}
                     onClick={(event) => handlePrimaryItemClick(event, item)}
                     aria-expanded={hasChildren ? isExpanded : undefined}
+                    aria-current={!hasChildren && isActive ? "page" : undefined}
                   >
                     <span className={styles.iconWrap}>
                       <NavIcon icon={item.icon} />
                     </span>
-                    <span>{item.label}</span>
+                    <span className={styles.linkLabel}>{item.label}</span>
                   </Link>
 
                   {hasChildren ? (
                     <button
                       aria-expanded={isExpanded}
                       aria-label={`${isExpanded ? "Collapse" : "Expand"} ${item.label}`}
-                      className={styles.expandButton}
+                      className={[
+                        styles.expandButton,
+                        isRowActive || isCollapsedActiveParent ? styles.expandButtonActive : "",
+                      ].join(" ")}
                       onClick={() => toggleGroup(item.key)}
                       type="button"
                     >
-                      <span className={`${styles.chevron} ${isExpanded ? styles.chevronExpanded : ""}`} />
+                      <span
+                        className={`${styles.chevron} ${isExpanded ? styles.chevronExpanded : ""}`}
+                      />
                     </button>
                   ) : null}
                 </div>
 
                 {hasChildren && isExpanded ? (
-                  <ul className={styles.subList}>
+                  <ul className={styles.subList} role="list">
                     {item.children.map((child) => {
                       const childActive = isPathActive(pathname, child.href);
-
                       return (
                         <li key={child.key}>
                           <Link
                             className={`${styles.subLink} ${childActive ? styles.subLinkActive : ""}`}
                             href={child.href}
-                            onClick={onClose}
+                            onClick={handleChildItemClick}
+                            aria-current={childActive ? "page" : undefined}
                           >
+                            <span className={styles.subDot} aria-hidden="true" />
                             {child.label}
                           </Link>
                         </li>
@@ -283,7 +309,8 @@ export default function SuperAdminSidebar({
             onClick={onLogout}
             type="button"
           >
-            {isLoggingOut ? "Signing out..." : "Logout"}
+            <SignOutIcon />
+            <span>{isLoggingOut ? "Signing out…" : "Sign Out"}</span>
           </button>
         </div>
       </aside>
