@@ -1,9 +1,12 @@
-import ComingSoon from "../../../../components/ui/ComingSoon";
-export default function Page() {
+import { getAllTerms } from "./services/academicTermsService";
+import TermList from "./components/TermList";
+import styles from "./page.module.css";
+
+export default async function Page() {
+  const terms = await getAllTerms();
   return (
-    <ComingSoon
-      title="Academic Terms"
-      description="Open, close, and manage the academic term lifecycle. Activating a term unlocks enrollment, scheduling, and grading workflows."
-    />
+    <div className={styles.page}>
+      <TermList terms={terms} />
+    </div>
   );
 }
