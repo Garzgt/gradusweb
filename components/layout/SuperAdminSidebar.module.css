@@ -59,12 +59,22 @@
   align-items: center;
   gap: 0;
   padding: 0;
+  border-top: 1px solid #3d4957;
+}
+
+.itemRow:hover {
+  background: #36414f;
+}
+
+.itemRowActive {
+  background: #4e637d;
 }
 
 .primaryLink {
   min-width: 0;
   min-height: 42px;
-  display: inline-flex;
+  width: 100%;
+  display: flex;
   align-items: center;
   gap: 0.5rem;
   border-radius: 0;
@@ -72,16 +82,16 @@
   color: #b4bcc8;
   font-size: 14px;
   font-weight: 300;
-  border-top: 1px solid #3d4957;
+  background: transparent;
 }
 
 .primaryLink:hover {
-  background: #36414f;
+  background: transparent;
   color: #ffffff;
 }
 
 .primaryLinkActive {
-  background: #4e637d;
+  background: transparent;
   color: #ffffff;
 }
 
@@ -93,7 +103,9 @@
 }
 
 .primaryLinkActive .iconWrap,
-.primaryLink:hover .iconWrap {
+.primaryLink:hover .iconWrap,
+.itemRowActive .iconWrap,
+.itemRow:hover .iconWrap {
   color: #ffffff;
 }
 
@@ -111,7 +123,7 @@
 }
 
 .expandButton:hover {
-  background: #36414f;
+  background: transparent;
   color: #ffffff;
 }
 
@@ -137,13 +149,20 @@
   display: flex;
   flex-direction: column;
   gap: 0;
+  width: 100%;
+}
+
+.subList li {
+  width: 100%;
 }
 
 .subLink {
   min-height: 34px;
   border-radius: 0;
+  width: 100%;
+  box-sizing: border-box;
   padding: 8px 15px 8px 42px;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   color: #9eabba;
   font-size: 13px;

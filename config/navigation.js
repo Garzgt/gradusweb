@@ -220,15 +220,30 @@ export function isNavItemActive(pathname, item) {
 export function getActiveSuperAdminTrail(pathname) {
   for (const item of SUPER_ADMIN_NAVIGATION) {
     if (isPathActive(pathname, item.href)) {
-      return { section: item.label, current: item.label };
+      return {
+        section: item.label,
+        sectionHref: item.href,
+        current: item.label,
+        currentHref: item.href,
+      };
     }
 
     for (const child of item.children ?? []) {
       if (isPathActive(pathname, child.href)) {
-        return { section: item.label, current: child.label };
+        return {
+          section: item.label,
+          sectionHref: item.href,
+          current: child.label,
+          currentHref: child.href,
+        };
       }
     }
   }
 
-  return { section: "Super Admin", current: "Overview" };
+  return {
+    section: "Super Admin",
+    sectionHref: SUPER_ADMIN_HOME,
+    current: "Overview",
+    currentHref: SUPER_ADMIN_HOME,
+  };
 }

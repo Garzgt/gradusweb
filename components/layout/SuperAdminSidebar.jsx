@@ -164,7 +164,23 @@ export default function SuperAdminSidebar({
   const [expandedByKey, setExpandedByKey] = useState({});
 
   function toggleGroup(key) {
-    setExpandedByKey((current) => ({ ...current, [key]: !current[key] }));
+    setExpandedByKey((current) => {
+      const currentlyOpen = Boolean(current[key] ?? activeByKey[key]);
+      const shouldOpen = !currentlyOpen;
+      const next = {};
+
+      for (const navItem of navigation) {
+        if (navItem.children?.length) {
+          next[navItem.key] = false;
+        }
+      }
+
+      if (shouldOpen) {
+        next[key] = true;
+      }
+
+      return next;
+    });
   }
 
   function handlePrimaryItemClick(event, item) {
@@ -206,13 +222,11 @@ export default function SuperAdminSidebar({
           {navigation.map((item) => {
             const hasChildren = Array.isArray(item.children) && item.children.length > 0;
             const isActive = isNavItemActive(pathname, item);
-            const isExpanded = hasChildren
-              ? (isActive ? true : Boolean(expandedByKey[item.key] ?? activeByKey[item.key]))
-              : false;
+            const isExpanded = hasChildren ? Boolean(expandedByKey[item.key] ?? activeByKey[item.key]) : false;
 
             return (
               <div className={styles.group} key={item.key}>
-                <div className={styles.itemRow}>
+                <div className={`${styles.itemRow} ${isActive || isExpanded ? styles.itemRowActive : ""}`}>
                   <Link
                     className={`${styles.primaryLink} ${isActive ? styles.primaryLinkActive : ""}`}
                     href={item.href}

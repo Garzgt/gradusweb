@@ -80,9 +80,24 @@ export default function SuperAdminShell({ children, adminEmail }) {
               <li className={styles.breadcrumbSeparator} aria-hidden="true">
                 &gt;
               </li>
-              <li>
-                <span>{activeTrail.current}</span>
-              </li>
+
+              {activeTrail.section !== activeTrail.current ? (
+                <>
+                  <li>
+                    <Link href={activeTrail.sectionHref}>{activeTrail.section}</Link>
+                  </li>
+                  <li className={styles.breadcrumbSeparator} aria-hidden="true">
+                    &gt;
+                  </li>
+                  <li>
+                    <span>{activeTrail.current}</span>
+                  </li>
+                </>
+              ) : (
+                <li>
+                  <span>{activeTrail.current}</span>
+                </li>
+              )}
             </ul>
           </div>
 
