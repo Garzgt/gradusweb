@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ROLES } from "../../../../../../config/roles";
 import { getSession } from "../../../../../../lib/auth/sessionGuard";
 import {
+  checkSubjectCodeAvailability,
   createSubject,
   deleteSubject,
   formatSubjectError,
@@ -26,6 +27,31 @@ async function assertSuperAdmin() {
 
 function revalidateSubjectsRoute() {
   revalidatePath("/super-admin/curriculum/subjects");
+}
+
+export async function checkSubjectCodeAvailabilityAction(payload) {
+  const guard = await assertSuperAdmin();
+  if (!guard.success) return guard;
+
+  try {
+    const result = await checkSubjectCodeAvailability({
+      curriculumVersionId: payload?.curriculumVersionId,
+      subjectCode: payload?.subjectCode,
+      excludeSubjectId: payload?.excludeSubjectId,
+    });
+
+    return {
+      success: true,
+      available: result.available,
+      normalizedSubjectCode: result.normalizedSubjectCode,
+    };
+  } catch (error) {
+    console.error("[checkSubjectCodeAvailabilityAction]", error);
+    return {
+      success: false,
+      message: formatSubjectError(error, "Unable to validate subject code."),
+    };
+  }
 }
 
 export async function createSubjectAction(payload) {

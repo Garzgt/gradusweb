@@ -813,6 +813,9 @@
 	justify-content: space-between;
 	align-items: flex-start;
 	gap: 16px;
+	position: sticky;
+	top: 0;
+	z-index: 6;
 }
 
 .formHeaderCopy {
@@ -894,6 +897,174 @@
 	display: flex;
 	flex-direction: column;
 	gap: 14px;
+}
+
+.formStepper {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.formStepBtn {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	border: 1px solid #d8e2ee;
+	border-radius: 10px;
+	background: #ffffff;
+	color: #60758e;
+	padding: 8px 10px;
+	cursor: pointer;
+	font: inherit;
+	text-align: left;
+}
+
+.formStepBtnActive {
+	border-color: #bfdbfe;
+	background: #eff6ff;
+	color: #1d4ed8;
+}
+
+.formStepBtnDone {
+	border-color: #bbf7d0;
+	background: #f0fdf4;
+	color: #166534;
+}
+
+.formStepIndex {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 22px;
+	height: 22px;
+	border-radius: 999px;
+	border: 1px solid currentColor;
+	font-size: 0.72rem;
+	font-weight: 700;
+	line-height: 1;
+}
+
+.formStepLabel {
+	font-size: 0.79rem;
+	font-weight: 600;
+	line-height: 1.25;
+}
+
+.formErrorSummary {
+	border: 1px solid #fecaca;
+	background: #fff5f5;
+	border-radius: 10px;
+	padding: 10px 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.formErrorSummaryTitle {
+	margin: 0;
+	font-size: 0.8rem;
+	font-weight: 700;
+	color: #9f1239;
+}
+
+.formErrorList {
+	margin: 0;
+	padding-left: 18px;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.formErrorLink {
+	border: none;
+	background: transparent;
+	padding: 0;
+	margin: 0;
+	font: inherit;
+	font-size: 0.79rem;
+	color: #be123c;
+	text-align: left;
+	cursor: pointer;
+	text-decoration: underline;
+	text-decoration-style: dotted;
+	text-underline-offset: 2px;
+}
+
+.formWorkArea {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 280px;
+	gap: 12px;
+	align-items: start;
+}
+
+.formMainColumn {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.formPreviewPane {
+	position: sticky;
+	top: 92px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.formPreviewTitle {
+	margin: 0;
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: #64748b;
+}
+
+.formPreviewCard {
+	border: 1px solid #dbe4ef;
+	border-left: 5px solid var(--subject-accent, #3b82f6);
+	border-radius: 12px;
+	background: #ffffff;
+	padding: 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+	box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.formPreviewTopRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.formPreviewCodeBadge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 6px 10px;
+	border-radius: 8px;
+	border: 1px solid #c7dcf6;
+	font-size: 0.78rem;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	color: #0f2c54;
+}
+
+.formPreviewSubjectTitle {
+	margin: 0;
+	font-size: 0.95rem;
+	font-weight: 700;
+	line-height: 1.3;
+	color: #1e2f45;
+}
+
+.formPreviewSubtitle {
+	margin: 0;
+	font-size: 0.78rem;
+	line-height: 1.35;
+	color: #64748b;
 }
 
 .formSection {
@@ -993,7 +1164,13 @@
 }
 
 .formActions {
-	padding-top: 2px;
+	position: sticky;
+	bottom: 0;
+	z-index: 5;
+	padding-top: 10px;
+	padding-bottom: 2px;
+	border-top: 1px solid #e6edf6;
+	background: linear-gradient(180deg, rgba(255, 255, 255, 0.93) 0%, #ffffff 42%);
 }
 
 .btnCancel {
@@ -1014,6 +1191,38 @@
 
 .btnSubmit:hover {
 	background: #1f3a60;
+}
+
+.btnSubmitAlt {
+	border: 1px solid #bfdbfe;
+	background: #eff6ff;
+	color: #1d4ed8;
+}
+
+.btnSubmitAlt:hover {
+	background: #dbeafe;
+}
+
+.codeStatus {
+	font-size: 0.76rem;
+	line-height: 1.35;
+	font-weight: 600;
+}
+
+.codeStatusChecking {
+	color: #2563eb;
+}
+
+.codeStatusAvailable {
+	color: #15803d;
+}
+
+.codeStatusTaken {
+	color: #b42318;
+}
+
+.codeStatusError {
+	color: #b45309;
 }
 
 .colorPicker {
@@ -1192,6 +1401,12 @@
 	gap: 8px;
 }
 
+.prereqSelectedHeaderRight {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
 .prereqSelectedTitle {
 	font-size: 0.75rem;
 	font-weight: 700;
@@ -1211,6 +1426,27 @@
 	color: #334155;
 	font-size: 0.74rem;
 	font-weight: 700;
+}
+
+.prereqClearBtn {
+	border: 1px solid #dbe4ef;
+	border-radius: 999px;
+	background: #ffffff;
+	color: #475569;
+	padding: 4px 9px;
+	font-size: 0.72rem;
+	font-weight: 600;
+	cursor: pointer;
+	line-height: 1.1;
+}
+
+.prereqClearBtn:hover {
+	background: #f8fafc;
+}
+
+.prereqClearBtn:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
 }
 
 .prereqSelectedGrid {
@@ -1357,6 +1593,19 @@
 		grid-template-columns: 1fr;
 	}
 
+	.formWorkArea {
+		grid-template-columns: 1fr;
+	}
+
+	.formPreviewPane {
+		position: static;
+		order: -1;
+	}
+
+	.formStepper {
+		grid-template-columns: 1fr;
+	}
+
 	.formUnitsRow {
 		grid-template-columns: 1fr;
 	}
@@ -1367,6 +1616,20 @@
 }
 
 @media (max-width: 640px) {
+	.formOverlay {
+		padding: 0;
+		place-items: stretch;
+	}
+
+	.formPanel {
+		width: 100%;
+		max-width: none;
+		height: 100vh;
+		max-height: 100vh;
+		border-radius: 0;
+		border: none;
+	}
+
 	.heroActions,
 	.filterActions,
 	.filterActionField,
@@ -1424,12 +1687,32 @@
 		padding-right: 16px;
 	}
 
+	.formHeader {
+		padding-top: 14px;
+		padding-bottom: 12px;
+	}
+
+	.formPreviewCard {
+		padding: 9px;
+	}
+
 	.formSection {
 		padding: 12px;
 	}
 
+	.formActions {
+		position: sticky;
+		bottom: 0;
+		padding-bottom: calc(8px + env(safe-area-inset-bottom));
+		margin-top: 2px;
+	}
+
 	.prereqToolbar {
 		align-items: flex-start;
+	}
+
+	.prereqCard {
+		padding: 12px;
 	}
 
 	.prereqSelectedCard {

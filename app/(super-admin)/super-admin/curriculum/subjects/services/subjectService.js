@@ -693,6 +693,44 @@ export async function createSubject(payload) {
   return data;
 }
 
+export async function checkSubjectCodeAvailability({
+  curriculumVersionId,
+  subjectCode,
+  excludeSubjectId,
+}) {
+  const safeCurriculumVersionId = assertUuid(curriculumVersionId, "curriculum version id");
+  const normalizedSubjectCode = normalizeSubjectCode(subjectCode);
+
+  if (!normalizedSubjectCode) {
+    throw createValidationError("Subject code is required.");
+  }
+
+  let query = supabaseAdmin
+    .from("subjects")
+    .select("id, subject_code, normalized_subject_code")
+    .eq("curriculum_version_id", safeCurriculumVersionId);
+
+  if (excludeSubjectId) {
+    query = query.neq("id", assertUuid(excludeSubjectId, "subject id"));
+  }
+
+  const { data, error } = await query;
+  if (error) throw error;
+
+  const hasDuplicate = (data ?? []).some((item) => {
+    const normalizedStoredCode = normalizeSubjectCode(
+      item?.subject_code || item?.normalized_subject_code || ""
+    );
+
+    return normalizedStoredCode === normalizedSubjectCode;
+  });
+
+  return {
+    available: !hasDuplicate,
+    normalizedSubjectCode,
+  };
+}
+
 export async function updateSubject(id, payload) {
   const subjectId = assertUuid(id, "subject id");
   const sanitized = sanitizeSubjectPayload(payload);

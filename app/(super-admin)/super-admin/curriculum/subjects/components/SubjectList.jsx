@@ -1,8 +1,10 @@
 ﻿"use client";
+/* eslint-disable react-hooks/set-state-in-effect */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  checkSubjectCodeAvailabilityAction,
   createSubjectAction,
   deleteSubjectAction,
   setSubjectActiveStatusAction,
@@ -222,8 +224,10 @@ export default function SubjectList({ initialData, initialLoadError }) {
     });
   }
 
-  async function handleFormSubmit(payload) {
+  async function handleFormSubmit(payload, options = {}) {
     if (!formState) return { success: false, message: "Missing form state." };
+
+    const keepOpenAfterSuccess = Boolean(options?.keepOpenAfterSuccess);
 
     setSubmitting(true);
 
@@ -234,12 +238,16 @@ export default function SubjectList({ initialData, initialLoadError }) {
           : await updateSubjectAction(formState.subject.id, payload);
 
       if (result.success) {
-        setFormState(null);
+        if (!keepOpenAfterSuccess) {
+          setFormState(null);
+        }
         setToast({
           type: "success",
           message:
             formState.mode === "create"
-              ? "Curriculum subject created."
+              ? (keepOpenAfterSuccess
+                ? "Curriculum subject created. Ready for another entry."
+                : "Curriculum subject created.")
               : "Curriculum subject updated.",
         });
         router.refresh();
@@ -613,6 +621,7 @@ export default function SubjectList({ initialData, initialLoadError }) {
           prerequisiteCatalog={pageData.prerequisiteCatalog}
           submitting={submitting}
           onCancel={() => setFormState(null)}
+          onCheckSubjectCode={checkSubjectCodeAvailabilityAction}
           onSubmit={handleFormSubmit}
         />
       )}

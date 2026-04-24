@@ -39,6 +39,7 @@ export default function PrerequisiteSelector({
   curriculumVersionId,
   excludedSubjectId,
   onChange,
+  onClearSelected,
   disabled,
 }) {
   const [search, setSearch] = useState("");
@@ -149,7 +150,19 @@ export default function PrerequisiteSelector({
       <div className={styles.prereqSelectedSection}>
         <div className={styles.prereqSelectedHeader}>
           <span className={styles.prereqSelectedTitle}>Selected Prerequisites</span>
-          <span className={styles.prereqSelectedCount}>{selectedOptions.length}</span>
+          <div className={styles.prereqSelectedHeaderRight}>
+            <span className={styles.prereqSelectedCount}>{selectedOptions.length}</span>
+            {selectedOptions.length > 0 && (
+              <button
+                type="button"
+                className={styles.prereqClearBtn}
+                onClick={() => onClearSelected?.()}
+                disabled={disabled}
+              >
+                Clear All
+              </button>
+            )}
+          </div>
         </div>
 
         {selectedOptions.length === 0 ? (
