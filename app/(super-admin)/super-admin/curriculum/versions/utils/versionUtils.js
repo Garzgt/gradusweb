@@ -9,7 +9,7 @@ export function formatSemesterLabel(semester) {
 }
 
 export function formatTermLabel(term) {
-  if (!term) return "No effective term";
+  if (!term) return "Starts immediately";
   return `${term.school_year} - ${formatSemesterLabel(term.semester)}`;
 }
 

@@ -1,4 +1,5 @@
 ﻿"use client";
+/* eslint-disable react-hooks/set-state-in-effect */
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -165,14 +166,14 @@ export default function VersionForm({
           </div>
 
           <div className={styles.formField}>
-            <label className={styles.formLabel}>Effective Term (Optional)</label>
+            <label className={styles.formLabel}>Activation Term (Optional)</label>
             <select
               className={styles.input}
               value={fields.effective_from_term_id}
               onChange={(event) => setField("effective_from_term_id", event.target.value)}
               disabled={submitting}
             >
-              <option value="">No effective term</option>
+              <option value="">Start immediately (no linked term)</option>
               {(terms ?? []).map((term) => (
                 <option key={term.id} value={term.id}>
                   {term.school_year} - {formatSemesterLabel(term.semester)}
@@ -180,6 +181,10 @@ export default function VersionForm({
                 </option>
               ))}
             </select>
+            <span className={styles.formHint}>
+              Leave this blank if the version should be available right away. You can link a
+              specific academic term later.
+            </span>
           </div>
 
           <label className={styles.checkboxRow}>

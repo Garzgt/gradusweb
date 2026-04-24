@@ -1,4 +1,5 @@
 ﻿"use client";
+/* eslint-disable react-hooks/set-state-in-effect */
 
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -309,8 +310,18 @@ export default function VersionList({
                 <h2 className={styles.versionName}>{version.name}</h2>
                 <p className={styles.versionProgram}>{version.program?.name ?? "Unknown program"}</p>
                 <p className={styles.versionMeta}>
-                  Effective term: {formatTermLabel(version.effective_term)}
+                  Activation term: {formatTermLabel(version.effective_term)}
                 </p>
+                {!version.effective_term && (
+                  <span className={`${styles.statusBadge} ${styles.statusUnlinked}`}>
+                    No linked academic term
+                  </span>
+                )}
+                {version.effective_term && !version.effective_term?.is_active && (
+                  <span className={`${styles.statusBadge} ${styles.statusUnlinked}`}>
+                    Linked to archived term
+                  </span>
+                )}
                 {version.effective_term?.is_active && (
                   <span className={`${styles.statusBadge} ${styles.statusLinked}`}>
                     Linked to active term

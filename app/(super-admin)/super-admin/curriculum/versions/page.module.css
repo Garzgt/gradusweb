@@ -312,6 +312,13 @@
 	width: fit-content;
 }
 
+.statusUnlinked {
+	background: #f8fafc;
+	border: 1px solid #e2e8f0;
+	color: #64748b;
+	width: fit-content;
+}
+
 .cardBody {
 	display: flex;
 	flex-direction: column;
@@ -485,6 +492,12 @@
 	color: #c0392b;
 	font-size: 0.79rem;
 	line-height: 1.4;
+}
+
+.formHint {
+	font-size: 0.76rem;
+	line-height: 1.45;
+	color: #7b8da4;
 }
 
 .checkboxRow {
