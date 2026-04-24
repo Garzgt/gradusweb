@@ -10,13 +10,13 @@ import {
 } from "../actions/subjectActions";
 import DeleteSubjectDialog from "./DeleteSubjectDialog";
 import SubjectForm from "./SubjectForm";
-import SubjectTypeTag from "./SubjectTypeTag";
 import styles from "../page.module.css";
 import {
   SUBJECT_PAGE_SIZE_OPTIONS,
   formatDeliveryPatternLabel,
   formatSemesterLabel,
   formatUnits,
+  getVenueTypeByValue,
 } from "../utils/subjectUtils";
 
 function buildFilterQuery(filters, pagination) {
@@ -40,6 +40,62 @@ function mapFiltersFromData(data) {
     yearLevel: data.filters?.yearLevel ? String(data.filters.yearLevel) : "",
     semester: data.filters?.semester ? String(data.filters.semester) : "",
   };
+}
+
+function toRgba(colorHex, alpha) {
+  const normalized = String(colorHex ?? "").trim();
+  const matched = normalized.match(/^#?([0-9a-fA-F]{6})$/);
+
+  if (!matched) {
+    return `rgba(59, 130, 246, ${alpha})`;
+  }
+
+  const hex = matched[1];
+  const red = Number.parseInt(hex.slice(0, 2), 16);
+  const green = Number.parseInt(hex.slice(2, 4), 16);
+  const blue = Number.parseInt(hex.slice(4, 6), 16);
+
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+}
+
+function getSubjectCodeBadgeStyle(colorHex) {
+  return {
+    backgroundColor: toRgba(colorHex, 0.24),
+    borderColor: toRgba(colorHex, 0.36),
+  };
+}
+
+function formatUnitSummary(subject) {
+  const lecUnits = Number(subject?.lec_units ?? 0);
+  const labUnits = Number(subject?.lab_units ?? 0);
+  const creditUnitsText = formatUnits(subject?.credit_units ?? 0);
+
+  const lecText = formatUnits(lecUnits);
+  const labText = formatUnits(labUnits);
+
+  if (lecUnits > 0 && labUnits > 0) {
+    return `${lecText} Lec + ${labText} Lab = ${creditUnitsText} units`;
+  }
+
+  if (lecUnits > 0) {
+    return `${lecText} Lec = ${creditUnitsText} units`;
+  }
+
+  if (labUnits > 0) {
+    return `${labText} Lab = ${creditUnitsText} units`;
+  }
+
+  return `${creditUnitsText} units`;
+}
+
+function formatVenueSummary(subject) {
+  const venueTypeValue = String(subject?.required_venue_type ?? "").trim();
+  if (!venueTypeValue) return "No venue restriction";
+
+  const venueTypeLabel = getVenueTypeByValue(venueTypeValue)?.label ?? venueTypeValue;
+  const venueSubtype = String(subject?.required_venue_subtype ?? "").trim();
+
+  return venueSubtype ? `${venueTypeLabel} / ${venueSubtype}` : venueTypeLabel;
 }
 
 export default function SubjectList({ initialData, initialLoadError }) {
@@ -369,45 +425,49 @@ export default function SubjectList({ initialData, initialLoadError }) {
         <>
           <section className={styles.subjectGrid}>
             {subjects.map((subject) => (
-              <article className={styles.subjectCard} key={subject.id}>
+              <article
+                className={styles.subjectCard}
+                key={subject.id}
+                style={{ "--subject-accent": subject.color_hex ?? "#3B82F6" }}
+              >
                 <div className={styles.subjectCardMain}>
                   <div className={styles.cardHeader}>
                     <div className={styles.cardHeaderLeft}>
-                      <span
-                        className={styles.colorDot}
-                        style={{ backgroundColor: subject.color_hex ?? "#3B82F6" }}
-                      />
-                      <span className={styles.subjectCode}>{subject.subject_code}</span>
-                      <h2 className={styles.cardTitle}>{subject.title}</h2>
+                      <div className={styles.cardTitleRow}>
+                        <span
+                          className={styles.subjectCodeBadge}
+                          style={getSubjectCodeBadgeStyle(subject.color_hex)}
+                        >
+                          {subject.subject_code}
+                        </span>
+                        <h2 className={styles.cardTitle}>{subject.title}</h2>
+                      </div>
                     </div>
 
-                    <span
-                      className={`${styles.statusBadge} ${
-                        subject.is_active ? styles.statusActive : styles.statusInactive
-                      }`}
-                    >
-                      {subject.is_active ? "Active" : "Archived"}
-                    </span>
+                    <div className={styles.cardHeaderRight}>
+                      <span
+                        className={`${styles.statusBadge} ${
+                          subject.is_active ? styles.statusActive : styles.statusInactive
+                        }`}
+                      >
+                        {subject.is_active ? "Active" : "Archived"}
+                      </span>
+                    </div>
                   </div>
 
                   <p className={styles.cardSubtitle}>
                     {subject.program?.code ?? "N/A"} • {subject.curriculum_version?.name ?? "Unknown version"}
-                    {' '}• Year {subject.year_level} • {formatSemesterLabel(subject.semester)} •{" "}
-                    {formatUnits(subject.credit_units)} units
                   </p>
 
                   <div className={styles.chipRow}>
-                    <SubjectTypeTag value={subject.subject_type} />
+                    <span className={styles.chip}>
+                      Year {subject.year_level} • {formatSemesterLabel(subject.semester)}
+                    </span>
+                    <span className={styles.chip}>{formatUnitSummary(subject)}</span>
                     <span className={`${styles.chip} ${styles.chipMuted}`}>
                       {formatDeliveryPatternLabel(subject.delivery_pattern)}
                     </span>
-                    <span className={styles.chip}>
-                      {(subject.prerequisites ?? []).length === 0
-                        ? "No prerequisites"
-                        : `${(subject.prerequisites ?? []).length} prerequisite${
-                            (subject.prerequisites ?? []).length === 1 ? "" : "s"
-                          }`}
-                    </span>
+                    <span className={`${styles.chip} ${styles.chipVenue}`}>{formatVenueSummary(subject)}</span>
                   </div>
                 </div>
 
