@@ -110,6 +110,16 @@ const DELIVERY_PATTERN_LABELS = DELIVERY_PATTERN_OPTIONS.reduce((acc, item) => {
   return acc;
 }, {});
 
+const DELIVERY_PATTERN_LABEL_OVERRIDES_BY_SUBJECT_TYPE = {
+  lecture_only: {
+    split_lec_lab: "Split Lecture",
+  },
+  lecture_lab: {
+    split_lec_lab: "Split Lecture + Lab",
+    combined_lec_lab: "Combined Lecture + Lab",
+  },
+};
+
 const SEMESTER_LABELS = SEMESTER_OPTIONS.reduce((acc, item) => {
   acc[item.value] = item.label;
   return acc;
@@ -119,8 +129,18 @@ export function formatSubjectTypeLabel(value) {
   return SUBJECT_TYPE_LABELS[value] ?? "Unknown type";
 }
 
-export function formatDeliveryPatternLabel(value) {
-  return DELIVERY_PATTERN_LABELS[value] ?? "Unknown pattern";
+export function formatDeliveryPatternLabel(value, subjectType = "") {
+  const normalizedValue = String(value ?? "").trim();
+  const normalizedSubjectType = String(subjectType ?? "").trim();
+
+  const overrideLabel =
+    DELIVERY_PATTERN_LABEL_OVERRIDES_BY_SUBJECT_TYPE[normalizedSubjectType]?.[normalizedValue];
+
+  if (overrideLabel) {
+    return overrideLabel;
+  }
+
+  return DELIVERY_PATTERN_LABELS[normalizedValue] ?? "Unknown pattern";
 }
 
 export function formatSemesterLabel(value) {

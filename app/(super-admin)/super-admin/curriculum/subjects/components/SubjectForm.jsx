@@ -90,6 +90,40 @@ function getFormTypePreset(subjectType) {
   return FORM_TYPE_PRESET_OVERRIDES[subjectType] ?? SUBJECT_TYPE_PRESETS[subjectType] ?? null;
 }
 
+function normalizeUpperText(value) {
+  return String(value ?? "").trim().toUpperCase();
+}
+
+function isBsitText(value) {
+  return normalizeUpperText(value).includes("BSIT");
+}
+
+function isBsitSelectionContext({ program, version }) {
+  const programCode = program?.code ?? version?.program?.code;
+  const programName = program?.name ?? version?.program?.name;
+  const versionName = version?.name;
+
+  return [programCode, programName, versionName].some((item) => isBsitText(item));
+}
+
+function getAutoVenuePresetForSubjectType(subjectType, isBsitContext) {
+  if (subjectType === "lecture_only") {
+    return {
+      required_venue_type: "lecture",
+      required_venue_subtype: "General",
+    };
+  }
+
+  if (subjectType === "lecture_lab" && isBsitContext) {
+    return {
+      required_venue_type: "lab",
+      required_venue_subtype: "Computer Lab",
+    };
+  }
+
+  return null;
+}
+
 function toUnitInputValue(value) {
   return formatUnits(value);
 }
@@ -219,7 +253,9 @@ function getInitialFields({ mode, subject, createDefaults, versions }) {
   };
 }
 
-function applySubjectTypeDefaults(prev, value) {
+function applySubjectTypeDefaults(prev, value, options = {}) {
+  const { isBsitContext = false, applyAutoVenue = false } = options;
+
   if (!value) {
     return {
       ...prev,
@@ -231,6 +267,9 @@ function applySubjectTypeDefaults(prev, value) {
   }
 
   const preset = getFormTypePreset(value);
+  const autoVenuePreset = applyAutoVenue
+    ? getAutoVenuePresetForSubjectType(value, isBsitContext)
+    : null;
   const autoUnitPreset = AUTO_UNIT_PRESETS_BY_SUBJECT_TYPE[value];
   const allowedDeliveryPatternOptions = getDeliveryPatternOptionsForSubjectType(value);
   const defaultDeliveryPattern = allowedDeliveryPatternOptions?.[0]?.value || "";
@@ -246,6 +285,8 @@ function applySubjectTypeDefaults(prev, value) {
         : defaultDeliveryPattern,
       lec_units: autoUnitPreset ? toUnitInputValue(autoUnitPreset.lec_units) : prev.lec_units,
       lab_units: autoUnitPreset ? toUnitInputValue(autoUnitPreset.lab_units) : prev.lab_units,
+      required_venue_type: autoVenuePreset?.required_venue_type ?? prev.required_venue_type,
+      required_venue_subtype: autoVenuePreset?.required_venue_subtype ?? prev.required_venue_subtype,
     };
   }
 
@@ -262,10 +303,10 @@ function applySubjectTypeDefaults(prev, value) {
     delivery_pattern: preset.delivery_pattern || defaultDeliveryPattern || prev.delivery_pattern,
     required_venue_type: preset.forceNoVenue
       ? ""
-      : (preset.required_venue_type ?? prev.required_venue_type),
+      : (preset.required_venue_type ?? autoVenuePreset?.required_venue_type ?? prev.required_venue_type),
     required_venue_subtype: preset.forceNoVenue
       ? ""
-      : (preset.required_venue_subtype ?? prev.required_venue_subtype),
+      : (preset.required_venue_subtype ?? autoVenuePreset?.required_venue_subtype ?? prev.required_venue_subtype),
   };
 }
 
@@ -389,6 +430,10 @@ export default function SubjectForm({
     return (programs ?? []).find((item) => item.id === selectedVersion.program_id) ?? null;
   }, [programs, selectedVersion]);
 
+  const isBsitContext = useMemo(() => {
+    return isBsitSelectionContext({ program: selectedProgram, version: selectedVersion });
+  }, [selectedProgram, selectedVersion]);
+
   const typePreset = getFormTypePreset(fields.subject_type);
   const isUnitsPresetLocked =
     Number.isFinite(Number(typePreset?.lec_units)) ||
@@ -398,6 +443,10 @@ export default function SubjectForm({
   const isNstpSubject = fields.subject_type === "nstp";
   const isOjtSubject = fields.subject_type === "ojt";
   const isVenuePresetLocked = isNstpSubject || isOjtSubject;
+  const shouldAutoApplyVenueByType = mode === "create";
+  const isLectureOnlyAutoVenueRule = shouldAutoApplyVenueByType && fields.subject_type === "lecture_only";
+  const isBsitLectureLabAutoVenueRule =
+    shouldAutoApplyVenueByType && fields.subject_type === "lecture_lab" && isBsitContext;
   const selectableSubjectTypeOptions = useMemo(() => {
     const visibleOptions = SUBJECT_TYPE_OPTIONS.filter(
       (item) => !REMOVED_SUBJECT_TYPE_VALUES.has(item.value)
@@ -627,7 +676,12 @@ export default function SubjectForm({
   }
 
   function handleTypeChange(value) {
-    setFields((prev) => applySubjectTypeDefaults(prev, value));
+    setFields((prev) =>
+      applySubjectTypeDefaults(prev, value, {
+        isBsitContext,
+        applyAutoVenue: shouldAutoApplyVenueByType,
+      })
+    );
 
     setErrors((prev) => ({
       ...prev,
@@ -659,6 +713,17 @@ export default function SubjectForm({
   }
 
   function handleVersionChange(value) {
+    const nextSelectedVersion = (versions ?? []).find((item) => item.id === value) ?? null;
+    const nextSelectedProgram = nextSelectedVersion
+      ? ((programs ?? []).find((item) => item.id === nextSelectedVersion.program_id) ??
+        nextSelectedVersion.program ??
+        null)
+      : null;
+    const nextIsBsitContext = isBsitSelectionContext({
+      program: nextSelectedProgram,
+      version: nextSelectedVersion,
+    });
+
     setFields((prev) => {
       const allowedPrerequisiteIds = new Set(
         (prerequisiteCatalog ?? [])
@@ -670,10 +735,25 @@ export default function SubjectForm({
         allowedPrerequisiteIds.has(id)
       );
 
-      return {
+      const baseNextFields = {
         ...prev,
         curriculum_version_id: value,
         prerequisite_ids: filteredPrerequisites,
+      };
+
+      if (!shouldAutoApplyVenueByType || !prev.subject_type) {
+        return baseNextFields;
+      }
+
+      const autoVenuePreset = getAutoVenuePresetForSubjectType(prev.subject_type, nextIsBsitContext);
+      if (!autoVenuePreset) {
+        return baseNextFields;
+      }
+
+      return {
+        ...baseNextFields,
+        required_venue_type: autoVenuePreset.required_venue_type,
+        required_venue_subtype: autoVenuePreset.required_venue_subtype,
       };
     });
 
@@ -822,8 +902,22 @@ export default function SubjectForm({
       versions,
     });
 
+    const resetVersion = (versions ?? []).find((item) => item.id === baseFields.curriculum_version_id) ?? null;
+    const resetProgram = resetVersion
+      ? ((programs ?? []).find((item) => item.id === resetVersion.program_id) ??
+        resetVersion.program ??
+        null)
+      : null;
+    const isResetBsitContext = isBsitSelectionContext({
+      program: resetProgram,
+      version: resetVersion,
+    });
+
     const nextFields = preservedSubjectType
-      ? applySubjectTypeDefaults(baseFields, preservedSubjectType)
+      ? applySubjectTypeDefaults(baseFields, preservedSubjectType, {
+        isBsitContext: isResetBsitContext,
+        applyAutoVenue: true,
+      })
       : baseFields;
 
     setFields(nextFields);
@@ -914,7 +1008,7 @@ export default function SubjectForm({
   const previewYear = fields.year_level ? `Year ${fields.year_level}` : "Year ?";
   const previewSemester = fields.semester ? formatSemesterLabel(fields.semester) : "Semester ?";
   const previewDelivery = fields.delivery_pattern
-    ? formatDeliveryPatternLabel(fields.delivery_pattern)
+    ? formatDeliveryPatternLabel(fields.delivery_pattern, fields.subject_type)
     : "Delivery pattern pending";
 
   const venueTypeLabel = getVenueTypeByValue(fields.required_venue_type)?.label || "";
@@ -1278,6 +1372,16 @@ export default function SubjectForm({
                         )}
                         {isOjtSubject && (
                           <span className={styles.helperText}>OJT uses Off Campus venue type.</span>
+                        )}
+                        {isLectureOnlyAutoVenueRule && (
+                          <span className={styles.helperText}>
+                            Lecture Only defaults to Lecture Room / General.
+                          </span>
+                        )}
+                        {isBsitLectureLabAutoVenueRule && (
+                          <span className={styles.helperText}>
+                            BSIT Lecture + Lab defaults to Laboratory / Computer Lab.
+                          </span>
                         )}
                       </div>
 

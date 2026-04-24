@@ -510,7 +510,7 @@ export default function SubjectList({ initialData, initialLoadError }) {
                     </span>
                     <span className={styles.chip}>{formatUnitSummary(subject)}</span>
                     <span className={`${styles.chip} ${styles.chipMuted}`}>
-                      {formatDeliveryPatternLabel(subject.delivery_pattern)}
+                      {formatDeliveryPatternLabel(subject.delivery_pattern, subject.subject_type)}
                     </span>
                     <span className={`${styles.chip} ${styles.chipVenue}`}>{formatVenueSummary(subject)}</span>
                   </div>
