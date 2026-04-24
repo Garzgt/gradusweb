@@ -32,6 +32,24 @@ const FORM_TYPE_PRESET_OVERRIDES = {
     delivery_pattern: "single_day",
     forceNoVenue: true,
   },
+  ojt: {
+    delivery_pattern: "single_day",
+    required_venue_type: "off_campus",
+    required_venue_subtype: "External",
+  },
+};
+
+const REMOVED_SUBJECT_TYPE_VALUES = new Set(["practicum", "internship", "field_study"]);
+
+const AUTO_UNIT_PRESETS_BY_SUBJECT_TYPE = {
+  lecture_only: {
+    lec_units: 3,
+    lab_units: 0,
+  },
+  lecture_lab: {
+    lec_units: 2,
+    lab_units: 1,
+  },
 };
 
 function getFormTypePreset(subjectType) {
@@ -40,11 +58,6 @@ function getFormTypePreset(subjectType) {
 
 function toUnitInputValue(value) {
   return formatUnits(value);
-}
-
-function getDefaultVersionId(versions) {
-  const activeVersion = (versions ?? []).find((item) => item.is_active);
-  return activeVersion?.id ?? versions?.[0]?.id ?? "";
 }
 
 function coerceOptionValue(value, validValues, fallback) {
@@ -56,7 +69,7 @@ function coerceOptionValue(value, validValues, fallback) {
   return fallback;
 }
 
-function getInitialFields({ mode, subject, versions }) {
+function getInitialFields({ mode, subject }) {
   if (mode === "edit" && subject) {
     const formPreset = getFormTypePreset(subject.subject_type);
     const safeYearLevel = coerceOptionValue(subject.year_level, YEAR_LEVEL_OPTIONS, "1");
@@ -90,6 +103,10 @@ function getInitialFields({ mode, subject, versions }) {
             : venueSubtypeOptions?.[0]?.value || ""
           : ""));
 
+    const hasPresetLecUnits = Number.isFinite(Number(formPreset?.lec_units));
+    const hasPresetLabUnits = Number.isFinite(Number(formPreset?.lab_units));
+    const hasPresetCreditUnits = Number.isFinite(Number(formPreset?.credit_units));
+
     return {
       curriculum_version_id: subject.curriculum_version_id,
       subject_code: subject.subject_code,
@@ -98,9 +115,11 @@ function getInitialFields({ mode, subject, versions }) {
       semester: safeSemester,
       subject_type: subject.subject_type,
       delivery_pattern: formPreset?.delivery_pattern ?? safeDeliveryPattern,
-      lec_units: formPreset ? toUnitInputValue(formPreset.lec_units) : String(subject.lec_units),
-      lab_units: formPreset ? toUnitInputValue(formPreset.lab_units) : String(subject.lab_units),
-      credit_units: formPreset ? toUnitInputValue(formPreset.credit_units) : String(subject.credit_units),
+      lec_units: hasPresetLecUnits ? toUnitInputValue(formPreset.lec_units) : String(subject.lec_units),
+      lab_units: hasPresetLabUnits ? toUnitInputValue(formPreset.lab_units) : String(subject.lab_units),
+      credit_units: hasPresetCreditUnits
+        ? toUnitInputValue(formPreset.credit_units)
+        : String(subject.credit_units),
       required_venue_type: formPreset?.forceNoVenue ? "" : effectiveVenueType,
       required_venue_subtype: formPreset?.forceNoVenue ? "" : safeVenueSubtype,
       color_hex: normalizeHexColor(subject.color_hex),
@@ -110,13 +129,13 @@ function getInitialFields({ mode, subject, versions }) {
   }
 
   return {
-    curriculum_version_id: getDefaultVersionId(versions),
+    curriculum_version_id: "",
     subject_code: "",
     title: "",
-    year_level: "1",
-    semester: "1",
-    subject_type: "lecture_lab",
-    delivery_pattern: "split_lec_lab",
+    year_level: "",
+    semester: "",
+    subject_type: "",
+    delivery_pattern: "",
     lec_units: "2",
     lab_units: "1",
     credit_units: "3",
@@ -158,9 +177,32 @@ export default function SubjectForm({
   }, [programs, selectedVersion]);
 
   const typePreset = getFormTypePreset(fields.subject_type);
-  const isTypePresetLocked = Boolean(typePreset);
+  const isUnitsPresetLocked =
+    Number.isFinite(Number(typePreset?.lec_units)) ||
+    Number.isFinite(Number(typePreset?.lab_units)) ||
+    Number.isFinite(Number(typePreset?.credit_units));
+  const isDeliveryPatternPresetLocked = Boolean(typePreset?.delivery_pattern);
   const isNstpSubject = fields.subject_type === "nstp";
+  const isOjtSubject = fields.subject_type === "ojt";
+  const isVenuePresetLocked = isNstpSubject || isOjtSubject;
+  const selectableSubjectTypeOptions = useMemo(() => {
+    const visibleOptions = SUBJECT_TYPE_OPTIONS.filter(
+      (item) => !REMOVED_SUBJECT_TYPE_VALUES.has(item.value)
+    );
+
+    if (!fields.subject_type) {
+      return visibleOptions;
+    }
+
+    if (visibleOptions.some((item) => item.value === fields.subject_type)) {
+      return visibleOptions;
+    }
+
+    const legacyOption = SUBJECT_TYPE_OPTIONS.find((item) => item.value === fields.subject_type);
+    return legacyOption ? [...visibleOptions, legacyOption] : visibleOptions;
+  }, [fields.subject_type]);
   const availableDeliveryPatternOptions = useMemo(() => {
+    if (!fields.subject_type) return [];
     return getDeliveryPatternOptionsForSubjectType(fields.subject_type);
   }, [fields.subject_type]);
   const availableVenueSubtypeOptions = useMemo(() => {
@@ -168,9 +210,30 @@ export default function SubjectForm({
   }, [fields.required_venue_type]);
 
   useEffect(() => {
+    if (!fields.subject_type) {
+      if (!fields.delivery_pattern) return;
+
+      setFields((prev) => ({
+        ...prev,
+        delivery_pattern: "",
+      }));
+      return;
+    }
+
     if (
       availableDeliveryPatternOptions.some((item) => item.value === fields.delivery_pattern)
     ) {
+      return;
+    }
+
+    const activePreset = getFormTypePreset(fields.subject_type);
+    if (!activePreset?.delivery_pattern) {
+      if (!fields.delivery_pattern) return;
+
+      setFields((prev) => ({
+        ...prev,
+        delivery_pattern: "",
+      }));
       return;
     }
 
@@ -181,7 +244,7 @@ export default function SubjectForm({
       ...prev,
       delivery_pattern: nextValue,
     }));
-  }, [availableDeliveryPatternOptions, fields.delivery_pattern]);
+  }, [availableDeliveryPatternOptions, fields.delivery_pattern, fields.subject_type]);
 
   useEffect(() => {
     if (!fields.required_venue_type) {
@@ -241,14 +304,13 @@ export default function SubjectForm({
   }
 
   function handleTypeChange(value) {
-    const preset = getFormTypePreset(value);
-    const defaultDeliveryPattern = getDeliveryPatternOptionsForSubjectType(value)?.[0]?.value;
-
-    if (!preset) {
+    if (!value) {
       setFields((prev) => ({
         ...prev,
-        subject_type: value,
-        delivery_pattern: defaultDeliveryPattern || prev.delivery_pattern,
+        subject_type: "",
+        delivery_pattern: "",
+        required_venue_type: "",
+        required_venue_subtype: "",
       }));
 
       setErrors((prev) => ({
@@ -260,12 +322,45 @@ export default function SubjectForm({
       return;
     }
 
+    const preset = getFormTypePreset(value);
+    const autoUnitPreset = AUTO_UNIT_PRESETS_BY_SUBJECT_TYPE[value];
+    const defaultDeliveryPattern = getDeliveryPatternOptionsForSubjectType(value)?.[0]?.value;
+
+    if (!preset) {
+      setFields((prev) => ({
+        ...prev,
+        subject_type: value,
+        delivery_pattern: getDeliveryPatternOptionsForSubjectType(value).some(
+          (item) => item.value === prev.delivery_pattern
+        )
+          ? prev.delivery_pattern
+          : "",
+        lec_units: autoUnitPreset ? toUnitInputValue(autoUnitPreset.lec_units) : prev.lec_units,
+        lab_units: autoUnitPreset ? toUnitInputValue(autoUnitPreset.lab_units) : prev.lab_units,
+      }));
+
+      setErrors((prev) => ({
+        ...prev,
+        subject_type: undefined,
+        delivery_pattern: undefined,
+        lec_units: undefined,
+        lab_units: undefined,
+        credit_units: undefined,
+      }));
+      setFormError("");
+      return;
+    }
+
+    const hasPresetLecUnits = Number.isFinite(Number(preset?.lec_units));
+    const hasPresetLabUnits = Number.isFinite(Number(preset?.lab_units));
+    const hasPresetCreditUnits = Number.isFinite(Number(preset?.credit_units));
+
     setFields((prev) => ({
       ...prev,
       subject_type: value,
-      lec_units: toUnitInputValue(preset.lec_units),
-      lab_units: toUnitInputValue(preset.lab_units),
-      credit_units: toUnitInputValue(preset.credit_units),
+      lec_units: hasPresetLecUnits ? toUnitInputValue(preset.lec_units) : prev.lec_units,
+      lab_units: hasPresetLabUnits ? toUnitInputValue(preset.lab_units) : prev.lab_units,
+      credit_units: hasPresetCreditUnits ? toUnitInputValue(preset.credit_units) : prev.credit_units,
       delivery_pattern: preset.delivery_pattern || defaultDeliveryPattern || prev.delivery_pattern,
       required_venue_type: preset.forceNoVenue
         ? ""
@@ -311,7 +406,7 @@ export default function SubjectForm({
   }
 
   function handleVenueTypeChange(value) {
-    if (isNstpSubject) return;
+    if (isVenuePresetLocked) return;
 
     const subtypeOptions = getVenueSubtypeOptionsForType(value);
 
@@ -354,11 +449,19 @@ export default function SubjectForm({
       nextErrors.semester = "Semester must be 1 or 2.";
     }
 
+    if (!fields.subject_type) {
+      nextErrors.subject_type = "Select a subject type.";
+    }
+
+    if (!fields.delivery_pattern) {
+      nextErrors.delivery_pattern = "Select a delivery pattern.";
+    }
+
     const allowedDeliveryPatterns = getDeliveryPatternOptionsForSubjectType(fields.subject_type).map(
       (item) => item.value
     );
 
-    if (!allowedDeliveryPatterns.includes(fields.delivery_pattern)) {
+    if (fields.delivery_pattern && !allowedDeliveryPatterns.includes(fields.delivery_pattern)) {
       nextErrors.delivery_pattern = "Select a delivery pattern allowed for the chosen subject type.";
     }
 
@@ -490,6 +593,7 @@ export default function SubjectForm({
                   onChange={(event) => handleVersionChange(event.target.value)}
                   disabled={submitting || (versions ?? []).length === 0}
                 >
+                  <option value="">Please Select Curriculum</option>
                   {(versions ?? []).map((version) => {
                     const program = (programs ?? []).find((item) => item.id === version.program_id);
 
@@ -536,6 +640,7 @@ export default function SubjectForm({
                   onChange={(event) => setField("year_level", event.target.value)}
                   disabled={submitting}
                 >
+                  <option value="">Please Select Year Level</option>
                   {YEAR_LEVEL_OPTIONS.map((yearLevel) => (
                     <option key={yearLevel} value={yearLevel}>
                       Year {yearLevel}
@@ -553,6 +658,7 @@ export default function SubjectForm({
                   onChange={(event) => setField("semester", event.target.value)}
                   disabled={submitting}
                 >
+                  <option value="">Please Select Semester</option>
                   {SEMESTER_OPTIONS.map((semester) => (
                     <option key={semester.value} value={semester.value}>
                       {semester.label}
@@ -581,17 +687,19 @@ export default function SubjectForm({
               <div className={styles.formField}>
                 <label className={styles.filterLabel}>Subject Type</label>
                 <select
-                  className={styles.input}
+                  className={`${styles.input} ${errors.subject_type ? styles.inputError : ""}`}
                   value={fields.subject_type}
                   onChange={(event) => handleTypeChange(event.target.value)}
                   disabled={submitting}
                 >
-                  {SUBJECT_TYPE_OPTIONS.map((item) => (
+                  <option value="">Select Subject Type</option>
+                  {selectableSubjectTypeOptions.map((item) => (
                     <option key={item.value} value={item.value}>
                       {item.label}
                     </option>
                   ))}
                 </select>
+                {errors.subject_type && <span className={styles.fieldError}>{errors.subject_type}</span>}
               </div>
 
               <div className={styles.formField}>
@@ -600,17 +708,18 @@ export default function SubjectForm({
                   className={`${styles.input} ${errors.delivery_pattern ? styles.inputError : ""}`}
                   value={fields.delivery_pattern}
                   onChange={(event) => setField("delivery_pattern", event.target.value)}
-                  disabled={submitting || isTypePresetLocked}
+                  disabled={submitting || isDeliveryPatternPresetLocked || !fields.subject_type}
                 >
+                  <option value="">Select Delivery Pattern</option>
                   {availableDeliveryPatternOptions.map((item) => (
                     <option key={item.value} value={item.value}>
                       {item.label}
                     </option>
                   ))}
                 </select>
-                {isTypePresetLocked && (
+                {isDeliveryPatternPresetLocked && (
                   <span className={styles.helperText}>
-                    Automatically enforced by selected subject type.
+                    Automatically set by selected subject type.
                   </span>
                 )}
                 {errors.delivery_pattern && (
@@ -628,7 +737,7 @@ export default function SubjectForm({
                     step="0.5"
                     value={fields.lec_units}
                     onChange={(event) => setField("lec_units", event.target.value)}
-                    disabled={submitting || isTypePresetLocked}
+                    disabled={submitting || isUnitsPresetLocked}
                   />
                   {errors.lec_units && <span className={styles.fieldError}>{errors.lec_units}</span>}
                 </div>
@@ -642,7 +751,7 @@ export default function SubjectForm({
                     step="0.5"
                     value={fields.lab_units}
                     onChange={(event) => setField("lab_units", event.target.value)}
-                    disabled={submitting || isTypePresetLocked}
+                    disabled={submitting || isUnitsPresetLocked}
                   />
                   {errors.lab_units && <span className={styles.fieldError}>{errors.lab_units}</span>}
                 </div>
@@ -674,9 +783,9 @@ export default function SubjectForm({
                   className={`${styles.input} ${errors.required_venue_type ? styles.inputError : ""}`}
                   value={fields.required_venue_type}
                   onChange={(event) => handleVenueTypeChange(event.target.value)}
-                  disabled={submitting || isNstpSubject}
+                  disabled={submitting || isVenuePresetLocked}
                 >
-                  <option value="">No venue restriction</option>
+                  <option value="">Select Venue Type</option>
                   {VENUE_TYPE_OPTIONS.map((item) => (
                     <option key={item.value} value={item.value}>
                       {item.label}
@@ -689,6 +798,9 @@ export default function SubjectForm({
                 {isNstpSubject && (
                   <span className={styles.helperText}>NSTP always uses no venue restriction.</span>
                 )}
+                {isOjtSubject && (
+                  <span className={styles.helperText}>OJT uses Off Campus venue type.</span>
+                )}
               </div>
 
               <div className={styles.formField}>
@@ -697,12 +809,16 @@ export default function SubjectForm({
                   className={`${styles.input} ${errors.required_venue_subtype ? styles.inputError : ""}`}
                   value={fields.required_venue_subtype}
                   onChange={(event) => setField("required_venue_subtype", event.target.value)}
-                  disabled={submitting || isNstpSubject || !fields.required_venue_type}
+                  disabled={submitting || isVenuePresetLocked || !fields.required_venue_type}
                 >
                   {isNstpSubject && <option value="">No venue subtype</option>}
 
-                  {!isNstpSubject && !fields.required_venue_type && (
+                  {!isNstpSubject && !isOjtSubject && !fields.required_venue_type && (
                     <option value="">Select venue type first</option>
+                  )}
+
+                  {!isNstpSubject && !isOjtSubject && fields.required_venue_type && (
+                    <option value="">Select Venue Subtype</option>
                   )}
 
                   {availableVenueSubtypeOptions.map((item) => (

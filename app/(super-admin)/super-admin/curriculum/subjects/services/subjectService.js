@@ -371,6 +371,15 @@ function sanitizeSubjectPayload(payload) {
     };
   }
 
+  if (preparedPayload.subject_type === "ojt") {
+    preparedPayload = {
+      ...preparedPayload,
+      delivery_pattern: "single_day",
+      required_venue_type: "off_campus",
+      required_venue_subtype: "External",
+    };
+  }
+
   if (!DELIVERY_PATTERN_VALUES.has(preparedPayload.delivery_pattern)) {
     throw createValidationError("Invalid delivery pattern.");
   }

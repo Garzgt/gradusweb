@@ -28,7 +28,7 @@ export const DELIVERY_PATTERN_OPTIONS_BY_SUBJECT_TYPE = {
   ],
   pe: [{ value: "single_day", label: "Single Day" }],
   practicum: [{ value: "single_day", label: "Single Day" }],
-  ojt: [{ value: "single_day", label: "Single Day" }],
+  ojt: [{ value: "single_day", label: "No Delivery Pattern" }],
   internship: [{ value: "single_day", label: "Single Day" }],
   field_study: [{ value: "single_day", label: "Single Day" }],
   nstp: [{ value: "single_day", label: "Single Day" }],
