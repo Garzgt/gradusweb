@@ -1,4 +1,357 @@
-﻿export default function SectionList() {
-  return null;
+"use client";
+
+import { useState, useEffect, useMemo } from "react";
+import SectionFilterBar from "./SectionFilterBar";
+import SectionForm from "./SectionForm";
+import DeleteSectionDialog from "./DeleteSectionDialog";
+import { toggleSectionActiveAction } from "../actions/sectionActions";
+import styles from "../page.module.css";
+
+const SEMESTER_LABEL = { 1: "1st Sem", 2: "2nd Sem", 3: "Summer" };
+const YEAR_LEVEL_LABEL = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "5th", 6: "6th" };
+
+export default function SectionList({ sections, programs, terms, curriculumVersions }) {
+  const [toast, setToast] = useState(null);
+  const [filters, setFilters] = useState({
+    term_id: "",
+    program_id: "",
+    year_level: "",
+    status: "all",
+  });
+  const [showCreate, setShowCreate] = useState(false);
+  const [editTarget, setEditTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [pending, setPending] = useState(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const filteredSections = useMemo(() => {
+    return sections.filter((s) => {
+      if (filters.term_id && s.term_id !== filters.term_id) return false;
+      if (filters.program_id && s.program_id !== filters.program_id) return false;
+      if (filters.year_level && String(s.year_level) !== String(filters.year_level)) return false;
+      if (filters.status === "active" && !s.is_active) return false;
+      if (filters.status === "inactive" && s.is_active) return false;
+      return true;
+    });
+  }, [sections, filters]);
+
+  const activeTerm = terms.find((t) => t.is_active);
+  const activeSectionCount = sections.filter((s) => s.is_active).length;
+  const termPill = activeTerm
+    ? `Active: ${activeTerm.school_year} ${SEMESTER_LABEL[activeTerm.semester] ?? ""}`
+    : "No active term";
+
+  async function handleToggleActive(section) {
+    setPending(section.id);
+    const result = await toggleSectionActiveAction(section.id, !section.is_active);
+    setPending(null);
+    if (result.success) {
+      setToast({
+        message: `${section.section_code} ${!section.is_active ? "activated" : "deactivated"}.`,
+        type: "success",
+      });
+    } else {
+      setToast({ message: result.message || "Action failed.", type: "error" });
+    }
+  }
+
+  function closeForm() {
+    setShowCreate(false);
+    setEditTarget(null);
+  }
+
+  return (
+    <>
+      {toast && (
+        <div
+          className={`${styles.toast} ${
+            toast.type === "success" ? styles.toastSuccess : styles.toastError
+          }`}
+          role="status"
+          aria-live="polite"
+        >
+          {toast.message}
+        </div>
+      )}
+
+      {/* Page header */}
+      <section className={styles.pageHeader}>
+        <div className={styles.pageHeaderLeft}>
+          <span className={styles.pageEyebrow}>Master Data</span>
+          <h1 className={styles.pageTitle}>Sections</h1>
+          <p className={styles.pageSubtitle}>
+            Manage class sections per term and program. Monitor capacity and Saturday blocking.
+          </p>
+          <div className={styles.metaRow}>
+            <span className={styles.metaPill}>{sections.length} total</span>
+            <span className={styles.metaPill}>{activeSectionCount} active</span>
+            <span className={styles.metaPill}>{termPill}</span>
+          </div>
+        </div>
+        <button className={styles.btnPrimary} onClick={() => setShowCreate(true)}>
+          + Add Section
+        </button>
+      </section>
+
+      {/* Filter bar */}
+      <SectionFilterBar
+        filters={filters}
+        setFilters={setFilters}
+        programs={programs}
+        terms={terms}
+      />
+
+      {/* Table or empty state */}
+      {filteredSections.length === 0 ? (
+        <div className={styles.emptyState}>
+          <span className={styles.emptyIcon}>
+            <GridIcon />
+          </span>
+          <h2 className={styles.emptyTitle}>
+            {sections.length === 0 ? "No sections yet" : "No sections match your filters"}
+          </h2>
+          <p className={styles.emptyBody}>
+            {sections.length === 0
+              ? "Add sections for each program and year level in the active term."
+              : "Try adjusting your filters to see more sections."}
+          </p>
+          {sections.length === 0 && (
+            <button className={styles.btnPrimary} onClick={() => setShowCreate(true)}>
+              Add First Section
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className={styles.tableCard}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Section Code</th>
+                <th>Program</th>
+                <th>Term</th>
+                <th>Year / Sem</th>
+                <th>Capacity</th>
+                <th>Saturday</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredSections.map((section) => {
+                const pct =
+                  section.capacity > 0
+                    ? Math.round((section.enrolled_count / section.capacity) * 100)
+                    : 0;
+                const isFull = pct >= 100;
+
+                return (
+                  <tr key={section.id}>
+                    <td>
+                      <span className={styles.sectionCode}>{section.section_code}</span>
+                    </td>
+
+                    <td>
+                      <span className={styles.programTag}>
+                        {section.programs?.code ?? "—"}
+                      </span>
+                    </td>
+
+                    <td>
+                      <span className={styles.termCell}>
+                        {section.academic_terms
+                          ? `${section.academic_terms.school_year} ${SEMESTER_LABEL[section.academic_terms.semester] ?? ""}`
+                          : "—"}
+                      </span>
+                    </td>
+
+                    <td>
+                      <span className={styles.yearCell}>
+                        {YEAR_LEVEL_LABEL[section.year_level] ?? section.year_level}
+                        {" Year"}
+                      </span>
+                      <span className={styles.semCell}>
+                        {SEMESTER_LABEL[section.semester] ?? `Sem ${section.semester}`}
+                      </span>
+                    </td>
+
+                    <td>
+                      <div className={styles.capacityWrap}>
+                        <span className={styles.capacityText}>
+                          {section.enrolled_count} / {section.capacity}
+                        </span>
+                        <div className={styles.capacityBar}>
+                          <div
+                            className={`${styles.capacityFill} ${
+                              isFull ? styles.capacityFillFull : ""
+                            }`}
+                            style={{ width: `${Math.min(pct, 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </td>
+
+                    <td>
+                      {section.saturday_blocked ? (
+                        <span className={`${styles.badge} ${styles.badgeSaturday}`}>
+                          <BlockIcon />
+                          Blocked
+                        </span>
+                      ) : (
+                        <span className={styles.dashCell}>—</span>
+                      )}
+                    </td>
+
+                    <td>
+                      <span
+                        className={`${styles.badge} ${
+                          section.is_active ? styles.badgeActive : styles.badgeInactive
+                        }`}
+                      >
+                        {section.is_active ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+
+                    <td>
+                      <div className={styles.rowActions}>
+                        <button
+                          className={`${styles.iconBtn} ${styles.iconBtnEdit}`}
+                          onClick={() => setEditTarget(section)}
+                          disabled={pending === section.id}
+                          title="Edit section"
+                        >
+                          <EditIcon />
+                        </button>
+                        <button
+                          className={`${styles.iconBtn} ${
+                            section.is_active
+                              ? styles.iconBtnDeactivate
+                              : styles.iconBtnActivate
+                          }`}
+                          onClick={() => handleToggleActive(section)}
+                          disabled={pending === section.id}
+                          title={section.is_active ? "Deactivate" : "Activate"}
+                        >
+                          {section.is_active ? <EyeOffIcon /> : <EyeIcon />}
+                        </button>
+                        <button
+                          className={`${styles.iconBtn} ${styles.iconBtnDelete}`}
+                          onClick={() => setDeleteTarget(section)}
+                          disabled={pending === section.id}
+                          title="Delete section"
+                        >
+                          <TrashIcon />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Create / Edit form modal */}
+      {(showCreate || editTarget) && (
+        <SectionForm
+          section={editTarget ?? null}
+          programs={programs}
+          terms={terms}
+          curriculumVersions={curriculumVersions}
+          onCancel={closeForm}
+          onSuccess={() => {
+            closeForm();
+            setToast({
+              message: editTarget ? "Section updated." : "Section created.",
+              type: "success",
+            });
+          }}
+          onError={(msg) => {
+            setToast({ message: msg || "Action failed.", type: "error" });
+          }}
+        />
+      )}
+
+      {/* Delete dialog */}
+      {deleteTarget && (
+        <DeleteSectionDialog
+          section={deleteTarget}
+          onCancel={() => setDeleteTarget(null)}
+          onSuccess={() => {
+            setDeleteTarget(null);
+            setToast({ message: "Section deleted.", type: "success" });
+          }}
+          onError={(msg) => {
+            setDeleteTarget(null);
+            setToast({ message: msg || "Failed to delete.", type: "error" });
+          }}
+        />
+      )}
+    </>
+  );
 }
 
+// ── Icons ──────────────────────────────────────────────────────────────────
+
+function GridIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+    </svg>
+  );
+}
+
+function EditIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
+      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+function EyeOffIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+      <path d="M1 1l22 22" />
+    </svg>
+  );
+}
+
+function BlockIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+    </svg>
+  );
+}
