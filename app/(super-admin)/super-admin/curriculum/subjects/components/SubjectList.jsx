@@ -12,7 +12,9 @@ import DeleteSubjectDialog from "./DeleteSubjectDialog";
 import SubjectForm from "./SubjectForm";
 import styles from "../page.module.css";
 import {
+  SEMESTER_OPTIONS,
   SUBJECT_PAGE_SIZE_OPTIONS,
+  YEAR_LEVEL_OPTIONS,
   formatDeliveryPatternLabel,
   formatSemesterLabel,
   formatUnits,
@@ -39,6 +41,29 @@ function mapFiltersFromData(data) {
     curriculumVersionId: data.filters?.curriculumVersionId ?? "",
     yearLevel: data.filters?.yearLevel ? String(data.filters.yearLevel) : "",
     semester: data.filters?.semester ? String(data.filters.semester) : "",
+  };
+}
+
+function coerceFilterOptionValue(value, validValues) {
+  const parsed = Number.parseInt(String(value ?? "").trim(), 10);
+  if (!Number.isFinite(parsed) || !validValues.includes(parsed)) {
+    return "";
+  }
+
+  return String(parsed);
+}
+
+function buildCreateDefaultsFromFilters(filters, versions) {
+  const curriculumVersionId = String(filters.curriculumVersionId ?? "").trim();
+  const hasSelectedVersion = (versions ?? []).some((item) => item.id === curriculumVersionId);
+
+  return {
+    curriculum_version_id: hasSelectedVersion ? curriculumVersionId : "",
+    year_level: coerceFilterOptionValue(filters.yearLevel, YEAR_LEVEL_OPTIONS),
+    semester: coerceFilterOptionValue(
+      filters.semester,
+      SEMESTER_OPTIONS.map((item) => item.value)
+    ),
   };
 }
 
@@ -190,6 +215,13 @@ export default function SubjectList({ initialData, initialLoadError }) {
     });
   }
 
+  function handleOpenCreateSubjectForm() {
+    setFormState({
+      mode: "create",
+      defaults: buildCreateDefaultsFromFilters(filters, pageData.versions),
+    });
+  }
+
   async function handleFormSubmit(payload) {
     if (!formState) return { success: false, message: "Missing form state." };
 
@@ -297,7 +329,7 @@ export default function SubjectList({ initialData, initialLoadError }) {
           <button
             type="button"
             className={styles.btnPrimary}
-            onClick={() => setFormState({ mode: "create" })}
+            onClick={handleOpenCreateSubjectForm}
             disabled={submitting || pageData.versions.length === 0}
           >
             + Add Subject
@@ -575,6 +607,7 @@ export default function SubjectList({ initialData, initialLoadError }) {
         <SubjectForm
           mode={formState.mode}
           subject={formState.subject}
+          createDefaults={formState.defaults}
           programs={pageData.programs}
           versions={pageData.versions}
           prerequisiteCatalog={pageData.prerequisiteCatalog}

@@ -149,7 +149,7 @@ async function getPrerequisiteCatalog({ programId, curriculumVersionId }) {
   let query = supabaseAdmin
     .from("subjects")
     .select(
-      "id, curriculum_version_id, program_id, subject_code, title, year_level, semester, is_active"
+      "id, curriculum_version_id, program_id, subject_code, title, year_level, semester, color_hex, is_active"
     )
     .order("year_level", { ascending: true })
     .order("semester", { ascending: true })

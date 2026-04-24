@@ -69,7 +69,7 @@ function coerceOptionValue(value, validValues, fallback) {
   return fallback;
 }
 
-function getInitialFields({ mode, subject }) {
+function getInitialFields({ mode, subject, createDefaults, versions }) {
   if (mode === "edit" && subject) {
     const formPreset = getFormTypePreset(subject.subject_type);
     const safeYearLevel = coerceOptionValue(subject.year_level, YEAR_LEVEL_OPTIONS, "1");
@@ -128,12 +128,23 @@ function getInitialFields({ mode, subject }) {
     };
   }
 
+  const safeCurriculumVersionId = String(createDefaults?.curriculum_version_id ?? "").trim();
+  const validCurriculumVersionId = (versions ?? []).some((item) => item.id === safeCurriculumVersionId)
+    ? safeCurriculumVersionId
+    : "";
+  const safeYearLevel = coerceOptionValue(createDefaults?.year_level, YEAR_LEVEL_OPTIONS, "");
+  const safeSemester = coerceOptionValue(
+    createDefaults?.semester,
+    SEMESTER_OPTIONS.map((item) => item.value),
+    ""
+  );
+
   return {
-    curriculum_version_id: "",
+    curriculum_version_id: validCurriculumVersionId,
     subject_code: "",
     title: "",
-    year_level: "",
-    semester: "",
+    year_level: safeYearLevel,
+    semester: safeSemester,
     subject_type: "",
     delivery_pattern: "",
     lec_units: "2",
@@ -150,6 +161,7 @@ function getInitialFields({ mode, subject }) {
 export default function SubjectForm({
   mode,
   subject,
+  createDefaults,
   programs,
   versions,
   prerequisiteCatalog,
@@ -157,15 +169,17 @@ export default function SubjectForm({
   onCancel,
   onSubmit,
 }) {
-  const [fields, setFields] = useState(getInitialFields({ mode, subject, versions }));
+  const [fields, setFields] = useState(
+    getInitialFields({ mode, subject, createDefaults, versions })
+  );
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
-    setFields(getInitialFields({ mode, subject, versions }));
+    setFields(getInitialFields({ mode, subject, createDefaults, versions }));
     setErrors({});
     setFormError("");
-  }, [mode, subject, versions]);
+  }, [createDefaults, mode, subject, versions]);
 
   const selectedVersion = useMemo(() => {
     return (versions ?? []).find((item) => item.id === fields.curriculum_version_id) ?? null;
