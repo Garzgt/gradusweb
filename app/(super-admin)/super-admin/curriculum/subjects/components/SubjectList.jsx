@@ -445,13 +445,18 @@ export default function SubjectList({ initialData, initialLoadError }) {
                     </div>
 
                     <div className={styles.cardHeaderRight}>
-                      <span
+                      <button
+                        type="button"
                         className={`${styles.statusBadge} ${
                           subject.is_active ? styles.statusActive : styles.statusInactive
-                        }`}
+                        } ${styles.statusBadgeButton}`}
+                        onClick={() => handleToggleStatus(subject)}
+                        disabled={submitting}
+                        title={subject.is_active ? "Archive subject" : "Activate subject"}
+                        aria-label={subject.is_active ? "Archive subject" : "Activate subject"}
                       >
                         {subject.is_active ? "Active" : "Archived"}
-                      </span>
+                      </button>
                     </div>
                   </div>
 
@@ -471,30 +476,48 @@ export default function SubjectList({ initialData, initialLoadError }) {
                   </div>
                 </div>
 
-                <div className={styles.cardActions}>
+                <div className={styles.cardActionRail}>
                   <button
                     type="button"
-                    className={styles.btnSecondary}
+                    className={styles.iconActionBtn}
                     onClick={() => setFormState({ mode: "edit", subject })}
                     disabled={submitting}
+                    title="Edit subject"
+                    aria-label="Edit subject"
                   >
-                    Edit
+                    <svg
+                      className={styles.actionIcon}
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path
+                        d="M16.862 3.487a2.1 2.1 0 1 1 2.97 2.97L8.21 18.108l-4.06 1.09 1.09-4.06L16.862 3.487Z"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
                   </button>
                   <button
                     type="button"
-                    className={styles.btnGhost}
-                    onClick={() => handleToggleStatus(subject)}
-                    disabled={submitting}
-                  >
-                    {subject.is_active ? "Archive" : "Activate"}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.btnDanger}
+                    className={`${styles.iconActionBtn} ${styles.iconActionDanger}`}
                     onClick={() => setDeleteTarget(subject)}
                     disabled={submitting}
+                    title="Delete subject"
+                    aria-label="Delete subject"
                   >
-                    Delete
+                    <svg
+                      className={styles.actionIcon}
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path
+                        d="M4.5 6h15M9 6V4.5h6V6m-8.25 0 .75 12h8.5L17.25 6M10.5 10.5v5M13.5 10.5v5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
                   </button>
                 </div>
               </article>
