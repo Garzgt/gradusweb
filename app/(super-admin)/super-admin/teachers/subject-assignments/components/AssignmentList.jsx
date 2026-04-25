@@ -1,4 +1,664 @@
-﻿export default function AssignmentList() {
-  return null;
+"use client";
+import { useState, useMemo, useEffect } from "react";
+import AssignmentForm from "./AssignmentForm";
+import { deleteAssignmentAction } from "../actions/assignmentActions";
+import styles from "../page.module.css";
+
+const PAGE_SIZE = 10;
+const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
+const YEAR_LABEL = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th" };
+const EMPLOYMENT_LABEL = { full_time: "Full Time", part_time: "Part Time" };
+
+function buildPageNums(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = [];
+  pages.push(1);
+  if (current > 3) pages.push("…");
+  for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) {
+    pages.push(i);
+  }
+  if (current < total - 2) pages.push("…");
+  pages.push(total);
+  return pages;
 }
 
+export default function AssignmentList({ terms, teachers, assignments, subjects, programs }) {
+  const [search, setSearch] = useState("");
+  const [deptFilter, setDeptFilter] = useState("");
+  const [selectedTermId, setSelectedTermId] = useState(
+    () => terms.find((t) => t.is_active)?.id ?? terms[0]?.id ?? ""
+  );
+  const [focusedTeacherId, setFocusedTeacherId] = useState(null);
+  const [page, setPage] = useState(1);
+  const [showAdd, setShowAdd] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // program id → code map
+  const programMap = useMemo(() => {
+    const m = {};
+    for (const p of programs) m[p.id] = p.code;
+    return m;
+  }, [programs]);
+
+  // subject id → subject map
+  const subjectMap = useMemo(() => {
+    const m = {};
+    for (const s of subjects) m[s.id] = s;
+    return m;
+  }, [subjects]);
+
+  // assignments for the selected term
+  const termAssignments = useMemo(() => {
+    if (!selectedTermId) return [];
+    return assignments.filter((a) => a.term_id === selectedTermId);
+  }, [assignments, selectedTermId]);
+
+  // teacher id → array of assignment objects (for selected term)
+  const teacherAssignmentMap = useMemo(() => {
+    const m = {};
+    for (const a of termAssignments) {
+      if (!m[a.teacher_id]) m[a.teacher_id] = [];
+      m[a.teacher_id].push(a);
+    }
+    return m;
+  }, [termAssignments]);
+
+  // filtered teachers for overview
+  const filteredTeachers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return teachers.filter((t) => {
+      if (deptFilter && !(t.department_tags ?? []).includes(deptFilter)) return false;
+      if (q) {
+        const name = `${t.last_name} ${t.first_name} ${t.middle_name ?? ""}`.toLowerCase();
+        const emp = (t.employee_no ?? "").toLowerCase();
+        if (!name.includes(q) && !emp.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [teachers, search, deptFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTeachers.length / PAGE_SIZE));
+  const effectivePage = Math.min(page, totalPages);
+  const pagedTeachers = filteredTeachers.slice(
+    (effectivePage - 1) * PAGE_SIZE,
+    effectivePage * PAGE_SIZE
+  );
+  const rangeStart = filteredTeachers.length === 0 ? 0 : (effectivePage - 1) * PAGE_SIZE + 1;
+  const rangeEnd = Math.min(effectivePage * PAGE_SIZE, filteredTeachers.length);
+
+  // detail mode data
+  const focusedTeacher = useMemo(
+    () => (focusedTeacherId ? teachers.find((t) => t.id === focusedTeacherId) ?? null : null),
+    [focusedTeacherId, teachers]
+  );
+  const focusedAssignments = useMemo(
+    () => (focusedTeacherId ? (teacherAssignmentMap[focusedTeacherId] ?? []) : []),
+    [focusedTeacherId, teacherAssignmentMap]
+  );
+  const assignedSubjectIds = useMemo(
+    () => new Set(focusedAssignments.map((a) => a.subject_id)),
+    [focusedAssignments]
+  );
+
+  const availableSubjects = useMemo(() => {
+    if (!focusedTeacher) return [];
+    return subjects.filter((s) => !assignedSubjectIds.has(s.id));
+  }, [focusedTeacher, subjects, assignedSubjectIds]);
+
+  const selectedTerm = terms.find((t) => t.id === selectedTermId) ?? null;
+
+  function getTeacherLoad(teacherId) {
+    const ta = teacherAssignmentMap[teacherId] ?? [];
+    return ta.reduce((sum, a) => sum + (subjectMap[a.subject_id]?.credit_units ?? 0), 0);
+  }
+
+  function teacherDisplayName(t) {
+    return `${t.last_name}, ${t.first_name}${t.middle_name ? " " + t.middle_name[0] + "." : ""}`;
+  }
+
+  async function handleDelete(id) {
+    setPendingDelete(id);
+    const result = await deleteAssignmentAction(id);
+    setPendingDelete(null);
+    if (result.success) {
+      setToast({ message: "Assignment removed.", type: "success" });
+    } else {
+      setToast({ message: result.message || "Failed to remove.", type: "error" });
+    }
+  }
+
+  function handleManage(teacherId) {
+    setFocusedTeacherId(teacherId);
+    setShowAdd(false);
+  }
+
+  function handleBack() {
+    setFocusedTeacherId(null);
+    setShowAdd(false);
+  }
+
+  const hasFilters = search !== "" || deptFilter !== "";
+  const termLabel = selectedTerm
+    ? `${selectedTerm.school_year} — ${SEMESTER_LABEL[selectedTerm.semester]}`
+    : "—";
+
+  // assigned count for the overview (across all teachers / active term)
+  const totalAssigned = termAssignments.length;
+
+  return (
+    <>
+      {/* Toast */}
+      {toast && (
+        <div
+          className={`${styles.toast} ${
+            toast.type === "success" ? styles.toastSuccess : styles.toastError
+          }`}
+          role="status"
+          aria-live="polite"
+        >
+          <span
+            className={`${styles.toastIconWrap} ${
+              toast.type === "success" ? styles.toastIconWrapSuccess : styles.toastIconWrapError
+            }`}
+          >
+            {toast.type === "success" ? <ToastCheckIcon /> : <ToastAlertIcon />}
+          </span>
+          <span className={styles.toastMessage}>{toast.message}</span>
+          <button className={styles.toastClose} onClick={() => setToast(null)} aria-label="Dismiss">
+            <ToastCloseIcon />
+          </button>
+        </div>
+      )}
+
+      {/* ── DETAIL MODE ──────────────────────────────── */}
+      {focusedTeacher ? (
+        <>
+          {/* Detail bar */}
+          <div className={styles.detailBar}>
+            <button className={styles.backBtn} onClick={handleBack} aria-label="Back to all teachers">
+              <ChevronLeftIcon />
+              <span>All Teachers</span>
+            </button>
+            <div className={styles.detailBarInfo}>
+              <span className={styles.detailTeacherName}>{teacherDisplayName(focusedTeacher)}</span>
+              {focusedTeacher.employee_no && (
+                <span className={styles.detailEmpNo}>{focusedTeacher.employee_no}</span>
+              )}
+              <span className={styles.detailTermPill}>{termLabel}</span>
+            </div>
+            <div className={styles.detailSpacer} />
+            <div className={styles.detailActions}>
+              <button
+                className={styles.btnPrimary}
+                onClick={() => setShowAdd(true)}
+                disabled={availableSubjects.length === 0}
+                title={availableSubjects.length === 0 ? "All active subjects are already assigned for this term" : ""}
+              >
+                + Add Subject
+              </button>
+            </div>
+          </div>
+
+          {/* Load summary card */}
+          {focusedAssignments.length > 0 && (
+            <div className={styles.loadSummaryCard}>
+              <div className={styles.loadSummaryLeft}>
+                <span className={styles.loadSummaryLabel}>Total Load</span>
+                <span className={styles.loadSummaryValue}>
+                  {getTeacherLoad(focusedTeacher.id).toFixed(1)}
+                  <span className={styles.loadSummaryMax}> / {focusedTeacher.max_load_units} units</span>
+                </span>
+              </div>
+              <div className={styles.loadBarTrack}>
+                <div
+                  className={`${styles.loadBarFill} ${
+                    getTeacherLoad(focusedTeacher.id) >= focusedTeacher.max_load_units
+                      ? styles.loadBarFull
+                      : getTeacherLoad(focusedTeacher.id) / focusedTeacher.max_load_units >= 0.8
+                      ? styles.loadBarHigh
+                      : styles.loadBarOk
+                  }`}
+                  style={{
+                    width: `${Math.min(100, (getTeacherLoad(focusedTeacher.id) / focusedTeacher.max_load_units) * 100)}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Assigned subjects table */}
+          {focusedAssignments.length === 0 ? (
+            <div className={styles.emptyState}>
+              <span className={styles.emptyIcon}><BookIcon /></span>
+              <h2 className={styles.emptyTitle}>No subjects assigned</h2>
+              <p className={styles.emptyBody}>
+                Assign subjects to this teacher for the {termLabel} term.
+              </p>
+              <button
+                className={styles.btnPrimary}
+                onClick={() => setShowAdd(true)}
+                disabled={availableSubjects.length === 0}
+              >
+                Add Subject
+              </button>
+            </div>
+          ) : (
+            <div className={styles.tableCard}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Subject Code</th>
+                    <th>Title</th>
+                    <th>Year / Sem</th>
+                    <th>Department</th>
+                    <th style={{ textAlign: "center" }}>Units</th>
+                    <th style={{ textAlign: "right" }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {focusedAssignments.map((a) => {
+                    const subj = subjectMap[a.subject_id];
+                    if (!subj) return null;
+                    const dept = programMap[subj.program_id] ?? "—";
+                    return (
+                      <tr key={a.id}>
+                        <td>
+                          <span className={styles.subjectCodeMono}>{subj.subject_code}</span>
+                        </td>
+                        <td>
+                          <span className={styles.subjectTitle}>{subj.title}</span>
+                        </td>
+                        <td>
+                          <span className={styles.yearSemLabel}>
+                            {YEAR_LABEL[subj.year_level]} Year · {SEMESTER_LABEL[subj.semester]}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={styles.deptBadge}>{dept}</span>
+                        </td>
+                        <td style={{ textAlign: "center" }}>
+                          <span className={styles.unitsBadge}>{subj.credit_units}</span>
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          <button
+                            className={`${styles.iconBtn} ${styles.iconBtnDelete}`}
+                            onClick={() => handleDelete(a.id)}
+                            disabled={pendingDelete === a.id}
+                            title="Remove assignment"
+                          >
+                            <TrashIcon />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Add subject modal */}
+          {showAdd && selectedTerm && (
+            <AssignmentForm
+              teacher={focusedTeacher}
+              term={selectedTerm}
+              availableSubjects={availableSubjects}
+              programMap={programMap}
+              onSuccess={(msg) => {
+                setShowAdd(false);
+                setToast({ message: msg || "Subject assigned.", type: "success" });
+              }}
+              onCancel={() => setShowAdd(false)}
+              onError={(msg) => {
+                setShowAdd(false);
+                setToast({ message: msg || "Failed to assign.", type: "error" });
+              }}
+            />
+          )}
+        </>
+      ) : (
+        <>
+          {/* ── OVERVIEW MODE ────────────────────────────── */}
+          <section className={styles.pageHeader}>
+            <div className={styles.pageHeaderLeft}>
+              <span className={styles.pageEyebrow}>Scheduling</span>
+              <h1 className={styles.pageTitle}>Subject Assignments</h1>
+              <p className={styles.pageSubtitle}>
+                Assign subjects to teachers per academic term. Monitor load limits.
+              </p>
+              <div className={styles.metaRow}>
+                <span className={styles.metaPill}>{teachers.length} teachers</span>
+                {selectedTermId && (
+                  <span className={styles.metaPill}>{totalAssigned} assignments this term</span>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Filter bar */}
+          <div className={styles.filterBar}>
+            <div className={styles.filterSearchWrap}>
+              <span className={styles.filterSearchIcon}><SearchIcon /></span>
+              <input
+                className={styles.filterSearch}
+                type="text"
+                placeholder="Search by teacher name or employee no…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {search && (
+                <button
+                  className={styles.filterSearchClear}
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                >
+                  <ClearIcon />
+                </button>
+              )}
+            </div>
+
+            <select
+              className={styles.filterSelect}
+              value={deptFilter}
+              onChange={(e) => setDeptFilter(e.target.value)}
+            >
+              <option value="">All Departments</option>
+              <option value="BSIT">BSIT</option>
+              <option value="BSBA">BSBA</option>
+              <option value="BEED">BEED</option>
+              <option value="BSHM">BSHM</option>
+            </select>
+
+            <select
+              className={styles.filterSelect}
+              value={selectedTermId}
+              onChange={(e) => setSelectedTermId(e.target.value)}
+            >
+              <option value="">— Select Term —</option>
+              {terms.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.school_year} — {SEMESTER_LABEL[t.semester]}
+                  {t.is_active ? " (Active)" : ""}
+                </option>
+              ))}
+            </select>
+
+            {hasFilters && (
+              <button
+                className={styles.filterClear}
+                onClick={() => {
+                  setSearch("");
+                  setDeptFilter("");
+                }}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+
+          {/* No term selected prompt */}
+          {!selectedTermId ? (
+            <div className={styles.noTermBanner}>
+              <span className={styles.noTermIcon}><CalendarIcon /></span>
+              <p className={styles.noTermText}>Select an academic term above to view subject assignments.</p>
+            </div>
+          ) : filteredTeachers.length === 0 ? (
+            <div className={styles.emptyState}>
+              <span className={styles.emptyIcon}><UserIcon /></span>
+              <h2 className={styles.emptyTitle}>
+                {teachers.length === 0 ? "No teachers yet" : "No teachers match your filters"}
+              </h2>
+              <p className={styles.emptyBody}>
+                {teachers.length === 0
+                  ? "Add teachers first to start assigning subjects."
+                  : "Try adjusting your search or department filter."}
+              </p>
+            </div>
+          ) : (
+            <div className={styles.tableCard}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Teacher</th>
+                    <th>Employment</th>
+                    <th>Departments</th>
+                    <th style={{ textAlign: "center" }}>Assigned</th>
+                    <th>Load</th>
+                    <th style={{ textAlign: "right" }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedTeachers.map((teacher) => {
+                    const displayName = teacherDisplayName(teacher);
+                    const ta = teacherAssignmentMap[teacher.id] ?? [];
+                    const usedUnits = ta.reduce(
+                      (sum, a) => sum + (subjectMap[a.subject_id]?.credit_units ?? 0),
+                      0
+                    );
+                    const maxUnits = teacher.max_load_units;
+                    const pct = maxUnits > 0 ? Math.min(100, (usedUnits / maxUnits) * 100) : 0;
+                    const loadClass =
+                      pct >= 100
+                        ? styles.loadBarFull
+                        : pct >= 80
+                        ? styles.loadBarHigh
+                        : styles.loadBarOk;
+
+                    return (
+                      <tr key={teacher.id}>
+                        <td>
+                          <span className={styles.teacherName}>{displayName}</span>
+                          {teacher.employee_no && (
+                            <div className={styles.employeeNo}>{teacher.employee_no}</div>
+                          )}
+                        </td>
+                        <td>
+                          <span
+                            className={`${styles.badge} ${
+                              teacher.employment_type === "full_time"
+                                ? styles.badgeFullTime
+                                : styles.badgePartTime
+                            }`}
+                          >
+                            {EMPLOYMENT_LABEL[teacher.employment_type] ?? teacher.employment_type}
+                          </span>
+                        </td>
+                        <td>
+                          {(teacher.department_tags ?? []).length > 0 ? (
+                            <span className={styles.deptTagsCell}>
+                              {(teacher.department_tags ?? []).map((d) => (
+                                <span key={d} className={styles.deptBadge}>{d}</span>
+                              ))}
+                            </span>
+                          ) : (
+                            <span className={styles.dashCell}>—</span>
+                          )}
+                        </td>
+                        <td style={{ textAlign: "center" }}>
+                          {ta.length > 0 ? (
+                            <span className={styles.assignedCountBadge}>{ta.length}</span>
+                          ) : (
+                            <span className={styles.dashCell}>—</span>
+                          )}
+                        </td>
+                        <td>
+                          <div className={styles.loadWrap}>
+                            <div className={styles.loadTrack}>
+                              <div
+                                className={`${styles.loadFill} ${loadClass}`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className={styles.loadLabel}>
+                              {usedUnits.toFixed(1)} / {maxUnits}
+                            </span>
+                          </div>
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          <button
+                            className={styles.btnManage}
+                            onClick={() => handleManage(teacher.id)}
+                          >
+                            Manage
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Pagination */}
+          {selectedTermId && filteredTeachers.length > PAGE_SIZE && (
+            <div className={styles.pagination}>
+              <span className={styles.paginationInfo}>
+                Showing {rangeStart}–{rangeEnd} of {filteredTeachers.length} teachers
+              </span>
+              <div className={styles.paginationControls}>
+                <button
+                  className={styles.pageBtn}
+                  onClick={() => setPage(Math.max(1, effectivePage - 1))}
+                  disabled={effectivePage === 1}
+                  aria-label="Previous page"
+                >
+                  <ChevronLeftIcon />
+                </button>
+                {buildPageNums(effectivePage, totalPages).map((item, i) =>
+                  item === "…" ? (
+                    <span key={`ell-${i}`} className={styles.pageEllipsis}>…</span>
+                  ) : (
+                    <button
+                      key={item}
+                      className={`${styles.pageBtn} ${item === effectivePage ? styles.pageBtnActive : ""}`}
+                      onClick={() => setPage(item)}
+                    >
+                      {item}
+                    </button>
+                  )
+                )}
+                <button
+                  className={styles.pageBtn}
+                  onClick={() => setPage(Math.min(totalPages, effectivePage + 1))}
+                  disabled={effectivePage === totalPages}
+                  aria-label="Next page"
+                >
+                  <ChevronRightIcon />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+// ── Icons ──────────────────────────────────────────────────────────────────
+
+function SearchIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+  );
+}
+
+function ClearIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
+function UserIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </svg>
+  );
+}
+
+function BookIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
+      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+  );
+}
+
+function ChevronLeftIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="15 18 9 12 15 6" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="9 18 15 12 9 6" />
+    </svg>
+  );
+}
+
+function ToastCheckIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+function ToastAlertIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="8" x2="12" y2="12" />
+      <line x1="12" y1="16" x2="12.01" y2="16" />
+    </svg>
+  );
+}
+
+function ToastCloseIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}

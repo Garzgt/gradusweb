@@ -1,0 +1,44 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { createAssignment, deleteAssignment } from "../services/assignmentService";
+
+export async function createAssignmentAction(payload) {
+  const result = await createAssignment(payload);
+  if (result.success) revalidatePath("/super-admin/teachers/subject-assignments");
+  return result;
+}
+
+export async function createMultipleAssignmentsAction(teacher_id, subject_ids, term_id) {
+  let successCount = 0;
+  let skipCount = 0;
+  const errors = [];
+
+  for (const subject_id of subject_ids) {
+    const result = await createAssignment({ teacher_id, subject_id, term_id });
+    if (result.success) {
+      successCount++;
+    } else if (result.message?.includes("already assigned")) {
+      skipCount++;
+    } else {
+      errors.push(result.message);
+    }
+  }
+
+  revalidatePath("/super-admin/teachers/subject-assignments");
+
+  if (errors.length > 0 && successCount === 0) {
+    return { success: false, message: errors[0] || "Failed to assign subjects." };
+  }
+
+  const parts = [];
+  if (successCount > 0) parts.push(`${successCount} subject${successCount > 1 ? "s" : ""} assigned`);
+  if (skipCount > 0) parts.push(`${skipCount} already assigned`);
+
+  return { success: true, count: successCount, message: parts.join(", ") + "." };
+}
+
+export async function deleteAssignmentAction(id) {
+  const result = await deleteAssignment(id);
+  if (result.success) revalidatePath("/super-admin/teachers/subject-assignments");
+  return result;
+}

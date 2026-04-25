@@ -9,43 +9,15 @@ import {
 } from "../utils/venueUtils";
 import styles from "../page.module.css";
 
-/* Per-type config: icon, accent colours */
+/* Per-type config: label + icon only — no accent colours */
 const TYPE_CONFIG = {
-  lecture: {
-    label: "Lecture Room",
-    gradient: "linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%)",
-    accent: "#3b82f6",
-    light: "#eff6ff",
-    border: "#bfdbfe",
-    icon: <LectureIcon />,
-  },
-  lab: {
-    label: "Laboratory",
-    gradient: "linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%)",
-    accent: "#7c3aed",
-    light: "#f5f3ff",
-    border: "#ddd6fe",
-    icon: <LabIcon />,
-  },
-  open_area: {
-    label: "Open Area",
-    gradient: "linear-gradient(135deg, #15803d 0%, #16a34a 100%)",
-    accent: "#16a34a",
-    light: "#f0fdf4",
-    border: "#bbf7d0",
-    icon: <OpenAreaIcon />,
-  },
-  off_campus: {
-    label: "Off Campus",
-    gradient: "linear-gradient(135deg, #c2410c 0%, #ea580c 100%)",
-    accent: "#ea580c",
-    light: "#fff7ed",
-    border: "#fed7aa",
-    icon: <OffCampusIcon />,
-  },
+  lecture:   { label: "Lecture Room", icon: <LectureIcon /> },
+  lab:       { label: "Laboratory",   icon: <LabIcon /> },
+  open_area: { label: "Open Area",    icon: <OpenAreaIcon /> },
+  off_campus:{ label: "Off Campus",   icon: <OffCampusIcon /> },
 };
 
-const DEFAULT_GRADIENT = "linear-gradient(135deg, #1c3356 0%, #2a4d7f 100%)";
+const HEADER_GRADIENT = "linear-gradient(135deg, #1c3356 0%, #2a4d7f 100%)";
 
 export default function VenueForm({ venue, onCancel, onSuccess, onError }) {
   const isEdit = !!venue;
@@ -61,7 +33,7 @@ export default function VenueForm({ venue, onCancel, onSuccess, onError }) {
   const [submitting, setSubmitting] = useState(false);
 
   const subtypeOptions = getVenueSubtypeOptions(fields.venue_type);
-  const typeConf       = TYPE_CONFIG[fields.venue_type] ?? null;
+  const typeConf = TYPE_CONFIG[fields.venue_type] ?? null;
 
   function handleTypeChange(value) {
     const subtypes = VENUE_SUBTYPE_OPTIONS_BY_TYPE[value] ?? [];
@@ -121,15 +93,14 @@ export default function VenueForm({ venue, onCancel, onSuccess, onError }) {
     else onError(result.message);
   }
 
-  const headerGradient = typeConf?.gradient ?? DEFAULT_GRADIENT;
-  const namePreview    = fields.name.trim() || (isEdit ? "Venue" : "New Venue");
+  const namePreview = fields.name.trim() || (isEdit ? "Venue" : "New Venue");
 
   return (
     <div className={styles.formOverlay}>
       <div className={styles.vfPanel}>
 
         {/* ── Header ── */}
-        <div className={styles.vfHeader} style={{ background: headerGradient }}>
+        <div className={styles.vfHeader} style={{ background: HEADER_GRADIENT }}>
           <div className={styles.vfHeaderLeft}>
             <div className={styles.vfHeaderIcon}>
               {typeConf ? typeConf.icon : <BuildingIconLg />}
@@ -172,28 +143,17 @@ export default function VenueForm({ venue, onCancel, onSuccess, onError }) {
                     key={opt.value}
                     type="button"
                     className={`${styles.vfTypeCard} ${active ? styles.vfTypeCardActive : ""}`}
-                    style={active ? {
-                      borderColor: conf.accent,
-                      background:  conf.light,
-                    } : {}}
                     onClick={() => handleTypeChange(opt.value)}
                     disabled={submitting}
                   >
-                    <span
-                      className={styles.vfTypeCardIcon}
-                      style={active ? { background: conf.accent, color: "#fff", borderColor: conf.accent } : {}}
-                    >
+                    <span className={styles.vfTypeCardIcon}>
                       {conf.icon}
                     </span>
-                    <span className={styles.vfTypeCardLabel}
-                      style={active ? { color: conf.accent } : {}}
-                    >
+                    <span className={styles.vfTypeCardLabel}>
                       {opt.label}
                     </span>
                     {active && (
-                      <span className={styles.vfTypeCardCheck}
-                        style={{ color: conf.accent }}
-                      >
+                      <span className={styles.vfTypeCardCheck}>
                         <CheckIcon />
                       </span>
                     )}
@@ -219,11 +179,6 @@ export default function VenueForm({ venue, onCancel, onSuccess, onError }) {
                       key={opt.value}
                       type="button"
                       className={`${styles.vfPill} ${active ? styles.vfPillActive : ""}`}
-                      style={active && typeConf ? {
-                        borderColor: typeConf.accent,
-                        background:  typeConf.light,
-                        color:       typeConf.accent,
-                      } : {}}
                       onClick={() => set("venue_subtype", opt.value)}
                       disabled={submitting}
                     >
@@ -323,7 +278,6 @@ export default function VenueForm({ venue, onCancel, onSuccess, onError }) {
             <button
               type="submit"
               className={styles.vfBtnSubmit}
-              style={typeConf ? { background: typeConf.gradient } : {}}
               disabled={submitting}
             >
               {submitting

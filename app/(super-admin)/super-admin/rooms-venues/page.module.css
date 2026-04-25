@@ -666,9 +666,22 @@
 }
 
 .vfTypeCardActive {
+  border-color: #4a87d0;
+  background: #eff6ff;
   transform: translateY(-1px);
-  box-shadow: 0 3px 12px rgba(0,0,0,0.10);
+  box-shadow: 0 3px 12px rgba(74, 135, 208, 0.15);
 }
+
+.vfTypeCardActive .vfTypeCardIcon {
+  background: #1c3356;
+  border-color: #1c3356;
+  color: #ffffff;
+}
+
+.vfTypeCardActive .vfTypeCardLabel {
+  color: #1c3356;
+}
+
 
 .vfTypeCard:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -699,7 +712,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: currentColor;
+  background: #1c3356;
   display: grid;
   place-items: center;
 }
@@ -735,6 +748,9 @@
 }
 
 .vfPillActive {
+  border-color: #4a87d0;
+  background: #eff6ff;
+  color: #1c3356;
   font-weight: 700;
 }
 
