@@ -10,6 +10,7 @@ import styles from "../page.module.css";
 
 export default function VenueList({ venues }) {
   const [toast, setToast] = useState(null);
+  const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ venue_type: "", status: "all" });
   const [showCreate, setShowCreate] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
@@ -23,16 +24,18 @@ export default function VenueList({ venues }) {
   }, [toast]);
 
   const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return venues.filter((v) => {
       if (filters.venue_type && v.venue_type !== filters.venue_type) return false;
       if (filters.status === "active" && !v.is_active) return false;
       if (filters.status === "inactive" && v.is_active) return false;
+      if (q && !v.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [venues, filters]);
+  }, [venues, filters, search]);
 
   const activeCount = venues.filter((v) => v.is_active).length;
-  const hasFilters = filters.venue_type !== "" || filters.status !== "all";
+  const hasFilters = search !== "" || filters.venue_type !== "" || filters.status !== "all";
 
   async function handleToggleActive(venue) {
     setPending(venue.id);
@@ -95,35 +98,87 @@ export default function VenueList({ venues }) {
 
       {/* Filter bar */}
       <div className={styles.filterBar}>
-        <select
-          className={styles.filterSelect}
-          value={filters.venue_type}
-          onChange={(e) => setFilters((f) => ({ ...f, venue_type: e.target.value }))}
-        >
-          <option value="">All Types</option>
-          {VENUE_TYPE_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
+        {/* Row 1: Search */}
+        <div className={styles.filterSearchWrap}>
+          <SearchIcon />
+          <input
+            className={styles.filterSearch}
+            type="text"
+            placeholder="Search by venue name…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className={styles.filterSearchClear}
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+            >
+              <ClearIcon />
+            </button>
+          )}
+        </div>
 
-        <select
-          className={styles.filterSelect}
-          value={filters.status}
-          onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
-        >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
+        <div className={styles.filterRowDivider} />
 
-        {hasFilters && (
-          <button
-            className={styles.filterClear}
-            onClick={() => setFilters({ venue_type: "", status: "all" })}
-          >
-            Clear filters
-          </button>
-        )}
+        {/* Row 2: Type + Status chips */}
+        <div className={styles.filterChipRows}>
+          <div className={styles.filterChipGroup}>
+            <span className={styles.filterChipLabel}>Type</span>
+            <div className={styles.filterChips}>
+              <button
+                type="button"
+                className={`${styles.filterChip} ${filters.venue_type === "" ? styles.filterChipActive : ""}`}
+                onClick={() => setFilters((f) => ({ ...f, venue_type: "" }))}
+              >
+                All
+              </button>
+              {VENUE_TYPE_OPTIONS.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  className={`${styles.filterChip} ${filters.venue_type === o.value ? styles.filterChipActive : ""}`}
+                  onClick={() => setFilters((f) => ({ ...f, venue_type: o.value }))}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={styles.filterChipSep} aria-hidden="true" />
+
+          <div className={styles.filterChipGroup}>
+            <span className={styles.filterChipLabel}>Status</span>
+            <div className={styles.filterChips}>
+              {[
+                { value: "all",      label: "All" },
+                { value: "active",   label: "Active" },
+                { value: "inactive", label: "Inactive" },
+              ].map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  className={`${styles.filterChip} ${filters.status === o.value ? styles.filterChipActive : ""}`}
+                  onClick={() => setFilters((f) => ({ ...f, status: o.value }))}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {hasFilters && (
+            <button
+              type="button"
+              className={styles.filterClearAll}
+              onClick={() => { setSearch(""); setFilters({ venue_type: "", status: "all" }); }}
+            >
+              Clear all
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Grid or empty state */}
@@ -220,6 +275,22 @@ function ToastAlertIcon() {
       <circle cx="12" cy="12" r="10" />
       <line x1="12" y1="8" x2="12" y2="12" />
       <line x1="12" y1="16" x2="12.01" y2="16" />
+    </svg>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+  );
+}
+
+function ClearIcon() {
+  return (
+    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
     </svg>
   );
 }

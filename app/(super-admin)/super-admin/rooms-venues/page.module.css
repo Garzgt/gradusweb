@@ -151,29 +151,154 @@
   background: #ffffff;
   border: 1px solid #e4eaf2;
   border-radius: 10px;
-  padding: 10px 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+.filterSearchWrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #d7deea;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 0 12px;
+  transition: border-color 80ms ease, box-shadow 80ms ease;
+  color: #9aabbc;
+}
+
+.filterSearchWrap:focus-within {
+  border-color: #4a87d0;
+  box-shadow: 0 0 0 3px rgba(74, 135, 208, 0.18);
+  color: #4a87d0;
+}
+
+.filterSearch {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: #1e2f45;
+  font-size: 0.86rem;
+  padding: 10px 0;
+  outline: none;
+  min-width: 0;
+}
+
+.filterSearch::placeholder {
+  color: #b0bbc9;
+}
+
+.filterSearchClear {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  background: #dde4ed;
+  color: #6b7d94;
+  border-radius: 50%;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 80ms ease, color 80ms ease;
+  padding: 0;
+}
+
+.filterSearchClear:hover {
+  background: #c9d2df;
+  color: #1e2f45;
+}
+
+.filterRowDivider {
+  height: 1px;
+  background: #edf1f6;
+  margin: 2px 0;
+}
+
+.filterChipRows {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
 }
 
-.filterSelect {
-  height: 32px;
-  border: 1px solid #d0d8e4;
-  border-radius: 7px;
-  padding: 0 10px;
-  font-size: 0.8rem;
-  color: #1e2f45;
-  background: #f9fbfd;
+.filterChipGroup {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.filterChipLabel {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #9aabbc;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.filterChips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #d7deea;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #4b5568;
+  padding: 5px 13px;
+  font-size: 0.78rem;
+  font-weight: 600;
   cursor: pointer;
-  outline: none;
-  transition: border-color 80ms ease;
+  transition: border-color 80ms ease, background 80ms ease, color 80ms ease;
+  line-height: 1.2;
 }
 
-.filterSelect:focus {
+.filterChip:hover {
+  border-color: #b0c6dc;
+  background: #f1f5f9;
+  color: #1e2f45;
+}
+
+.filterChipActive {
   border-color: #4a87d0;
+  background: #eff6ff;
+  color: #1c3356;
+  font-weight: 700;
+}
+
+.filterChipSep {
+  width: 1px;
+  height: 22px;
+  background: #e0e8f0;
+  flex-shrink: 0;
+}
+
+.filterClearAll {
+  border: none;
+  background: transparent;
+  color: #9aabbc;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 5px 8px;
+  border-radius: 6px;
+  transition: color 80ms ease, background 80ms ease;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.filterClearAll:hover {
+  color: #dc2626;
+  background: #fef2f2;
 }
 
 .filterClear {
@@ -1214,14 +1339,12 @@
 }
 
 @media (max-width: 640px) {
-  .filterBar {
-    flex-direction: column;
-    align-items: stretch;
+  .filterChipSep {
+    display: none;
   }
 
-  .filterSelect,
-  .filterClear {
-    width: 100%;
+  .filterClearAll {
+    margin-left: 0;
   }
 
   .venueGrid {
