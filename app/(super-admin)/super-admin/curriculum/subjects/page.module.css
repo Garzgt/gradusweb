@@ -739,37 +739,72 @@
 	gap: 10px;
 	background: #ffffff;
 	border: 1px solid #e4eaf2;
-	border-radius: 12px;
-	box-shadow: 0 2px 7px rgba(12, 22, 38, 0.05);
-	padding: 12px 14px;
+	border-radius: 10px;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+	padding: 10px 14px;
 }
 
 .paginationInfo {
-	color: #637992;
-	font-size: 0.82rem;
+	font-size: 0.8rem;
+	color: #6b7d94;
+	font-weight: 500;
+	white-space: nowrap;
 }
 
 .paginationControls {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 4px;
 	flex-wrap: wrap;
 }
 
 .paginationBtn {
-	border: 1px solid #e2e8f0;
-	background: #f8fafc;
-	color: #3f536a;
-}
-
-.paginationBtn:hover {
-	background: #f1f5f9;
-}
-
-.pageIndicator {
+	display: grid;
+	place-items: center;
+	min-width: 32px;
+	height: 32px;
+	padding: 0 6px;
+	border: 1px solid #e4eaf2;
+	border-radius: 7px;
+	background: #f9fbfd;
+	color: #6b7d94;
 	font-size: 0.8rem;
 	font-weight: 600;
-	color: #475569;
+	cursor: pointer;
+	transition: background 80ms ease, border-color 80ms ease, color 80ms ease;
+}
+
+.paginationBtn:hover:not(:disabled) {
+	background: #eff6ff;
+	border-color: #d0e4f7;
+	color: #1c3356;
+}
+
+.paginationBtn:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+.paginationBtnActive {
+	background: #1c3356;
+	border-color: #1c3356;
+	color: #ffffff;
+}
+
+.paginationBtnActive:hover:not(:disabled) {
+	background: #1f3a60;
+	border-color: #1f3a60;
+	color: #ffffff;
+}
+
+.pageEllipsis {
+	display: grid;
+	place-items: center;
+	min-width: 28px;
+	height: 32px;
+	font-size: 0.8rem;
+	color: #9aabbc;
+	user-select: none;
 }
 
 .pageSizeWrap {
@@ -777,12 +812,26 @@
 	align-items: center;
 	gap: 6px;
 	font-size: 0.8rem;
-	color: #64748b;
+	font-weight: 500;
+	color: #6b7d94;
+	margin-right: 4px;
 }
 
 .pageSizeSelect {
-	width: 82px;
-	padding: 7px 9px;
+	height: 32px;
+	border: 1px solid #d0d8e4;
+	border-radius: 7px;
+	padding: 0 8px;
+	font-size: 0.8rem;
+	color: #1e2f45;
+	background: #f9fbfd;
+	cursor: pointer;
+	outline: none;
+	transition: border-color 80ms ease;
+}
+
+.pageSizeSelect:focus {
+	border-color: #4a87d0;
 }
 
 .emptyState {

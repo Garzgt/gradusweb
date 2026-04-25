@@ -23,6 +23,35 @@ import {
   getVenueTypeByValue,
 } from "../utils/subjectUtils";
 
+function buildPageNums(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = [];
+  pages.push(1);
+  if (current > 3) pages.push("…");
+  for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) {
+    pages.push(i);
+  }
+  if (current < total - 2) pages.push("…");
+  pages.push(total);
+  return pages;
+}
+
+function ChevronLeftIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M10 12L6 8l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function buildFilterQuery(filters, pagination) {
   const params = new URLSearchParams();
 
@@ -574,32 +603,10 @@ export default function SubjectList({ initialData, initialLoadError }) {
 
           <section className={styles.paginationBar}>
             <span className={styles.paginationInfo}>
-              Showing {pageData.pagination.from}-{pageData.pagination.to} of {pageData.pagination.totalCount}
+              Showing {pageData.pagination.from}–{pageData.pagination.to} of {pageData.pagination.totalCount} subjects
             </span>
 
             <div className={styles.paginationControls}>
-              <button
-                type="button"
-                className={styles.paginationBtn}
-                onClick={() => handlePageChange(pageData.pagination.page - 1)}
-                disabled={pageData.pagination.page <= 1}
-              >
-                Previous
-              </button>
-
-              <span className={styles.pageIndicator}>
-                Page {pageData.pagination.page} of {pageData.pagination.totalPages}
-              </span>
-
-              <button
-                type="button"
-                className={styles.paginationBtn}
-                onClick={() => handlePageChange(pageData.pagination.page + 1)}
-                disabled={pageData.pagination.page >= pageData.pagination.totalPages}
-              >
-                Next
-              </button>
-
               <label className={styles.pageSizeWrap}>
                 <span>Rows</span>
                 <select
@@ -614,6 +621,41 @@ export default function SubjectList({ initialData, initialLoadError }) {
                   ))}
                 </select>
               </label>
+
+              <button
+                type="button"
+                className={styles.paginationBtn}
+                onClick={() => handlePageChange(pageData.pagination.page - 1)}
+                disabled={pageData.pagination.page <= 1}
+                aria-label="Previous page"
+              >
+                <ChevronLeftIcon />
+              </button>
+
+              {buildPageNums(pageData.pagination.page, pageData.pagination.totalPages).map((item, i) =>
+                item === "…" ? (
+                  <span key={`ellipsis-${i}`} className={styles.pageEllipsis}>…</span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    className={`${styles.paginationBtn} ${item === pageData.pagination.page ? styles.paginationBtnActive : ""}`}
+                    onClick={() => handlePageChange(item)}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                className={styles.paginationBtn}
+                onClick={() => handlePageChange(pageData.pagination.page + 1)}
+                disabled={pageData.pagination.page >= pageData.pagination.totalPages}
+                aria-label="Next page"
+              >
+                <ChevronRightIcon />
+              </button>
             </div>
           </section>
         </>
