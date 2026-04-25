@@ -2,6 +2,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
+	min-height: calc(100vh - 100px);
 }
 
 .toast {
@@ -160,7 +161,10 @@
 .programGrid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-rows: repeat(2, 1fr);
 	gap: 10px;
+	flex: 1;
+	min-height: 0;
 }
 
 .programCard {
@@ -168,78 +172,108 @@
 	border: 1px solid #e4eaf2;
 	border-radius: 10px;
 	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-	padding: 14px;
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	overflow: hidden;
+	transition: box-shadow 120ms ease, border-color 120ms ease;
 }
 
-.cardHeader {
+.programCard:hover {
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.09);
+	border-color: #c4d2e6;
+}
+
+.cardMain {
+	flex: 1;
+	padding: 20px 20px 16px;
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-}
-
-.cardHeadLeft {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-}
-
-.cardIcon {
-	width: 34px;
-	height: 34px;
-	border-radius: 8px;
-	border: 1px solid #d0e4f7;
-	background: #eff6ff;
-	color: #4a87d0;
-	display: grid;
-	place-items: center;
-	flex-shrink: 0;
+	gap: 20px;
 }
 
 .departmentLogoWrap {
-	width: 48px;
-	height: 48px;
+	flex-shrink: 0;
+	width: 96px;
+	height: 96px;
 	display: grid;
 	place-items: center;
-	border-radius: 10px;
+	border-radius: 14px;
 	border: 1px solid #e4eaf2;
-	background: linear-gradient(145deg, #ffffff 0%, #f8fafd 100%);
+	background: #f7f9fc;
 	overflow: hidden;
-	flex-shrink: 0;
 }
 
 .departmentLogo {
 	width: 100%;
 	height: 100%;
 	object-fit: contain;
-	padding: 4px;
+	padding: 8px;
+}
+
+.cardInfo {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
 }
 
 .codePill {
 	display: inline-flex;
+	align-self: flex-start;
 	align-items: center;
-	border-radius: 100px;
-	border: 1px solid #fde8c0;
-	background: #fff7ed;
-	color: #b45309;
-	padding: 4px 10px;
+	border-radius: 6px;
+	border: 1px solid #e4eaf2;
+	background: #f7f9fc;
+	color: #4a6080;
+	padding: 3px 10px;
 	font-size: 11px;
 	font-weight: 700;
-	letter-spacing: 0.04em;
+	letter-spacing: 0.06em;
+}
+
+.programName {
+	margin: 0;
+	font-size: 0.95rem;
+	font-weight: 700;
+	color: #1e2f45;
+	line-height: 1.4;
+}
+
+.programDescription {
+	margin: 0;
+	font-size: 0.8rem;
+	color: #9aabbc;
+	line-height: 1.45;
+}
+
+.cardFooter {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 10px 20px;
+	border-top: 1px solid #f0f3f7;
+	background: #fafbfd;
 }
 
 .statusBadge {
 	display: inline-flex;
 	align-items: center;
+	gap: 5px;
 	border-radius: 100px;
 	padding: 4px 10px;
 	font-size: 11px;
 	font-weight: 600;
 	white-space: nowrap;
+}
+
+.statusDot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentColor;
+	flex-shrink: 0;
 }
 
 .statusSynced {
@@ -254,24 +288,10 @@
 	color: #b45309;
 }
 
-.cardBody {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-}
-
-.programName {
-	margin: 0;
-	font-size: 0.9rem;
-	font-weight: 700;
-	color: #1e2f45;
-	line-height: 1.4;
-}
-
 .programUpdated {
 	margin: 0;
-	font-size: 0.81rem;
-	color: #9aabbc;
+	font-size: 0.78rem;
+	color: #b0bfcc;
 }
 
 .cardActions {
@@ -443,6 +463,7 @@
 @media (max-width: 980px) {
 	.programGrid {
 		grid-template-columns: 1fr;
+		grid-template-rows: repeat(4, 1fr);
 	}
 
 	.heroCard {
@@ -452,11 +473,6 @@
 
 	.heroActions {
 		width: 100%;
-	}
-
-	.cardHeader {
-		align-items: flex-start;
-		flex-direction: column;
 	}
 }
 

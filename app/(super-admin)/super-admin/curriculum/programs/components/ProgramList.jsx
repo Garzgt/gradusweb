@@ -64,36 +64,41 @@ export default function ProgramList({ initialPrograms, initialLoadError }) {
 
           return (
             <article className={styles.programCard} key={department.code}>
-              <div className={styles.cardHeader}>
-                <div className={styles.cardHeadLeft}>
-                  <span className={styles.departmentLogoWrap}>
-                    <Image
-                      src={getDepartmentLogoSrc(department.code)}
-                      alt={`${displayName} logo`}
-                      width={48}
-                      height={48}
-                      className={styles.departmentLogo}
-                    />
-                  </span>
+              <div className={styles.cardMain}>
+                <span className={styles.departmentLogoWrap}>
+                  <Image
+                    src={getDepartmentLogoSrc(department.code)}
+                    alt={`${displayName} logo`}
+                    width={96}
+                    height={96}
+                    className={styles.departmentLogo}
+                  />
+                </span>
+                <div className={styles.cardInfo}>
                   <span className={styles.codePill}>{department.code}</span>
+                  <h2 className={styles.programName}>{displayName}</h2>
+                  <p className={styles.programDescription}>
+                    {department.isSynced
+                      ? "Registered in the curriculum database."
+                      : "Not yet available in the database."}
+                  </p>
                 </div>
+              </div>
 
+              <div className={styles.cardFooter}>
                 <span
                   className={`${styles.statusBadge} ${
                     department.isSynced ? styles.statusSynced : styles.statusPending
                   }`}
                 >
-                  {department.isSynced ? "Synced" : "Pending DB sync"}
+                  <span className={styles.statusDot} />
+                  {department.isSynced ? "Synced" : "Pending sync"}
                 </span>
-              </div>
-
-              <div className={styles.cardBody}>
-                <h2 className={styles.programName}>{displayName}</h2>
-                <p className={styles.programUpdated}>
+                <span className={styles.programUpdated}>
                   {department.isSynced
-                    ? `Last updated: ${formatTimestamp(updatedAt)}`
-                    : "Record not yet available in database."}
-                </p>
+                    ? `Updated ${formatTimestamp(updatedAt)}`
+                    : "No record found"}
+                </span>
               </div>
             </article>
           );

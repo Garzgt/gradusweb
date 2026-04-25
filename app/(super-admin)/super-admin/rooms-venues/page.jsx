@@ -1,8 +1,13 @@
-﻿export default function Page() {
+import { getVenues } from "./services/venueService";
+import VenueList from "./components/VenueList";
+import styles from "./page.module.css";
+
+export default async function RoomsVenuesPage() {
+  const venues = await getVenues();
+
   return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /rooms-venues</p>
-    </main>
+    <div className={styles.page}>
+      <VenueList venues={venues} />
+    </div>
   );
 }

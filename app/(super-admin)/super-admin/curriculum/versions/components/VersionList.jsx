@@ -219,7 +219,15 @@ export default function VersionList({
           role="status"
           aria-live="polite"
         >
-          {toast.message}
+          <span className={`${styles.toastIconWrap} ${
+            toast.type === "success" ? styles.toastIconWrapSuccess : styles.toastIconWrapError
+          }`}>
+            {toast.type === "success" ? <ToastCheckIcon /> : <ToastAlertIcon />}
+          </span>
+          <span className={styles.toastMessage}>{toast.message}</span>
+          <button className={styles.toastClose} onClick={() => setToast(null)} aria-label="Dismiss">
+            <ToastCloseIcon />
+          </button>
         </div>
       )}
 
@@ -288,72 +296,69 @@ export default function VersionList({
         <section className={styles.versionGrid}>
           {versions.map((version) => (
             <article className={styles.versionCard} key={version.id}>
-              <div className={styles.cardHeader}>
-                <div className={styles.cardHeadLeft}>
-                  <DepartmentLogo
-                    code={version.program?.code}
-                    label={version.program?.name ?? version.program?.code ?? "Department"}
-                  />
+              <div className={styles.cardMain}>
+                <DepartmentLogo
+                  code={version.program?.code}
+                  label={version.program?.name ?? version.program?.code ?? "Department"}
+                />
+                <div className={styles.cardInfo}>
                   <span className={styles.codePill}>{version.program?.code ?? "N/A"}</span>
+                  <h2 className={styles.versionName}>{version.name}</h2>
+                  <p className={styles.versionProgram}>{version.program?.name ?? "Unknown program"}</p>
+                  <div className={styles.termRow}>
+                    <span className={`${styles.termChip} ${
+                      version.effective_term?.is_active
+                        ? styles.termChipLinked
+                        : styles.termChipUnlinked
+                    }`}>
+                      <TermIcon />
+                      {version.effective_term
+                        ? formatTermLabel(version.effective_term)
+                        : "No linked term"}
+                    </span>
+                    <span className={styles.versionMeta}>
+                      {formatVersionDate(version.updated_at || version.created_at)}
+                    </span>
+                  </div>
                 </div>
+              </div>
 
-                <span
-                  className={`${styles.statusBadge} ${
-                    version.is_active ? styles.statusActive : styles.statusInactive
-                  }`}
-                >
+              <div className={styles.cardFooter}>
+                <span className={`${styles.statusBadge} ${
+                  version.is_active ? styles.statusActive : styles.statusInactive
+                }`}>
+                  <span className={styles.statusDot} />
                   {version.is_active ? "Active" : "Archived"}
                 </span>
-              </div>
 
-              <div className={styles.cardBody}>
-                <h2 className={styles.versionName}>{version.name}</h2>
-                <p className={styles.versionProgram}>{version.program?.name ?? "Unknown program"}</p>
-                <p className={styles.versionMeta}>
-                  Activation term: {formatTermLabel(version.effective_term)}
-                </p>
-                {!version.effective_term && (
-                  <span className={`${styles.statusBadge} ${styles.statusUnlinked}`}>
-                    No linked academic term
-                  </span>
-                )}
-                {version.effective_term && !version.effective_term?.is_active && (
-                  <span className={`${styles.statusBadge} ${styles.statusUnlinked}`}>
-                    Linked to archived term
-                  </span>
-                )}
-                {version.effective_term?.is_active && (
-                  <span className={`${styles.statusBadge} ${styles.statusLinked}`}>
-                    Linked to active term
-                  </span>
-                )}
-                <p className={styles.versionMetaSecondary}>
-                  Last updated: {formatVersionDate(version.updated_at || version.created_at)}
-                </p>
-              </div>
-
-              <div className={styles.cardActions}>
-                <button
-                  className={styles.btnSecondary}
-                  onClick={() => setFormState({ mode: "edit", version })}
-                  disabled={submitting}
-                >
-                  Edit
-                </button>
-                <button
-                  className={styles.btnGhost}
-                  onClick={() => handleToggleVersion(version)}
-                  disabled={submitting}
-                >
-                  {version.is_active ? "Archive" : "Activate"}
-                </button>
-                <button
-                  className={styles.btnDanger}
-                  onClick={() => setDeleteTarget(version)}
-                  disabled={submitting}
-                >
-                  Delete
-                </button>
+                <div className={styles.cardActions}>
+                  <button
+                    className={`${styles.iconBtn} ${styles.iconBtnEdit}`}
+                    onClick={() => setFormState({ mode: "edit", version })}
+                    disabled={submitting}
+                    title="Edit version"
+                  >
+                    <EditIcon />
+                  </button>
+                  <button
+                    className={`${styles.iconBtn} ${
+                      version.is_active ? styles.iconBtnArchive : styles.iconBtnActivate
+                    }`}
+                    onClick={() => handleToggleVersion(version)}
+                    disabled={submitting}
+                    title={version.is_active ? "Archive version" : "Activate version"}
+                  >
+                    {version.is_active ? <ArchiveIcon /> : <ActivateIcon />}
+                  </button>
+                  <button
+                    className={`${styles.iconBtn} ${styles.iconBtnDelete}`}
+                    onClick={() => setDeleteTarget(version)}
+                    disabled={submitting}
+                    title="Delete version"
+                  >
+                    <TrashIcon />
+                  </button>
+                </div>
               </div>
             </article>
           ))}
@@ -387,20 +392,87 @@ export default function VersionList({
 
 function VersionIcon() {
   return (
-    <svg
-      width="17"
-      height="17"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M6 3h8l4 4v14H6z" />
       <path d="M14 3v4h4" />
       <path d="M9 12h6" />
       <path d="M9 16h6" />
+    </svg>
+  );
+}
+
+function TermIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  );
+}
+
+function EditIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+    </svg>
+  );
+}
+
+function ArchiveIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="21 8 21 21 3 21 3 8" />
+      <rect x="1" y="3" width="22" height="5" rx="1" />
+      <line x1="10" y1="12" x2="14" y2="12" />
+    </svg>
+  );
+}
+
+function ActivateIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
+      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+  );
+}
+
+function ToastCheckIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+function ToastAlertIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="8" x2="12" y2="12" />
+      <line x1="12" y1="16" x2="12.01" y2="16" />
+    </svg>
+  );
+}
+
+function ToastCloseIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
     </svg>
   );
 }
@@ -415,8 +487,8 @@ function DepartmentLogo({ code, label }) {
         <Image
           src={logoSrc}
           alt={`${label} logo`}
-          width={44}
-          height={44}
+          width={72}
+          height={72}
           className={styles.departmentLogo}
           onError={() => setHasImageError(true)}
         />
