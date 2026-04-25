@@ -531,6 +531,416 @@
   border-radius: 8px;
 }
 
+/* ─────────────────────────────────────────────
+   Improved Section Form modal  (sf = section form)
+───────────────────────────────────────────── */
+
+.sfPanel {
+  background: #ffffff;
+  border-radius: 14px;
+  width: min(580px, 94vw);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.20);
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Header */
+.sfHeader {
+  background: linear-gradient(135deg, #1c3356 0%, #2a4d7f 100%);
+  padding: 20px 22px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.sfHeaderLeft {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.sfHeaderIcon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+}
+
+.sfHeaderMeta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 3px;
+}
+
+.sfHeaderBadge {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1c3356;
+  background: #ffffff;
+  border-radius: 5px;
+  padding: 2px 7px;
+  letter-spacing: 0.04em;
+}
+
+.sfHeaderBadgeDim {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255,255,255,0.45);
+  background: rgba(255,255,255,0.1);
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+
+.sfHeaderTerm {
+  font-size: 11px;
+  color: rgba(255,255,255,0.55);
+}
+
+.sfHeaderCode {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0;
+  letter-spacing: 0.04em;
+  font-family: "SF Mono", "Fira Mono", monospace;
+  line-height: 1.2;
+}
+
+.sfHeaderSub {
+  font-size: 0.78rem;
+  color: rgba(255,255,255,0.55);
+  margin: 3px 0 0 0;
+}
+
+.sfCloseBtn {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.2);
+  background: rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.8);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 80ms ease;
+}
+.sfCloseBtn:hover  { background: rgba(255,255,255,0.2); color: #fff; }
+.sfCloseBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Scrollable body */
+.sfBody {
+  overflow-y: auto;
+  padding: 20px 22px 0;
+  flex: 1;
+}
+
+/* Section block */
+.sfSection {
+  margin-bottom: 20px;
+}
+
+.sfSectionHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #7a93b0;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eef1f7;
+}
+
+.sfSectionIcon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #4a87d0;
+  flex-shrink: 0;
+}
+
+/* 2-col grid */
+.sfGrid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* Improved input */
+.sfInput {
+  width: 100%;
+  height: 38px;
+  border: 1.5px solid #dce4ef;
+  border-radius: 9px;
+  padding: 0 12px;
+  font-size: 0.875rem;
+  color: #1e2f45;
+  background: #fafcff;
+  outline: none;
+  transition: border-color 100ms ease, box-shadow 100ms ease, background 100ms ease;
+  box-sizing: border-box;
+  appearance: none;
+}
+
+.sfInput:focus {
+  border-color: #4a87d0;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(74, 135, 208, 0.14);
+}
+
+.sfInput:disabled {
+  background: #f4f6fa;
+  color: #a0aec0;
+  cursor: not-allowed;
+}
+
+.sfInputLocked {
+  background: #f0f4fa;
+  color: #8899b0;
+  border-style: dashed;
+}
+
+.sfInputMono {
+  font-family: "SF Mono", "Fira Mono", monospace;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sfLockedNote {
+  font-size: 11px;
+  color: #9aabbc;
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+}
+
+/* Required / optional markers */
+.sfReq {
+  color: #dc2626;
+  font-size: 12px;
+  margin-left: 1px;
+}
+
+/* Pill selector */
+.sfPillRow {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sfPill {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border-radius: 8px;
+  border: 1.5px solid #dce4ef;
+  background: #fafcff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #6b7d94;
+  cursor: pointer;
+  transition: all 100ms ease;
+  white-space: nowrap;
+}
+
+.sfPill:hover:not(:disabled) {
+  border-color: #4a87d0;
+  color: #4a87d0;
+  background: #eff6ff;
+}
+
+.sfPillActive {
+  border-color: #4a87d0;
+  background: #eff6ff;
+  color: #1c3356;
+}
+
+.sfPill:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Capacity stepper */
+.sfCapacityRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  background: #fafcff;
+  border: 1.5px solid #dce4ef;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.sfCapacityLabel {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #1e2f45;
+  margin: 0 0 2px 0;
+}
+
+.sfCapacitySub {
+  font-size: 0.78rem;
+  color: #9aabbc;
+  margin: 0;
+}
+
+.sfStepperControls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sfStepperBtn {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1.5px solid #d0d8e4;
+  background: #ffffff;
+  color: #4a87d0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 80ms ease, border-color 80ms ease;
+}
+
+.sfStepperBtn:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #4a87d0;
+}
+
+.sfStepperBtn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.sfStepperValue {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #1e2f45;
+  min-width: 42px;
+  text-align: center;
+  line-height: 1;
+}
+
+/* Saturday toggle row */
+.sfToggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  background: #fafcff;
+  border: 1.5px solid #dce4ef;
+  border-radius: 10px;
+}
+
+.sfToggleLabel {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #1e2f45;
+  margin: 0 0 2px 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sfAutoTag {
+  font-size: 10px;
+  font-weight: 700;
+  background: #fff7ed;
+  color: #b45309;
+  border: 1px solid #fde8c0;
+  border-radius: 4px;
+  padding: 1px 5px;
+  letter-spacing: 0.04em;
+}
+
+.sfToggleSub {
+  font-size: 0.78rem;
+  color: #9aabbc;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.sfToggle {
+  width: 44px;
+  height: 24px;
+  border-radius: 100px;
+  border: none;
+  cursor: pointer;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background 180ms ease;
+}
+
+.sfToggleOn  { background: #16a34a; justify-content: flex-end; }
+.sfToggleOff { background: #d0d8e4; justify-content: flex-start; }
+
+.sfToggle:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.sfToggleThumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.20);
+}
+
+/* Footer */
+.sfFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 22px;
+  border-top: 1px solid #eef1f7;
+  background: #ffffff;
+  flex-shrink: 0;
+  position: sticky;
+  bottom: 0;
+}
+
+.sfBtnSubmit {
+  background: linear-gradient(135deg, #1c3356 0%, #2a4d7f 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  padding: 9px 24px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 100ms ease, box-shadow 100ms ease;
+  box-shadow: 0 2px 8px rgba(28, 51, 86, 0.30);
+}
+
+.sfBtnSubmit:hover:not(:disabled) {
+  opacity: 0.92;
+  box-shadow: 0 4px 14px rgba(28, 51, 86, 0.35);
+}
+
+.sfBtnSubmit:disabled { opacity: 0.55; cursor: not-allowed; }
+
 /* ── Create/Edit form modal ── */
 .formOverlay {
   position: fixed;
