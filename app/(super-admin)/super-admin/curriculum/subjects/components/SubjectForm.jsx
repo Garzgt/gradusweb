@@ -1043,8 +1043,9 @@ export default function SubjectForm({
             className={styles.formCloseBtn}
             onClick={onCancel}
             disabled={submitting}
+            aria-label="Close"
           >
-            Close
+            <FormXIcon />
           </button>
         </div>
 
@@ -1057,8 +1058,15 @@ export default function SubjectForm({
               }`}
               onClick={() => setCurrentStep(STEP.FOUNDATION)}
             >
-              <span className={styles.formStepIndex}>1</span>
-              <span className={styles.formStepLabel}>Academic and Core</span>
+              <span className={`${styles.formStepIndex} ${
+                isStepOne ? styles.formStepIndexActive : styles.formStepIndexDone
+              }`}>
+                {isStepOne ? "1" : <FormStepCheckIcon />}
+              </span>
+              <div className={styles.formStepText}>
+                <span className={styles.formStepLabel}>Academic &amp; Core</span>
+                <span className={styles.formStepSub}>Version, code, type, placement</span>
+              </div>
             </button>
 
             <button
@@ -1075,8 +1083,15 @@ export default function SubjectForm({
                 setCurrentStep(STEP.PROFILE);
               }}
             >
-              <span className={styles.formStepIndex}>2</span>
-              <span className={styles.formStepLabel}>Schedule and Prerequisites</span>
+              <span className={`${styles.formStepIndex} ${
+                !isStepOne ? styles.formStepIndexActive : ""
+              }`}>
+                2
+              </span>
+              <div className={styles.formStepText}>
+                <span className={styles.formStepLabel}>Schedule &amp; Prerequisites</span>
+                <span className={styles.formStepSub}>Units, delivery, venue, prereqs</span>
+              </div>
             </button>
           </div>
 
@@ -1438,7 +1453,10 @@ export default function SubjectForm({
             </div>
 
             <aside className={styles.formPreviewPane}>
-              <h3 className={styles.formPreviewTitle}>Live Subject Preview</h3>
+              <h3 className={styles.formPreviewTitle}>
+                <span className={styles.formPreviewLiveDot} aria-hidden="true" />
+                Live Preview
+              </h3>
               <article className={styles.formPreviewCard} style={{ "--subject-accent": previewColor }}>
                 <div className={styles.formPreviewTopRow}>
                   <span
@@ -1536,5 +1554,22 @@ export default function SubjectForm({
         </form>
       </div>
     </div>
+  );
+}
+
+function FormXIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
+function FormStepCheckIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
   );
 }

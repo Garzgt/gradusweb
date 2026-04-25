@@ -68,13 +68,19 @@ export default function SuperAdminHeader({
             </div>
           ) : null}
 
+          <div className={styles.actionsSep} aria-hidden="true" />
+
           <button
             className={styles.signOutButton}
             disabled={isLoggingOut}
             onClick={onLogout}
             type="button"
           >
-            <SignOutIcon />
+            {isLoggingOut ? (
+              <span className={styles.signOutSpinner} aria-hidden="true" />
+            ) : (
+              <SignOutIcon />
+            )}
             <span>{isLoggingOut ? "Signing out…" : "Sign Out"}</span>
           </button>
         </div>
