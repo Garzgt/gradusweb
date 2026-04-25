@@ -3101,7 +3101,7 @@ CREATE TABLE "public"."sections" (
     CONSTRAINT "sections_enrolled_count_check" CHECK (("enrolled_count" >= 0)),
     CONSTRAINT "sections_enrolled_le_capacity_chk" CHECK (("enrolled_count" <= "capacity")),
     CONSTRAINT "sections_semester_check" CHECK (("semester" = ANY (ARRAY[1, 2, 3]))),
-    CONSTRAINT "sections_year_level_check" CHECK ((("year_level" >= 1) AND ("year_level" <= 6)))
+    CONSTRAINT "sections_year_level_check" CHECK ((("year_level" >= 1) AND ("year_level" <= 4)))
 );
 
 
@@ -3135,7 +3135,7 @@ CREATE TABLE "public"."subjects" (
     CONSTRAINT "subjects_nstp_rule_chk" CHECK ((("subject_type" <> 'nstp'::"public"."subject_type") OR (("lec_units" = (0)::numeric) AND ("lab_units" = (0)::numeric) AND ("credit_units" = (3)::numeric) AND ("delivery_pattern" = 'single_day'::"public"."delivery_pattern")))),
     CONSTRAINT "subjects_pe_rule_chk" CHECK ((("subject_type" <> 'pe'::"public"."subject_type") OR (("lec_units" = (0)::numeric) AND ("lab_units" = (0)::numeric) AND ("credit_units" = (2)::numeric) AND ("delivery_pattern" = 'single_day'::"public"."delivery_pattern")))),
     CONSTRAINT "subjects_semester_check" CHECK (("semester" = ANY (ARRAY[1, 2, 3]))),
-    CONSTRAINT "subjects_year_level_check" CHECK ((("year_level" >= 1) AND ("year_level" <= 6)))
+    CONSTRAINT "subjects_year_level_check" CHECK ((("year_level" >= 1) AND ("year_level" <= 4)))
 );
 
 
@@ -3322,7 +3322,7 @@ CREATE TABLE "public"."standing_evaluations" (
     "evaluated_by" "uuid",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "standing_evaluations_current_year_level_check" CHECK ((("current_year_level" >= 1) AND ("current_year_level" <= 6)))
+    CONSTRAINT "standing_evaluations_current_year_level_check" CHECK ((("current_year_level" >= 1) AND ("current_year_level" <= 4)))
 );
 
 
@@ -3401,7 +3401,7 @@ CREATE TABLE "public"."students" (
     "is_active" boolean DEFAULT true NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "students_current_year_level_check" CHECK ((("current_year_level" >= 1) AND ("current_year_level" <= 6))),
+    CONSTRAINT "students_current_year_level_check" CHECK ((("current_year_level" >= 1) AND ("current_year_level" <= 4))),
     CONSTRAINT "students_email_domain_chk" CHECK (("lower"("email") ~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$'::"text"))
 );
 

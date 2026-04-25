@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 
-const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester", 3: "Summer" };
+const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
 export async function getDashboardData() {
   try {

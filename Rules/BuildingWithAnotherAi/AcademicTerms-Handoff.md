@@ -53,7 +53,7 @@ app/(super-admin)/super-admin/academic-terms/
 CREATE TABLE public.academic_terms (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   school_year text NOT NULL,                        -- e.g. "2024-2025"
-  semester    smallint NOT NULL CHECK (semester IN (1, 2, 3)),
+  semester    smallint NOT NULL CHECK (semester IN (1, 2)),
   start_date  date,
   end_date    date,
   is_active   boolean NOT NULL DEFAULT false,       -- only ONE can be true at a time
@@ -67,7 +67,7 @@ CREATE TABLE public.academic_terms (
 **Business rules:**
 - Only **one** term may have `is_active = true` at a time. Activating a term must deactivate all others in the same transaction.
 - A **locked** term (`is_locked = true`) means grading is closed. Teachers cannot post new grades.
-- `semester` values map to: `1 → "1st Semester"`, `2 → "2nd Semester"`, `3 → "Summer"`.
+- `semester` values map to: `1 → "1st Semester"`, `2 → "2nd Semester"`.
 - `school_year` format is `"YYYY-YYYY"` (e.g. `"2024-2025"`).
 
 ---
@@ -83,7 +83,6 @@ import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 export const SEMESTER_LABEL = {
   1: "1st Semester",
   2: "2nd Semester",
-  3: "Summer",
 };
 
 export async function getAllTerms() {
@@ -448,7 +447,7 @@ Each academic term should render as a horizontal card row. Follow this layout:
 ## 10. "Create Term" Form UX
 
 - Use a **modal dialog** or an **inline form panel** — avoid full-page navigation for create.
-- Fields required: `school_year` (text), `semester` (select: 1/2/3), `start_date` (date), `end_date` (date).
+- Fields required: `school_year` (text), `semester` (select: 1/2), `start_date` (date), `end_date` (date).
 - Validate `end_date > start_date` client-side before submitting.
 - `school_year` must match pattern `YYYY-YYYY` where the second year = first year + 1.
 - After successful creation, revalidate the list using Next.js `revalidatePath("/super-admin/academic-terms")`.

@@ -7,8 +7,8 @@ import DeleteSectionDialog from "./DeleteSectionDialog";
 import { toggleSectionActiveAction } from "../actions/sectionActions";
 import styles from "../page.module.css";
 
-const SEMESTER_LABEL = { 1: "1st Sem", 2: "2nd Sem", 3: "Summer" };
-const YEAR_LEVEL_LABEL = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "5th", 6: "6th" };
+const SEMESTER_LABEL = { 1: "1st Sem", 2: "2nd Sem" };
+const YEAR_LEVEL_LABEL = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th" };
 
 export default function SectionList({ sections, programs, terms, curriculumVersions }) {
   const [toast, setToast] = useState(null);

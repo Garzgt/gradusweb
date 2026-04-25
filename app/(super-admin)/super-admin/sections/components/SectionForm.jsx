@@ -7,7 +7,6 @@ import styles from "../page.module.css";
 const SEMESTER_OPTIONS = [
   { value: 1, label: "1st Semester" },
   { value: 2, label: "2nd Semester" },
-  { value: 3, label: "Summer" },
 ];
 
 const YEAR_LEVEL_OPTIONS = [
@@ -15,11 +14,11 @@ const YEAR_LEVEL_OPTIONS = [
   { value: 2, label: "2nd Year" },
   { value: 3, label: "3rd Year" },
   { value: 4, label: "4th Year" },
-  { value: 5, label: "5th Year" },
-  { value: 6, label: "6th Year" },
 ];
 
-const TERM_SEM_LABEL = { 1: "1st Sem", 2: "2nd Sem", 3: "Summer" };
+const TERM_SEM_LABEL = { 1: "1st Sem", 2: "2nd Sem" };
+const VALID_YEAR_LEVELS = [1, 2, 3, 4];
+const VALID_SEMESTERS = [1, 2];
 
 export default function SectionForm({
   section,
@@ -71,8 +70,17 @@ export default function SectionForm({
       errs.curriculum_version_id = "Curriculum version is required.";
     if (!fields.section_code.trim()) errs.section_code = "Section code is required.";
     else if (fields.section_code.trim().length > 50) errs.section_code = "Max 50 characters.";
-    if (!fields.year_level) errs.year_level = "Year level is required.";
-    if (!fields.semester) errs.semester = "Semester is required.";
+    if (!fields.year_level) {
+      errs.year_level = "Year level is required.";
+    } else if (!VALID_YEAR_LEVELS.includes(Number(fields.year_level))) {
+      errs.year_level = "Year level must be between 1 and 4.";
+    }
+
+    if (!fields.semester) {
+      errs.semester = "Semester is required.";
+    } else if (!VALID_SEMESTERS.includes(Number(fields.semester))) {
+      errs.semester = "Semester must be 1 or 2.";
+    }
     const cap = Number(fields.capacity);
     if (!fields.capacity || isNaN(cap) || cap < 1) errs.capacity = "Capacity must be at least 1.";
     else if (cap > 200) errs.capacity = "Capacity cannot exceed 200.";

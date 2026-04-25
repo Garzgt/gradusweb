@@ -2,10 +2,10 @@
 
 import styles from "../page.module.css";
 
-const SEMESTER_LABEL = { 1: "1st Sem", 2: "2nd Sem", 3: "Summer" };
+const SEMESTER_LABEL = { 1: "1st Sem", 2: "2nd Sem" };
 const YEAR_LEVEL_LABEL = {
   1: "1st Year", 2: "2nd Year", 3: "3rd Year",
-  4: "4th Year", 5: "5th Year", 6: "6th Year",
+  4: "4th Year",
 };
 
 export default function SectionFilterBar({ filters, setFilters, programs, terms }) {
@@ -58,7 +58,7 @@ export default function SectionFilterBar({ filters, setFilters, programs, terms 
         aria-label="Filter by year level"
       >
         <option value="">All Year Levels</option>
-        {[1, 2, 3, 4, 5, 6].map((y) => (
+        {[1, 2, 3, 4].map((y) => (
           <option key={y} value={y}>
             {YEAR_LEVEL_LABEL[y]}
           </option>

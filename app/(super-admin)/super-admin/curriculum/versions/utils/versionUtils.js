@@ -1,7 +1,6 @@
 export const SEMESTER_LABELS = {
   1: "1st Semester",
   2: "2nd Semester",
-  3: "Summer",
 };
 
 export function formatSemesterLabel(semester) {
