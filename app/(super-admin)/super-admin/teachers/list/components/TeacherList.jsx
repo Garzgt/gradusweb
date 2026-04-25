@@ -129,15 +129,15 @@ export default function TeacherList({ teachers }) {
 
       {/* Filter bar */}
       <div className={styles.filterBar}>
-        {/* Search */}
+        {/* Row 1: Search */}
         <div className={styles.filterSearchWrap}>
-          <span className={styles.filterSearchIcon}><SearchIcon /></span>
+          <SearchIcon />
           <input
             className={styles.filterSearch}
             type="text"
             placeholder="Search by name, employee no., department…"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           />
           {search && (
             <button className={styles.filterSearchClear} onClick={() => setSearch("")} aria-label="Clear search">
@@ -146,34 +146,62 @@ export default function TeacherList({ teachers }) {
           )}
         </div>
 
-        <select
-          className={styles.filterSelect}
-          value={filters.employment_type}
-          onChange={(e) => setFilters((f) => ({ ...f, employment_type: e.target.value }))}
-        >
-          <option value="">All Types</option>
-          <option value="full_time">Full Time</option>
-          <option value="part_time">Part Time</option>
-        </select>
+        <div className={styles.filterDivider} />
 
-        <select
-          className={styles.filterSelect}
-          value={filters.status}
-          onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
-        >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
+        {/* Row 2: Chip filters */}
+        <div className={styles.filterChipRows}>
+          <div className={styles.filterChipGroup}>
+            <span className={styles.filterChipLabel}>Type</span>
+            <div className={styles.filterChips}>
+              {[
+                { value: "",          label: "All" },
+                { value: "full_time", label: "Full Time" },
+                { value: "part_time", label: "Part Time" },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`${styles.filterChip} ${filters.employment_type === opt.value ? styles.filterChipActive : ""}`}
+                  onClick={() => { setFilters((f) => ({ ...f, employment_type: opt.value })); setPage(1); }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-        {hasFilters && (
-          <button
-            className={styles.filterClear}
-            onClick={() => { setSearch(""); setFilters({ employment_type: "", status: "all" }); }}
-          >
-            Clear all
-          </button>
-        )}
+          <div className={styles.filterChipSep} aria-hidden="true" />
+
+          <div className={styles.filterChipGroup}>
+            <span className={styles.filterChipLabel}>Status</span>
+            <div className={styles.filterChips}>
+              {[
+                { value: "all",      label: "All" },
+                { value: "active",   label: "Active" },
+                { value: "inactive", label: "Inactive" },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`${styles.filterChip} ${filters.status === opt.value ? styles.filterChipActive : ""}`}
+                  onClick={() => { setFilters((f) => ({ ...f, status: opt.value })); setPage(1); }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {hasFilters && (
+            <button
+              type="button"
+              className={styles.filterClearAll}
+              onClick={() => { setSearch(""); setFilters({ employment_type: "", status: "all" }); setPage(1); }}
+            >
+              Clear all
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Table or empty state */}

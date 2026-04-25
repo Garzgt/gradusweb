@@ -344,63 +344,77 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
 
           {/* Filter bar */}
           <div className={styles.filterBar}>
-            <div className={styles.filterSearchWrap}>
-              <span className={styles.filterSearchIcon}><SearchIcon /></span>
-              <input
-                className={styles.filterSearch}
-                type="text"
-                placeholder="Search by teacher name or employee no…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              {search && (
-                <button
-                  className={styles.filterSearchClear}
-                  onClick={() => setSearch("")}
-                  aria-label="Clear search"
+            {/* Row 1: Search + Term */}
+            <div className={styles.filterTopRow}>
+              <div className={styles.filterSearchWrap}>
+                <SearchIcon />
+                <input
+                  className={styles.filterSearch}
+                  type="text"
+                  placeholder="Search by teacher name or employee no…"
+                  value={search}
+                  onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                />
+                {search && (
+                  <button
+                    className={styles.filterSearchClear}
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                  >
+                    <ClearIcon />
+                  </button>
+                )}
+              </div>
+
+              <div className={styles.filterTermWrap}>
+                <TermIcon />
+                <select
+                  className={styles.filterTermSelect}
+                  value={selectedTermId}
+                  onChange={(e) => setSelectedTermId(e.target.value)}
+                  aria-label="Select term"
                 >
-                  <ClearIcon />
+                  <option value="">— Select Term —</option>
+                  {terms.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.school_year} — {SEMESTER_LABEL[t.semester]}
+                      {t.is_active ? " (Active)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className={styles.filterRowDivider} />
+
+            {/* Row 2: Dept chips */}
+            <div className={styles.filterChipRows}>
+              <div className={styles.filterChipGroup}>
+                <span className={styles.filterChipLabel}>Dept</span>
+                <div className={styles.filterChips}>
+                  {["", "BSIT", "BSBA", "BEED", "BSHM"].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      className={`${styles.filterChip} ${deptFilter === d ? styles.filterChipActive : ""}`}
+                      onClick={() => { setDeptFilter(d); setPage(1); }}
+                    >
+                      {d || "All"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {hasFilters && (
+                <button
+                  type="button"
+                  className={styles.filterClearAll}
+                  onClick={() => { setSearch(""); setDeptFilter(""); setPage(1); }}
+                >
+                  Clear all
                 </button>
               )}
             </div>
-
-            <select
-              className={styles.filterSelect}
-              value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
-            >
-              <option value="">All Departments</option>
-              <option value="BSIT">BSIT</option>
-              <option value="BSBA">BSBA</option>
-              <option value="BEED">BEED</option>
-              <option value="BSHM">BSHM</option>
-            </select>
-
-            <select
-              className={styles.filterSelect}
-              value={selectedTermId}
-              onChange={(e) => setSelectedTermId(e.target.value)}
-            >
-              <option value="">— Select Term —</option>
-              {terms.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.school_year} — {SEMESTER_LABEL[t.semester]}
-                  {t.is_active ? " (Active)" : ""}
-                </option>
-              ))}
-            </select>
-
-            {hasFilters && (
-              <button
-                className={styles.filterClear}
-                onClick={() => {
-                  setSearch("");
-                  setDeptFilter("");
-                }}
-              >
-                Clear filters
-              </button>
-            )}
           </div>
 
           {/* No term selected prompt */}
@@ -659,6 +673,14 @@ function ToastCloseIcon() {
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <line x1="18" y1="6" x2="6" y2="18" />
       <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
+function TermIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
     </svg>
   );
 }

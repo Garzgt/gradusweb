@@ -383,74 +383,117 @@ export default function SubjectList({ initialData, initialLoadError }) {
       </section>
 
       <section className={styles.filterPanel}>
-        <div className={styles.filterGrid}>
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel}>Search</label>
+        {/* Row 1: Search + Curriculum Version */}
+        <div className={styles.filterTopRow}>
+          <div className={styles.filterSearchWrap}>
+            <FilterSearchIcon />
             <input
-              className={styles.input}
+              className={styles.filterSearchInput}
               value={filters.q}
-              onChange={(event) => setFilters((prev) => ({ ...prev, q: event.target.value }))}
-              placeholder="Search by subject code or title"
+              onChange={(e) => setFilters((prev) => ({ ...prev, q: e.target.value }))}
+              placeholder="Search by subject code or title…"
+              aria-label="Search subjects"
             />
+            {filters.q && (
+              <button
+                type="button"
+                className={styles.filterSearchClear}
+                onClick={() => setFilters((prev) => ({ ...prev, q: "" }))}
+                aria-label="Clear search"
+              >
+                <FilterClearIcon />
+              </button>
+            )}
           </div>
 
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel}>Curriculum Version</label>
+          <div className={styles.filterVersionWrap}>
+            <FilterVersionIcon />
             <select
-              className={styles.input}
+              className={styles.filterVersionSelect}
               value={filters.curriculumVersionId}
-              onChange={(event) =>
-                setFilters((prev) => ({ ...prev, curriculumVersionId: event.target.value }))
-              }
+              onChange={(e) => setFilters((prev) => ({ ...prev, curriculumVersionId: e.target.value }))}
+              aria-label="Curriculum version"
             >
               <option value="">All versions</option>
-              {(pageData.versions ?? []).map((version) => (
-                <option key={version.id} value={version.id}>
-                  {version.program?.code ?? "N/A"} - {version.name}
-                  {version.is_active ? " (Active)" : ""}
+              {(pageData.versions ?? []).map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.program?.code ?? "N/A"} – {v.name}{v.is_active ? " (Active)" : ""}
                 </option>
               ))}
             </select>
           </div>
+        </div>
 
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel}>Year Level</label>
-            <select
-              className={styles.input}
-              value={filters.yearLevel}
-              onChange={(event) => setFilters((prev) => ({ ...prev, yearLevel: event.target.value }))}
+        {/* Divider */}
+        <div className={styles.filterDivider} />
+
+        {/* Row 2: Year + Semester chips */}
+        <div className={styles.filterChipRows}>
+          <div className={styles.filterChipGroup}>
+            <span className={styles.filterChipLabel}>Year</span>
+            <div className={styles.filterChips}>
+              <button
+                type="button"
+                className={`${styles.filterChip} ${!filters.yearLevel ? styles.filterChipActive : ""}`}
+                onClick={() => setFilters((prev) => ({ ...prev, yearLevel: "" }))}
+              >
+                All
+              </button>
+              {[
+                { value: "1", label: "1st Year" },
+                { value: "2", label: "2nd Year" },
+                { value: "3", label: "3rd Year" },
+                { value: "4", label: "4th Year" },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`${styles.filterChip} ${filters.yearLevel === opt.value ? styles.filterChipActive : ""}`}
+                  onClick={() => setFilters((prev) => ({ ...prev, yearLevel: opt.value }))}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={styles.filterChipSep} aria-hidden="true" />
+
+          <div className={styles.filterChipGroup}>
+            <span className={styles.filterChipLabel}>Semester</span>
+            <div className={styles.filterChips}>
+              <button
+                type="button"
+                className={`${styles.filterChip} ${!filters.semester ? styles.filterChipActive : ""}`}
+                onClick={() => setFilters((prev) => ({ ...prev, semester: "" }))}
+              >
+                All
+              </button>
+              {[
+                { value: "1", label: "1st Sem" },
+                { value: "2", label: "2nd Sem" },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`${styles.filterChip} ${filters.semester === opt.value ? styles.filterChipActive : ""}`}
+                  onClick={() => setFilters((prev) => ({ ...prev, semester: opt.value }))}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {isFiltered && (
+            <button
+              type="button"
+              className={styles.filterClearAll}
+              onClick={handleResetFilters}
             >
-              <option value="">All years</option>
-              {[1, 2, 3, 4].map((yearLevel) => (
-                <option key={yearLevel} value={yearLevel}>
-                  Year {yearLevel}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel}>Semester</label>
-            <select
-              className={styles.input}
-              value={filters.semester}
-              onChange={(event) => setFilters((prev) => ({ ...prev, semester: event.target.value }))}
-            >
-              <option value="">All semesters</option>
-              {[1, 2].map((semester) => (
-                <option key={semester} value={semester}>
-                  {semester === 1 ? "1st Semester" : "2nd Semester"}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className={`${styles.filterField} ${styles.filterActionField}`}>
-            <span className={styles.filterLabel}>&nbsp;</span>
-            <button type="button" className={styles.btnGhost} onClick={handleResetFilters}>
-              Reset
+              Clear all
             </button>
-          </div>
+          )}
         </div>
       </section>
 
@@ -711,6 +754,30 @@ function ToastCloseIcon() {
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <line x1="18" y1="6" x2="6" y2="18" />
       <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
+function FilterSearchIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+  );
+}
+
+function FilterClearIcon() {
+  return (
+    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
+function FilterVersionIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="16" y2="17" />
     </svg>
   );
 }

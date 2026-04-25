@@ -307,6 +307,189 @@
 	flex-wrap: wrap;
 }
 
+/* ── Chip filter layout ── */
+.filterTopRow {
+	display: flex;
+	gap: 10px;
+	align-items: stretch;
+}
+
+.filterSearchWrap {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	border: 1px solid #d7deea;
+	border-radius: 8px;
+	background: #ffffff;
+	padding: 0 12px;
+	transition: border-color 80ms ease, box-shadow 80ms ease;
+	color: #9aabbc;
+}
+
+.filterSearchWrap:focus-within {
+	border-color: #4a87d0;
+	box-shadow: 0 0 0 3px rgba(74, 135, 208, 0.18);
+	color: #4a87d0;
+}
+
+.filterSearchInput {
+	flex: 1;
+	border: none;
+	background: transparent;
+	color: #1e2f45;
+	font-size: 0.86rem;
+	padding: 10px 0;
+	outline: none;
+	min-width: 0;
+}
+
+.filterSearchInput::placeholder {
+	color: #b0bbc9;
+}
+
+.filterSearchClear {
+	display: grid;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	border: none;
+	background: #dde4ed;
+	color: #6b7d94;
+	border-radius: 50%;
+	cursor: pointer;
+	flex-shrink: 0;
+	transition: background 80ms ease, color 80ms ease;
+	padding: 0;
+}
+
+.filterSearchClear:hover {
+	background: #c9d2df;
+	color: #1e2f45;
+}
+
+.filterVersionWrap {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	border: 1px solid #d7deea;
+	border-radius: 8px;
+	background: #ffffff;
+	padding: 0 12px;
+	min-width: 210px;
+	max-width: 280px;
+	transition: border-color 80ms ease, box-shadow 80ms ease;
+	color: #9aabbc;
+}
+
+.filterVersionWrap:focus-within {
+	border-color: #4a87d0;
+	box-shadow: 0 0 0 3px rgba(74, 135, 208, 0.18);
+	color: #4a87d0;
+}
+
+.filterVersionSelect {
+	flex: 1;
+	border: none;
+	background: transparent;
+	color: #1e2f45;
+	font-size: 0.84rem;
+	padding: 10px 0;
+	outline: none;
+	cursor: pointer;
+	min-width: 0;
+}
+
+.filterDivider {
+	height: 1px;
+	background: #edf1f6;
+	margin: 2px 0;
+}
+
+.filterChipRows {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.filterChipGroup {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	flex-wrap: wrap;
+}
+
+.filterChipLabel {
+	font-size: 0.74rem;
+	font-weight: 700;
+	color: #9aabbc;
+	white-space: nowrap;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.filterChips {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-wrap: wrap;
+}
+
+.filterChip {
+	display: inline-flex;
+	align-items: center;
+	border: 1px solid #d7deea;
+	border-radius: 999px;
+	background: #f8fafc;
+	color: #4b5568;
+	padding: 5px 13px;
+	font-size: 0.78rem;
+	font-weight: 600;
+	cursor: pointer;
+	transition: border-color 80ms ease, background 80ms ease, color 80ms ease;
+	line-height: 1.2;
+}
+
+.filterChip:hover {
+	border-color: #b0c6dc;
+	background: #f1f5f9;
+	color: #1e2f45;
+}
+
+.filterChipActive {
+	border-color: #4a87d0;
+	background: #eff6ff;
+	color: #1c3356;
+	font-weight: 700;
+}
+
+.filterChipSep {
+	width: 1px;
+	height: 22px;
+	background: #e0e8f0;
+	flex-shrink: 0;
+}
+
+.filterClearAll {
+	border: none;
+	background: transparent;
+	color: #9aabbc;
+	font-size: 0.78rem;
+	font-weight: 600;
+	cursor: pointer;
+	padding: 5px 8px;
+	border-radius: 6px;
+	transition: color 80ms ease, background 80ms ease;
+	margin-left: auto;
+	white-space: nowrap;
+}
+
+.filterClearAll:hover {
+	color: #dc2626;
+	background: #fef2f2;
+}
+
 @keyframes subjectSkeletonShimmer {
 	0% {
 		background-position: -700px 0;
@@ -1704,6 +1887,11 @@
 	.filterActionField {
 		grid-column: span 2;
 	}
+
+	.filterVersionWrap {
+		min-width: 180px;
+		max-width: 240px;
+	}
 }
 
 @media (max-width: 980px) {
@@ -1836,6 +2024,23 @@
 
 	.filterSpan2 {
 		grid-column: span 1;
+	}
+
+	.filterTopRow {
+		flex-direction: column;
+	}
+
+	.filterVersionWrap {
+		min-width: 0;
+		max-width: none;
+	}
+
+	.filterChipSep {
+		display: none;
+	}
+
+	.filterClearAll {
+		margin-left: 0;
 	}
 
 	.subjectMeta {
