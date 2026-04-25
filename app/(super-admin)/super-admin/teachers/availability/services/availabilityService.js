@@ -1,4 +1,76 @@
-﻿export function availabilityServicePlaceholder() {
-  return null;
+import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+
+export async function getTeachersSimple() {
+  const { data, error } = await supabaseAdmin
+    .from("teachers")
+    .select("id, first_name, last_name, employee_no, department_tags, is_active")
+    .order("last_name", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data ?? [];
 }
 
+export async function getTerms() {
+  const { data, error } = await supabaseAdmin
+    .from("academic_terms")
+    .select("id, school_year, semester, is_active")
+    .in("semester", [1, 2])
+    .order("school_year", { ascending: false })
+    .order("semester", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function getAllAvailability() {
+  const { data, error } = await supabaseAdmin
+    .from("teacher_availability")
+    .select("id, teacher_id, term_id, day_of_week, start_time, end_time")
+    .order("day_of_week", { ascending: true })
+    .order("start_time", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function createAvailabilitySlot({ teacher_id, term_id, day_of_week, start_time, end_time }) {
+  if (!teacher_id || !term_id) return { success: false, message: "Teacher and term are required." };
+  const day = Number(day_of_week);
+  if (!Number.isInteger(day) || day < 1 || day > 6)
+    return { success: false, message: "Day must be Monday (1) through Saturday (6)." };
+  if (!start_time || !end_time) return { success: false, message: "Start and end times are required." };
+  if (end_time <= start_time) return { success: false, message: "End time must be after start time." };
+
+  const { data: existing } = await supabaseAdmin
+    .from("teacher_availability")
+    .select("id")
+    .eq("teacher_id", teacher_id)
+    .eq("term_id", term_id)
+    .eq("day_of_week", day)
+    .maybeSingle();
+  if (existing) return { success: false, message: "A slot already exists for this day. Remove it first." };
+
+  const { error } = await supabaseAdmin.from("teacher_availability").insert({
+    teacher_id,
+    term_id,
+    day_of_week: day,
+    start_time,
+    end_time,
+  });
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}
+
+export async function deleteAvailabilitySlot(id) {
+  const { error } = await supabaseAdmin.from("teacher_availability").delete().eq("id", id);
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}
+
+export async function clearTeacherTermAvailability(teacherId, termId) {
+  if (!teacherId || !termId) return { success: false, message: "Teacher and term are required." };
+  const { error } = await supabaseAdmin
+    .from("teacher_availability")
+    .delete()
+    .eq("teacher_id", teacherId)
+    .eq("term_id", termId);
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}

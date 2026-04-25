@@ -1,4 +1,684 @@
-﻿export default function AvailabilityGrid() {
-  return null;
+"use client";
+
+import { useState, useEffect, useMemo } from "react";
+import AvailabilityForm from "./AvailabilityForm";
+import BulkAvailabilityForm from "./BulkAvailabilityForm";
+import { deleteAvailabilitySlotAction, clearTeacherTermAvailabilityAction } from "../actions/availabilityActions";
+import styles from "../page.module.css";
+
+const DAYS = [
+  { value: 1, label: "Monday",    short: "Mon" },
+  { value: 2, label: "Tuesday",   short: "Tue" },
+  { value: 3, label: "Wednesday", short: "Wed" },
+  { value: 4, label: "Thursday",  short: "Thu" },
+  { value: 5, label: "Friday",    short: "Fri" },
+  { value: 6, label: "Saturday",  short: "Sat" },
+];
+
+const DEPARTMENTS = ["BSIT", "BSBA", "BEED", "BSHM"];
+const PAGE_SIZE = 10;
+
+function fmt12(t) {
+  if (!t) return "";
+  const [hStr, mStr] = t.split(":");
+  let h = parseInt(hStr, 10);
+  const m = mStr ?? "00";
+  const ampm = h >= 12 ? "PM" : "AM";
+  if (h === 0) h = 12;
+  else if (h > 12) h -= 12;
+  return `${h}:${m} ${ampm}`;
 }
 
+function hasSlotOnDay(availability, teacherId, termId, dayValue) {
+  return availability.some(
+    (a) => a.teacher_id === teacherId && a.term_id === termId && a.day_of_week === dayValue
+  );
+}
+
+function countDaysSet(availability, teacherId, termId) {
+  return DAYS.filter((d) =>
+    availability.some(
+      (a) => a.teacher_id === teacherId && a.term_id === termId && a.day_of_week === d.value
+    )
+  ).length;
+}
+
+export default function AvailabilityGrid({ teachers, terms, availability }) {
+  const [search, setSearch]         = useState("");
+  const [deptFilter, setDeptFilter] = useState("");
+  const [selectedTermId, setSelectedTermId] = useState(
+    () => terms.find((t) => t.is_active)?.id ?? terms[0]?.id ?? ""
+  );
+  const [page, setPage]             = useState(1);
+  const [focusedTeacherId, setFocusedTeacherId] = useState(null);
+  const [showAdd, setShowAdd]       = useState(false);
+  const [showBulk, setShowBulk]     = useState(false);
+  const [addDay, setAddDay]         = useState(null);
+  const [showConfirmClear, setShowConfirmClear] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [toast, setToast]           = useState(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const filteredTeachers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return teachers.filter((t) => {
+      if (deptFilter && !(t.department_tags ?? []).includes(deptFilter)) return false;
+      if (q) {
+        const name = `${t.last_name} ${t.first_name}`.toLowerCase();
+        const emp  = (t.employee_no ?? "").toLowerCase();
+        if (!name.includes(q) && !emp.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [teachers, search, deptFilter]);
+
+  const totalPages    = Math.max(1, Math.ceil(filteredTeachers.length / PAGE_SIZE));
+  const effectivePage = Math.min(page, totalPages);
+  const pagedTeachers = filteredTeachers.slice((effectivePage - 1) * PAGE_SIZE, effectivePage * PAGE_SIZE);
+  const rangeStart    = filteredTeachers.length === 0 ? 0 : (effectivePage - 1) * PAGE_SIZE + 1;
+  const rangeEnd      = Math.min(effectivePage * PAGE_SIZE, filteredTeachers.length);
+
+  const focusedTeacher = teachers.find((t) => t.id === focusedTeacherId);
+  const selectedTerm   = terms.find((t) => t.id === selectedTermId);
+  const termLabel = selectedTerm
+    ? `${selectedTerm.school_year} — ${selectedTerm.semester === 1 ? "1st" : "2nd"} Semester`
+    : "";
+
+  const focusedSlots = useMemo(() => {
+    if (!focusedTeacherId || !selectedTermId) return [];
+    return availability.filter(
+      (a) => a.teacher_id === focusedTeacherId && a.term_id === selectedTermId
+    );
+  }, [availability, focusedTeacherId, selectedTermId]);
+
+  // Map day → single slot (max 1 per day)
+  const slotByDay = useMemo(() => {
+    const map = {};
+    for (const s of focusedSlots) map[s.day_of_week] = s;
+    return map;
+  }, [focusedSlots]);
+
+  const occupiedDays   = useMemo(() => Object.keys(slotByDay).map(Number), [slotByDay]);
+  const availableDays  = DAYS.filter((d) => !occupiedDays.includes(d.value));
+  const allDaysFilled  = availableDays.length === 0;
+
+  const hasFilters = search !== "" || deptFilter !== "";
+
+  function handleManage(teacherId) {
+    setFocusedTeacherId(teacherId);
+    setShowAdd(false);
+    setShowBulk(false);
+  }
+
+  function handleBack() {
+    setFocusedTeacherId(null);
+    setShowAdd(false);
+    setShowBulk(false);
+  }
+
+  function openAddForDay(dayValue) {
+    setAddDay(dayValue);
+    setShowAdd(true);
+  }
+
+  function openAddAny() {
+    setAddDay(availableDays[0]?.value ?? 1);
+    setShowAdd(true);
+  }
+
+  async function handleDeleteSlot(id) {
+    setPendingDelete(id);
+    const result = await deleteAvailabilitySlotAction(id);
+    setPendingDelete(null);
+    if (result.success) {
+      setToast({ message: "Slot removed.", type: "success" });
+    } else {
+      setToast({ message: result.message || "Failed to remove slot.", type: "error" });
+    }
+  }
+
+  async function handleClearAll() {
+    setShowConfirmClear(false);
+    const result = await clearTeacherTermAvailabilityAction(focusedTeacherId, selectedTermId);
+    if (result.success) {
+      setToast({ message: "All slots cleared.", type: "success" });
+    } else {
+      setToast({ message: result.message || "Failed to clear.", type: "error" });
+    }
+  }
+
+  return (
+    <>
+      {/* Toast */}
+      {toast && (
+        <div
+          className={`${styles.toast} ${toast.type === "success" ? styles.toastSuccess : styles.toastError}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span className={`${styles.toastIconWrap} ${toast.type === "success" ? styles.toastIconWrapSuccess : styles.toastIconWrapError}`}>
+            {toast.type === "success" ? <CheckIcon /> : <AlertIcon />}
+          </span>
+          <span className={styles.toastMessage}>{toast.message}</span>
+          <button className={styles.toastClose} onClick={() => setToast(null)} aria-label="Dismiss">
+            <XIcon size={13} />
+          </button>
+        </div>
+      )}
+
+      {/* Page Header */}
+      <section className={styles.pageHeader}>
+        <div className={styles.pageHeaderLeft}>
+          <span className={styles.pageEyebrow}>Scheduling</span>
+          <h1 className={styles.pageTitle}>Teacher Availability</h1>
+          <p className={styles.pageSubtitle}>
+            View and manage available days and time windows per teacher per academic term.
+          </p>
+          <div className={styles.metaRow}>
+            <span className={styles.metaPill}>{teachers.length} teachers</span>
+            <span className={styles.metaPill}>{terms.length} terms</span>
+          </div>
+        </div>
+      </section>
+
+      {/* ── OVERVIEW MODE ── */}
+      {!focusedTeacherId && (
+        <>
+          <div className={styles.filterBar}>
+            <div className={styles.filterSearchWrap}>
+              <span className={styles.filterSearchIcon}><SearchIcon /></span>
+              <input
+                className={styles.filterSearch}
+                type="text"
+                placeholder="Search by name or employee no…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {search && (
+                <button className={styles.filterSearchClear} onClick={() => setSearch("")} aria-label="Clear search">
+                  <XIcon size={10} />
+                </button>
+              )}
+            </div>
+
+            <select
+              className={styles.filterSelect}
+              value={deptFilter}
+              onChange={(e) => setDeptFilter(e.target.value)}
+            >
+              <option value="">All Departments</option>
+              {DEPARTMENTS.map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+
+            <div className={styles.filterDivider} />
+
+            <select
+              className={styles.filterSelect}
+              value={selectedTermId}
+              onChange={(e) => setSelectedTermId(e.target.value)}
+            >
+              <option value="">— Select term —</option>
+              {terms.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.school_year} — {t.semester === 1 ? "1st" : "2nd"} Sem{t.is_active ? " (Active)" : ""}
+                </option>
+              ))}
+            </select>
+
+            {hasFilters && (
+              <button className={styles.filterClear} onClick={() => { setSearch(""); setDeptFilter(""); }}>
+                Clear filters
+              </button>
+            )}
+          </div>
+
+          {filteredTeachers.length === 0 ? (
+            <div className={styles.emptyState}>
+              <span className={styles.emptyIcon}><UserIcon /></span>
+              <h2 className={styles.emptyTitle}>No teachers found</h2>
+              <p className={styles.emptyBody}>
+                {hasFilters ? "Try adjusting your search or department filter." : "No teachers have been added yet."}
+              </p>
+            </div>
+          ) : (
+            <div className={styles.tableCard}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Teacher</th>
+                    <th>Department</th>
+                    {DAYS.map((d) => (
+                      <th key={d.value} className={styles.thCenter}>{d.short}</th>
+                    ))}
+                    <th className={styles.thCenter}>Coverage</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedTeachers.map((teacher) => {
+                    const displayName = `${teacher.last_name}, ${teacher.first_name}`;
+                    const dept = teacher.department_tags?.[0] ?? null;
+                    const daysSet = selectedTermId
+                      ? countDaysSet(availability, teacher.id, selectedTermId)
+                      : 0;
+                    const coverageClass = daysSet === 6
+                      ? styles.coverageFull
+                      : daysSet > 0
+                      ? styles.coveragePartial
+                      : styles.coverageNone;
+                    return (
+                      <tr key={teacher.id}>
+                        <td>
+                          <div className={styles.teacherName}>{displayName}</div>
+                          {teacher.employee_no && (
+                            <div className={styles.employeeNo}>{teacher.employee_no}</div>
+                          )}
+                        </td>
+                        <td>
+                          {dept ? (
+                            <span className={styles.deptBadge}>{dept}</span>
+                          ) : (
+                            <span style={{ color: "#c6cfda", fontSize: "0.82rem" }}>—</span>
+                          )}
+                        </td>
+                        {DAYS.map((d) => {
+                          const set = selectedTermId
+                            ? hasSlotOnDay(availability, teacher.id, selectedTermId, d.value)
+                            : false;
+                          return (
+                            <td key={d.value} className={styles.tdCenter}>
+                              {set ? (
+                                <span className={styles.dayCheck} title="Slot set">
+                                  <SmallCheckIcon />
+                                </span>
+                              ) : (
+                                <span className={styles.dayUnset} title="No slot" />
+                              )}
+                            </td>
+                          );
+                        })}
+                        <td className={styles.tdCenter}>
+                          <span className={`${styles.coverageBadge} ${coverageClass}`}>
+                            {selectedTermId ? `${daysSet} / 6` : "—"}
+                          </span>
+                        </td>
+                        <td>
+                          <div className={styles.rowActions}>
+                            <button className={styles.manageBtn} onClick={() => handleManage(teacher.id)}>
+                              Manage
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Pagination */}
+          {filteredTeachers.length > PAGE_SIZE && (
+            <div className={styles.pagination}>
+              <span className={styles.paginationInfo}>
+                Showing {rangeStart}–{rangeEnd} of {filteredTeachers.length} teachers
+              </span>
+              <div className={styles.paginationControls}>
+                <button
+                  className={styles.pageBtn}
+                  onClick={() => setPage(Math.max(1, effectivePage - 1))}
+                  disabled={effectivePage === 1}
+                  aria-label="Previous page"
+                >
+                  <ChevronLeftIcon />
+                </button>
+
+                {buildPageNums(effectivePage, totalPages).map((item, i) =>
+                  item === "…" ? (
+                    <span key={`ellipsis-${i}`} className={styles.pageEllipsis}>…</span>
+                  ) : (
+                    <button
+                      key={item}
+                      className={`${styles.pageBtn} ${item === effectivePage ? styles.pageBtnActive : ""}`}
+                      onClick={() => setPage(item)}
+                    >
+                      {item}
+                    </button>
+                  )
+                )}
+
+                <button
+                  className={styles.pageBtn}
+                  onClick={() => setPage(Math.min(totalPages, effectivePage + 1))}
+                  disabled={effectivePage === totalPages}
+                  aria-label="Next page"
+                >
+                  <ChevronRightIcon />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ── DETAIL MODE ── */}
+      {focusedTeacherId && focusedTeacher && (
+        <>
+          <div className={styles.detailBar}>
+            <button className={styles.backBtn} onClick={handleBack}>
+              <ArrowLeftIcon /> All Teachers
+            </button>
+
+            <span className={styles.detailTeacherName}>
+              {focusedTeacher.last_name}, {focusedTeacher.first_name}
+            </span>
+
+            {focusedTeacher.department_tags?.[0] && (
+              <span className={styles.detailDept}>{focusedTeacher.department_tags[0]}</span>
+            )}
+
+            <div className={styles.detailSpacer} />
+
+            <select
+              className={styles.filterSelect}
+              value={selectedTermId}
+              onChange={(e) => setSelectedTermId(e.target.value)}
+            >
+              <option value="">— Select term —</option>
+              {terms.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.school_year} — {t.semester === 1 ? "1st" : "2nd"} Sem{t.is_active ? " (Active)" : ""}
+                </option>
+              ))}
+            </select>
+
+            {selectedTermId && (
+              <div className={styles.detailActions}>
+                <button
+                  className={styles.btnDanger}
+                  onClick={() => setShowConfirmClear(true)}
+                  disabled={focusedSlots.length === 0}
+                >
+                  <TrashIcon /> Clear All
+                </button>
+                <button
+                  className={styles.btnSecondary}
+                  onClick={() => setShowBulk(true)}
+                  disabled={allDaysFilled}
+                  title={allDaysFilled ? "All days already have slots" : undefined}
+                >
+                  <ListIcon /> Bulk Add
+                </button>
+                <button
+                  className={styles.btnPrimary}
+                  onClick={openAddAny}
+                  disabled={allDaysFilled}
+                  title={allDaysFilled ? "All days already have slots" : undefined}
+                >
+                  + Add Slot
+                </button>
+              </div>
+            )}
+          </div>
+
+          {!selectedTermId ? (
+            <div className={styles.emptyState}>
+              <span className={styles.emptyIcon}><CalendarIcon /></span>
+              <h2 className={styles.emptyTitle}>Select a term</h2>
+              <p className={styles.emptyBody}>
+                Choose an academic term above to view and edit this teacher&apos;s weekly availability.
+              </p>
+            </div>
+          ) : (
+            <div className={styles.gridWrap}>
+              {DAYS.map((d) => {
+                const slot = slotByDay[d.value] ?? null;
+                return (
+                  <div
+                    key={d.value}
+                    className={`${styles.dayCard} ${slot ? styles.dayCardFilled : ""}`}
+                  >
+                    <div className={styles.dayHeader}>
+                      <span className={styles.dayName}>{d.short}</span>
+                      {slot && <span className={styles.slotSetBadge}>Set</span>}
+                    </div>
+
+                    <div className={styles.dayBody}>
+                      {slot ? (
+                        <div className={styles.daySlotDisplay}>
+                          <div className={styles.slotTimeBlock}>
+                            <span className={styles.slotTimeLarge}>{fmt12(slot.start_time)}</span>
+                            <span className={styles.slotTimeSep}>to</span>
+                            <span className={styles.slotTimeLarge}>{fmt12(slot.end_time)}</span>
+                          </div>
+                          <button
+                            className={styles.slotDeleteBtn}
+                            onClick={() => handleDeleteSlot(slot.id)}
+                            disabled={pendingDelete === slot.id}
+                            title="Remove this slot"
+                          >
+                            <TrashIcon /> Remove
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          className={styles.dayEmptyArea}
+                          onClick={() => openAddForDay(d.value)}
+                        >
+                          <PlusIcon />
+                          <span>Set Time</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Add slot form */}
+      {showAdd && focusedTeacherId && selectedTermId && (
+        <AvailabilityForm
+          teacherId={focusedTeacherId}
+          termId={selectedTermId}
+          defaultDay={addDay}
+          occupiedDays={occupiedDays}
+          onCancel={() => setShowAdd(false)}
+          onSuccess={() => {
+            setShowAdd(false);
+            setToast({ message: "Slot added.", type: "success" });
+          }}
+          onError={(msg) => setToast({ message: msg || "Failed to add slot.", type: "error" })}
+        />
+      )}
+
+      {/* Bulk form */}
+      {showBulk && focusedTeacherId && selectedTermId && (
+        <BulkAvailabilityForm
+          teacherId={focusedTeacherId}
+          termId={selectedTermId}
+          occupiedDays={occupiedDays}
+          onCancel={() => setShowBulk(false)}
+          onSuccess={() => {
+            setShowBulk(false);
+            setToast({ message: "Slots added.", type: "success" });
+          }}
+          onError={(msg) => setToast({ message: msg || "Failed to add slots.", type: "error" })}
+        />
+      )}
+
+      {/* Confirm clear */}
+      {showConfirmClear && (
+        <div className={styles.dialogOverlay}>
+          <div className={styles.dialog}>
+            <div className={styles.dialogDangerHeader}>
+              <span className={styles.dialogDangerIcon}><TrashIcon /></span>
+              <div>
+                <h2 className={styles.dialogTitle}>Clear All Slots?</h2>
+                <p style={{ fontSize: "0.82rem", color: "#6b7d94", margin: "4px 0 0 0" }}>
+                  {focusedTeacher?.last_name}, {focusedTeacher?.first_name} · {termLabel}
+                </p>
+              </div>
+            </div>
+            <p className={styles.dialogBodyWarning}>
+              This will permanently remove all {focusedSlots.length} slot{focusedSlots.length !== 1 ? "s" : ""} for this teacher in the selected term. This cannot be undone.
+            </p>
+            <div className={styles.dialogActions}>
+              <button className={styles.btnCancel} onClick={() => setShowConfirmClear(false)}>Cancel</button>
+              <button
+                className={styles.btnDanger}
+                onClick={handleClearAll}
+                style={{ background: "#dc2626", color: "#fff", border: "none" }}
+              >
+                Yes, Clear All
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ── Icons ──────────────────────────────────────────────────────────────────
+
+function XIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+function AlertIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="8" x2="12" y2="12" />
+      <line x1="12" y1="16" x2="12.01" y2="16" />
+    </svg>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+  );
+}
+
+function ArrowLeftIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="19" y1="12" x2="5" y2="12" />
+      <polyline points="12 19 5 12 12 5" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
+      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  );
+}
+
+function UserIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </svg>
+  );
+}
+
+function ListIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="8" y1="6" x2="21" y2="6" />
+      <line x1="8" y1="12" x2="21" y2="12" />
+      <line x1="8" y1="18" x2="21" y2="18" />
+      <line x1="3" y1="6" x2="3.01" y2="6" />
+      <line x1="3" y1="12" x2="3.01" y2="12" />
+      <line x1="3" y1="18" x2="3.01" y2="18" />
+    </svg>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  );
+}
+
+function buildPageNums(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = [];
+  pages.push(1);
+  if (current > 3) pages.push("…");
+  for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) {
+    pages.push(i);
+  }
+  if (current < total - 2) pages.push("…");
+  pages.push(total);
+  return pages;
+}
+
+function SmallCheckIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+function ChevronLeftIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="15 18 9 12 15 6" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="9 18 15 12 9 6" />
+    </svg>
+  );
+}

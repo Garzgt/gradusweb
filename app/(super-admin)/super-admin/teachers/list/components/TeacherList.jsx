@@ -11,9 +11,26 @@ const EMPLOYMENT_LABEL = {
   part_time: "Part Time",
 };
 
+const PAGE_SIZE = 10;
+
+function buildPageNums(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = [];
+  pages.push(1);
+  if (current > 3) pages.push("…");
+  for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) {
+    pages.push(i);
+  }
+  if (current < total - 2) pages.push("…");
+  pages.push(total);
+  return pages;
+}
+
 export default function TeacherList({ teachers }) {
   const [toast, setToast] = useState(null);
+  const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ employment_type: "", status: "all" });
+  const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -26,16 +43,29 @@ export default function TeacherList({ teachers }) {
   }, [toast]);
 
   const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return teachers.filter((t) => {
       if (filters.employment_type && t.employment_type !== filters.employment_type) return false;
       if (filters.status === "active" && !t.is_active) return false;
       if (filters.status === "inactive" && t.is_active) return false;
+      if (q) {
+        const fullName = `${t.first_name} ${t.middle_name ?? ""} ${t.last_name}`.toLowerCase();
+        const empNo = (t.employee_no ?? "").toLowerCase();
+        const dept = (t.department_tags ?? []).join(" ").toLowerCase();
+        if (!fullName.includes(q) && !empNo.includes(q) && !dept.includes(q)) return false;
+      }
       return true;
     });
-  }, [teachers, filters]);
+  }, [teachers, filters, search]);
 
   const activeCount = teachers.filter((t) => t.is_active).length;
-  const hasFilters = filters.employment_type !== "" || filters.status !== "all";
+  const hasFilters = search !== "" || filters.employment_type !== "" || filters.status !== "all";
+
+  const totalPages    = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const effectivePage = Math.min(page, totalPages);
+  const paged         = filtered.slice((effectivePage - 1) * PAGE_SIZE, effectivePage * PAGE_SIZE);
+  const rangeStart    = filtered.length === 0 ? 0 : (effectivePage - 1) * PAGE_SIZE + 1;
+  const rangeEnd      = Math.min(effectivePage * PAGE_SIZE, filtered.length);
 
   async function handleToggleActive(teacher) {
     setPending(teacher.id);
@@ -99,6 +129,23 @@ export default function TeacherList({ teachers }) {
 
       {/* Filter bar */}
       <div className={styles.filterBar}>
+        {/* Search */}
+        <div className={styles.filterSearchWrap}>
+          <span className={styles.filterSearchIcon}><SearchIcon /></span>
+          <input
+            className={styles.filterSearch}
+            type="text"
+            placeholder="Search by name, employee no., department…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button className={styles.filterSearchClear} onClick={() => setSearch("")} aria-label="Clear search">
+              <ClearIcon />
+            </button>
+          )}
+        </div>
+
         <select
           className={styles.filterSelect}
           value={filters.employment_type}
@@ -122,9 +169,9 @@ export default function TeacherList({ teachers }) {
         {hasFilters && (
           <button
             className={styles.filterClear}
-            onClick={() => setFilters({ employment_type: "", status: "all" })}
+            onClick={() => { setSearch(""); setFilters({ employment_type: "", status: "all" }); }}
           >
-            Clear filters
+            Clear all
           </button>
         )}
       </div>
@@ -165,7 +212,7 @@ export default function TeacherList({ teachers }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((teacher) => {
+              {paged.map((teacher) => {
                 const displayName = `${teacher.last_name}, ${teacher.first_name}${teacher.middle_name ? " " + teacher.middle_name.charAt(0) + "." : ""}`;
                 return (
                   <tr key={teacher.id}>
@@ -261,6 +308,48 @@ export default function TeacherList({ teachers }) {
         </div>
       )}
 
+      {/* Pagination */}
+      {filtered.length > PAGE_SIZE && (
+        <div className={styles.pagination}>
+          <span className={styles.paginationInfo}>
+            Showing {rangeStart}–{rangeEnd} of {filtered.length} teachers
+          </span>
+          <div className={styles.paginationControls}>
+            <button
+              className={styles.pageBtn}
+              onClick={() => setPage(Math.max(1, effectivePage - 1))}
+              disabled={effectivePage === 1}
+              aria-label="Previous page"
+            >
+              <ChevronLeftIcon />
+            </button>
+
+            {buildPageNums(effectivePage, totalPages).map((item, i) =>
+              item === "…" ? (
+                <span key={`ellipsis-${i}`} className={styles.pageEllipsis}>…</span>
+              ) : (
+                <button
+                  key={item}
+                  className={`${styles.pageBtn} ${item === effectivePage ? styles.pageBtnActive : ""}`}
+                  onClick={() => setPage(item)}
+                >
+                  {item}
+                </button>
+              )
+            )}
+
+            <button
+              className={styles.pageBtn}
+              onClick={() => setPage(Math.min(totalPages, effectivePage + 1))}
+              disabled={effectivePage === totalPages}
+              aria-label="Next page"
+            >
+              <ChevronRightIcon />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Create / Edit form modal */}
       {(showCreate || editTarget) && (
         <TeacherForm
@@ -347,6 +436,22 @@ function EyeOffIcon() {
   );
 }
 
+function SearchIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+  );
+}
+
+function ClearIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
 function ToastCheckIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -370,6 +475,22 @@ function ToastCloseIcon() {
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <line x1="18" y1="6" x2="6" y2="18" />
       <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
+function ChevronLeftIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="15 18 9 12 15 6" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="9 18 15 12 9 6" />
     </svg>
   );
 }
