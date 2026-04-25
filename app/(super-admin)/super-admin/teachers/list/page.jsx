@@ -1,8 +1,13 @@
-﻿export default function Page() {
+import { getTeachers } from "./services/teacherService";
+import TeacherList from "./components/TeacherList";
+import styles from "./page.module.css";
+
+export default async function TeachersListPage() {
+  const teachers = await getTeachers();
+
   return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /teachers/list</p>
-    </main>
+    <div className={styles.page}>
+      <TeacherList teachers={teachers} />
+    </div>
   );
 }
