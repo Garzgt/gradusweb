@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   PROGRAM_NAME_BY_CODE,
   normalizeProgramCode,
@@ -16,29 +16,21 @@ export default function ProgramForm({
   onSubmit,
   submitting,
 }) {
-  const [fields, setFields] = useState({ code: "", name: "" });
-  const [errors, setErrors] = useState({});
-  const [formError, setFormError] = useState("");
-
-  useEffect(() => {
+  const [fields, setFields] = useState(() => {
     if (mode === "edit" && program) {
-      setFields({
+      return {
         code: normalizeProgramCode(program.code),
         name: normalizeProgramName(program.name),
-      });
-      setErrors({});
-      setFormError("");
-      return;
+      };
     }
-
     const defaultCode = normalizeProgramCode(availableCodes?.[0]);
-    setFields({
+    return {
       code: defaultCode,
       name: PROGRAM_NAME_BY_CODE[defaultCode] ?? "",
-    });
-    setErrors({});
-    setFormError("");
-  }, [availableCodes, mode, program]);
+    };
+  });
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
 
   function setField(key, value) {
     setFields((prev) => ({ ...prev, [key]: value }));
