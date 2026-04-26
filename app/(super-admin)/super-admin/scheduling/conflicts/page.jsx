@@ -1,8 +1,14 @@
-﻿export default function Page() {
+import { getConflictsPageData } from "./services/conflictService";
+import ConflictsPanelWrapper from "./components/ConflictsPanelWrapper";
+
+export default async function ConflictsPage() {
+  const { activeTerm, conflicts, resolvedCount } = await getConflictsPageData();
+
   return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /scheduling/conflicts</p>
-    </main>
+    <ConflictsPanelWrapper
+      activeTerm={activeTerm}
+      conflicts={conflicts}
+      resolvedCount={resolvedCount}
+    />
   );
 }
