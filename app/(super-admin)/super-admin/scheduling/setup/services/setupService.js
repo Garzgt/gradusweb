@@ -2,6 +2,12 @@ import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 
 export const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
+function normalizeLogStatus(log) {
+  if (!log) return null;
+  const statusMap = { completed: "done", cancelled: "failed" };
+  return { ...log, status: statusMap[log.status] ?? log.status };
+}
+
 export async function getSetupPageData() {
   const { data: activeTerm, error: termError } = await supabaseAdmin
     .from("academic_terms")
@@ -104,6 +110,6 @@ export async function getSetupPageData() {
     },
     programs: programsRes.data ?? [],
     sections: sectionsListRes.data ?? [],
-    latestLog: latestLogRes.data ?? null,
+    latestLog: normalizeLogStatus(latestLogRes.data ?? null),
   };
 }

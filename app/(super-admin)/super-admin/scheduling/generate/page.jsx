@@ -1,8 +1,23 @@
-﻿export default function Page() {
+import { getGeneratePageData } from "./services/generateService";
+import GeneratePanelWrapper from "./components/GeneratePanelWrapper";
+
+export default async function GeneratePage({ searchParams }) {
+  const { scope, mode, programId, sectionId, notes } = await searchParams;
+
+  const { activeTerm, recentLogs, selectedProgram, selectedSection } =
+    await getGeneratePageData({ programId, sectionId });
+
   return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /scheduling/generate</p>
-    </main>
+    <GeneratePanelWrapper
+      activeTerm={activeTerm}
+      recentLogs={recentLogs}
+      scope={scope ?? "full"}
+      mode={mode ?? "full"}
+      programId={programId ?? null}
+      sectionId={sectionId ?? null}
+      notes={notes ?? ""}
+      selectedProgram={selectedProgram}
+      selectedSection={selectedSection}
+    />
   );
 }
