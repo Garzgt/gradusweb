@@ -1,2 +1,207 @@
-﻿/* Placeholder styles */
+/* ── Page layout ── */
+.page { display: flex; flex-direction: column; gap: 12px; }
 
+/* ── Page header ── */
+.pageHeader {
+  background: #ffffff; border: 1px solid #e4eaf2; border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05); padding: 16px 20px;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap;
+}
+.pageHeaderLeft { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pageEyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #9aabbc; }
+.pageTitle { font-size: 1.1rem; font-weight: 800; color: #1e2f45; margin: 0; line-height: 1.2; }
+.pageSubtitle { font-size: 0.845rem; color: #6b7d94; margin: 2px 0 0; line-height: 1.5; }
+.metaRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.metaPill { display: inline-flex; align-items: center; gap: 5px; border-radius: 100px; border: 1px solid #d0e4f7; background: #eff6ff; color: #4a87d0; padding: 4px 10px; font-size: 11px; font-weight: 600; }
+.metaPillActive  { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.metaPillLocked  { background: #f5f3ff; border-color: #ddd6fe; color: #6d28d9; }
+.metaPillUnlocked { background: #fff7ed; border-color: #fed7aa; color: #c2410c; }
+.headerActions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.btnHeaderBack {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.82rem; font-weight: 600; padding: 8px 14px;
+  border-radius: 8px; text-decoration: none; white-space: nowrap;
+  background: #f7f9fc; border: 1px solid #e4eaf2; color: #6b7d94;
+  transition: background 80ms ease;
+}
+.btnHeaderBack:hover { background: #eef2fa; color: #1e2f45; }
+
+/* ── Stepper ── */
+.stepper { background: #fff; border: 1px solid #e4eaf2; border-radius: 10px; padding: 14px 20px; display: flex; align-items: center; overflow-x: auto; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
+.stepItem { display: flex; align-items: center; flex: 1; min-width: 0; }
+.stepContent { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.stepDot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; flex-shrink: 0; }
+.stepDotDone    { background: #f0fdf4; border: 2px solid #16a34a; color: #16a34a; }
+.stepDotActive  { background: #1c3356; border: 2px solid #1c3356; color: #fff; }
+.stepDotPending { background: #f7f9fc; border: 2px solid #d0d8e4; color: #9aabbc; }
+.stepLabel { font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.stepLabelDone    { color: #16a34a; }
+.stepLabelActive  { color: #1c3356; font-weight: 700; }
+.stepLabelPending { color: #9aabbc; }
+.stepConnector { flex: 1; height: 2px; background: #e4eaf2; margin: 0 8px; min-width: 12px; }
+.stepConnectorDone { background: #86efac; }
+
+/* ── Rollback card ── */
+.rollbackCard {
+  background: #fff; border: 1px solid #e4eaf2; border-radius: 10px;
+  padding: 16px 20px; display: flex; align-items: center;
+  justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+}
+.rollbackCardLocked { border-color: #ddd6fe; background: #fdfcff; }
+.rollbackCardInfo { display: flex; flex-direction: column; gap: 3px; }
+.rollbackCardTitle { font-size: 0.9rem; font-weight: 700; color: #1e2f45; }
+.rollbackCardSub { font-size: 0.82rem; color: #6b7d94; }
+.btnRollback {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 16px; border-radius: 8px; font-size: 0.845rem; font-weight: 700;
+  background: #fff7ed; border: 1px solid #fed7aa; color: #c2410c;
+  cursor: pointer; transition: background 80ms ease; white-space: nowrap;
+}
+.btnRollback:hover { background: #ffedd5; }
+.btnRollback:disabled { opacity: 0.6; cursor: not-allowed; }
+.rollbackUnlockedNote {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 16px; border-radius: 8px; font-size: 0.845rem; font-weight: 600;
+  background: #fff7ed; border: 1px solid #fed7aa; color: #c2410c;
+}
+
+/* ── Log list ── */
+.logCard {
+  background: #fff; border: 1px solid #e4eaf2; border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04); overflow: hidden;
+}
+.logCardHeader {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 13px 18px 11px; border-bottom: 1px solid #f0f3f8;
+  gap: 8px;
+}
+.logCardTitle { font-size: 0.82rem; font-weight: 700; color: #9aabbc; letter-spacing: 0.05em; text-transform: uppercase; }
+.logCardCount { font-size: 0.78rem; font-weight: 600; color: #b0bec9; }
+
+.logRow {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  padding: 13px 18px; gap: 12px; flex-wrap: wrap;
+  border-bottom: 1px solid #f3f5f8;
+}
+.logRow:last-child { border-bottom: none; }
+.logRowLeft { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.logRowRight { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
+.logRowTags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* scope / mode pills */
+.scopePill, .modePill {
+  display: inline-flex; align-items: center; gap: 4px;
+  border-radius: 6px; padding: 3px 8px; font-size: 0.75rem; font-weight: 600;
+}
+.scopePill { background: #eff6ff; color: #3b82f6; border: 1px solid #bfdbfe; }
+.modePill  { background: #f5f3ff; color: #7c3aed; border: 1px solid #ddd6fe; }
+
+/* status badges */
+.statusBadge {
+  display: inline-flex; align-items: center; gap: 5px;
+  border-radius: 100px; padding: 3px 9px; font-size: 0.75rem; font-weight: 700;
+}
+.statusPending   { background: #f7f9fc; border: 1px solid #d0d8e4; color: #6b7d94; }
+.statusRunning   { background: #eff6ff; border: 1px solid #bfdbfe; color: #2563eb; }
+.statusCompleted { background: #f0fdf4; border: 1px solid #bbf7d0; color: #16a34a; }
+.statusCancelled { background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; }
+
+.runningDot {
+  width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+.logRowDate { font-size: 0.78rem; color: #9aabbc; }
+.logRowDuration { font-size: 0.78rem; color: #b0bec9; }
+
+/* summary chips from jsonb */
+.summaryChips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.summaryChip {
+  display: inline-flex; align-items: center; gap: 4px;
+  border-radius: 5px; padding: 2px 7px; font-size: 0.74rem; font-weight: 600;
+  background: #f7f9fc; border: 1px solid #e4eaf2; color: #6b7d94;
+}
+.logNotes { font-size: 0.82rem; color: #9aabbc; font-style: italic; margin-top: 2px; }
+
+/* ── Empty card ── */
+.emptyCard {
+  background: #fff; border: 1px solid #e4eaf2; border-radius: 12px;
+  padding: 44px 24px; display: flex; flex-direction: column;
+  align-items: center; text-align: center; gap: 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+}
+.emptyIconWrap {
+  width: 52px; height: 52px; border-radius: 50%;
+  background: #f7f9fc; display: grid; place-items: center; color: #9aabbc;
+  margin-bottom: 2px;
+}
+.emptyTitle { font-size: 0.975rem; font-weight: 700; color: #3a4d62; margin: 0; }
+.emptySub { font-size: 0.845rem; color: #9aabbc; margin: 0; max-width: 320px; }
+
+/* ── Confirm dialog ── */
+.dialogOverlay {
+  position: fixed; inset: 0; background: rgba(15,25,40,0.45);
+  display: grid; place-items: center; z-index: 1000;
+  animation: fadeIn 100ms ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.dialog {
+  background: #fff; border-radius: 14px; box-shadow: 0 8px 40px rgba(0,0,0,0.18);
+  padding: 28px 28px 22px; max-width: 420px; width: calc(100% - 32px);
+  animation: slideUp 120ms ease;
+}
+@keyframes slideUp { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.dialogIcon {
+  width: 44px; height: 44px; border-radius: 50%; background: #fff7ed;
+  display: grid; place-items: center; color: #c2410c; margin-bottom: 16px;
+}
+.dialogTitle { font-size: 1rem; font-weight: 800; color: #1e2f45; margin: 0 0 8px; }
+.dialogBody { font-size: 0.875rem; color: #6b7d94; line-height: 1.55; margin: 0 0 20px; }
+.dialogActions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.btnDialogCancel {
+  padding: 9px 18px; border-radius: 8px; font-size: 0.855rem; font-weight: 600;
+  background: #f7f9fc; border: 1px solid #e4eaf2; color: #6b7d94; cursor: pointer;
+  transition: background 80ms ease;
+}
+.btnDialogCancel:hover { background: #eef2fa; color: #1e2f45; }
+.btnDialogConfirm {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 18px; border-radius: 8px; font-size: 0.855rem; font-weight: 700;
+  background: #c2410c; color: #fff; border: none; cursor: pointer;
+  transition: background 80ms ease;
+}
+.btnDialogConfirm:hover { background: #9a3412; }
+.btnDialogConfirm:disabled { opacity: 0.6; cursor: not-allowed; }
+.dialogSpinner {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.35); border-top-color: #fff;
+  animation: spin 0.6s linear infinite; flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Footer ── */
+.pageFooter {
+  background: #fff; border: 1px solid #e4eaf2; border-radius: 10px;
+  padding: 12px 20px; display: flex; align-items: center;
+  justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+}
+.btnFooterBack {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.82rem; font-weight: 600; padding: 8px 14px;
+  border-radius: 8px; text-decoration: none;
+  background: #f7f9fc; border: 1px solid #e4eaf2; color: #6b7d94;
+  transition: background 80ms ease;
+}
+.btnFooterBack:hover { background: #eef2fa; color: #1e2f45; }
+.btnFooterGenerate {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.82rem; font-weight: 600; padding: 8px 16px;
+  border-radius: 8px; text-decoration: none;
+  background: #1c3356; color: #fff; border: none;
+  transition: background 80ms ease;
+}
+.btnFooterGenerate:hover { background: #253f66; }

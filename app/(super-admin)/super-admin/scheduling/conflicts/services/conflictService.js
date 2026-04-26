@@ -21,12 +21,12 @@ export async function getConflictsPageData() {
       .from("schedule_conflicts")
       .select(`
         id, conflict_type, severity, description, metadata, is_resolved, created_at,
-        schedule_entries(
+        schedule_entries!schedule_entry_id(
           id, day_of_week, start_time, end_time,
-          sections(id, section_code, year_level),
-          subjects(id, code, name),
-          teachers(id, first_name, last_name),
-          venues(id, name)
+          sections!section_id(id, section_code, year_level),
+          subjects!subject_id(id, subject_code, title),
+          teachers!teacher_id(id, first_name, last_name),
+          venues!venue_id(id, name)
         )
       `)
       .eq("term_id", termId)

@@ -1,8 +1,15 @@
-﻿export default function Page() {
+import { getHistoryPageData } from "./services/historyService";
+import HistoryPanelWrapper from "./components/HistoryPanelWrapper";
+
+export default async function HistoryPage() {
+  const { activeTerm, generationLogs } = await getHistoryPageData();
+  const isLocked = activeTerm?.is_locked ?? false;
+
   return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /scheduling/history</p>
-    </main>
+    <HistoryPanelWrapper
+      activeTerm={activeTerm}
+      generationLogs={generationLogs}
+      isLocked={isLocked}
+    />
   );
 }
