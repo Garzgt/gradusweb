@@ -682,80 +682,79 @@
 
 /* ── Course table ── */
 .courseTableWrap {
-  background: #fff;
-  border: 1px solid #e4eaf2;
-  border-radius: 10px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-  overflow: hidden;
+  background: #f0f0f0;
+  border: 1px solid #2f2f2f;
+  border-radius: 0;
+  box-shadow: none;
+  overflow-x: auto;
 }
 .courseTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.845rem;
+  font-size: 0.88rem;
+  font-family: "Arial Narrow", Arial, sans-serif;
 }
 .ctHead {
-  background: #f0f4fa;
-  padding: 10px 14px;
-  font-size: 0.75rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #6b7d94;
-  border-bottom: 2px solid #d0d8e4;
-  text-align: left;
+  background: #b9b9b9;
+  padding: 4px 6px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #111111;
+  border: 1px solid #2f2f2f;
+  text-align: center;
   white-space: nowrap;
 }
+.ctHeadCode { width: 24%; }
+.ctHeadUnits { width: 26%; }
 .ctRow {
-  border-bottom: 1px solid #eef1f7;
-  transition: background 60ms;
+  background: #f3f3f3;
 }
-.ctRow:last-child { border-bottom: none; }
-.ctRow:hover { background: #f7f9fc; }
-.ctCode { padding: 9px 14px; vertical-align: middle; }
-.ctCodeBadge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 6px;
-  border: 1.5px solid #d0d8e4;
-  background: #f7f9fc;
-  color: #4a5e75;
-  font-size: 0.78rem;
-  font-weight: 800;
+.ctRow:hover { background: #f3f3f3; }
+.ctCode {
+  border: 1px solid #2f2f2f;
+  padding: 3px 6px;
+  vertical-align: middle;
+  color: #111111;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.05;
   white-space: nowrap;
 }
 .ctTitle {
-  padding: 9px 14px;
-  color: #2c3e55;
-  font-size: 0.845rem;
+  border: 1px solid #2f2f2f;
+  padding: 3px 6px;
+  color: #111111;
+  font-size: 0.9rem;
   font-weight: 500;
+  line-height: 1.05;
 }
 .ctUnits {
-  padding: 9px 14px;
+  border: 1px solid #2f2f2f;
+  padding: 3px 6px;
   text-align: center;
-  font-weight: 700;
-  color: #2c3e55;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #111111;
+  line-height: 1.05;
   white-space: nowrap;
 }
 .ctFootRow {
-  background: #f7f9fc;
-  border-top: 2px solid #d0d8e4;
+  background: #f3f3f3;
 }
-.ctFootLabel {
-  padding: 10px 14px;
-  font-size: 0.78rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #6b7d94;
-  text-align: right;
+.ctFootSpacer {
+  border: 1px solid #2f2f2f;
+  background: #f3f3f3;
 }
 .ctFootTotal {
-  padding: 10px 14px;
+  border: 1px solid #2f2f2f;
+  padding: 3px 6px;
   text-align: center;
-  font-size: 1rem;
+  font-size: 1.02rem;
   font-weight: 800;
-  color: #1e2f45;
+  color: #111111;
+  line-height: 1.05;
 }
 
 /* ── Animations ── */

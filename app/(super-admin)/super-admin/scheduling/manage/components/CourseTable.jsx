@@ -24,7 +24,7 @@ export default function CourseTable({ subjects, entries }) {
         </div>
         <p className={styles.emptyTitle}>No courses to display</p>
         <p className={styles.emptySub}>
-          No active subjects match this section's curriculum version, year level, and semester.
+          No active subjects match this section curriculum version, year level, and semester.
         </p>
       </div>
     );
@@ -39,30 +39,27 @@ export default function CourseTable({ subjects, entries }) {
       <table className={styles.courseTable}>
         <thead>
           <tr>
-            <th className={styles.ctHead} style={{ width: "140px" }}>Course Code</th>
+            <th className={`${styles.ctHead} ${styles.ctHeadCode}`}>Course Code</th>
             <th className={styles.ctHead}>Course Title</th>
-            <th className={styles.ctHead} style={{ width: "130px", textAlign: "center" }}>
-              Lec / (Lab) Units
-            </th>
+            <th className={`${styles.ctHead} ${styles.ctHeadUnits}`}>Lec/ (Lab) Units</th>
           </tr>
         </thead>
         <tbody>
           {subjects.map((subject) => {
             const isScheduled = scheduledIds.has(subject.id);
             const color = isScheduled ? colorForSubject(subject) : null;
+
             return (
               <tr key={subject.id} className={styles.ctRow}>
-                <td className={styles.ctCode}>
-                  <span
-                    className={styles.ctCodeBadge}
-                    style={
-                      color
-                        ? { backgroundColor: color.bg, borderColor: color.border, color: color.text }
-                        : {}
-                    }
-                  >
-                    {subject.subject_code}
-                  </span>
+                <td
+                  className={styles.ctCode}
+                  style={
+                    color
+                      ? { backgroundColor: color.bg, color: "#111111" }
+                      : undefined
+                  }
+                >
+                  {subject.subject_code}
                 </td>
                 <td className={styles.ctTitle}>{subject.title}</td>
                 <td className={styles.ctUnits}>{unitsLabel(subject)}</td>
@@ -72,7 +69,7 @@ export default function CourseTable({ subjects, entries }) {
         </tbody>
         <tfoot>
           <tr className={styles.ctFootRow}>
-            <td colSpan={2} className={styles.ctFootLabel}>Total</td>
+            <td colSpan={2} className={styles.ctFootSpacer} />
             <td className={styles.ctFootTotal}>{totalUnits}</td>
           </tr>
         </tfoot>
