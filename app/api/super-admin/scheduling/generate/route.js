@@ -13,6 +13,7 @@ export async function POST(request) {
     logId = body.logId;
     const payloadTermId = body.termId;
     const payloadSectionId = body.sectionId;
+    const payloadStrategy = body.strategy;
 
     if (!logId) {
       return NextResponse.json({ error: "logId is required" }, { status: 400 });
@@ -44,6 +45,10 @@ export async function POST(request) {
       preCheck.scope === "single_section"
         ? payloadSectionId || null
         : null;
+    const strategy =
+      typeof payloadStrategy === "string" && payloadStrategy.trim().length > 0
+        ? payloadStrategy.trim()
+        : "auto_best";
 
     if (preCheck.scope === "single_section" && !sectionId) {
       return NextResponse.json(
@@ -66,6 +71,7 @@ export async function POST(request) {
       regenerationMode : preCheck.regeneration_mode,
       programId        : preCheck.program_id  || null,
       sectionId,
+      strategy,
     });
 
     // Check if cancelled during generation

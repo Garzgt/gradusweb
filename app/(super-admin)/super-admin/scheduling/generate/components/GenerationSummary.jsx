@@ -47,6 +47,7 @@ export default function GenerationSummary({ job }) {
   const total       = summary.sections_total    ?? 0;
   const generationNotes = summary.generation_notes ?? null;
   const strategyMeta = generationNotes?.strategy ?? null;
+  const scopedRebalance = strategyMeta?.scoped_rebalance ?? null;
   const unscheduledNotes = generationNotes?.unscheduled ?? null;
   const conflictNotes = generationNotes?.conflicts ?? null;
   const recommendations = Array.isArray(generationNotes?.recommendations)
@@ -152,6 +153,21 @@ export default function GenerationSummary({ job }) {
                 {' '}
                 Projected conflict delta: {strategyMeta.selected?.projected_conflicts_delta ?? 0}
               </p>
+              {scopedRebalance?.applied ? (
+                <p className={styles.notesStrategyMeta}>
+                  Scoped rebalance applied:
+                  {' '}
+                  {scopedRebalance.in_scope?.applied ? "in-scope order variants" : "in-scope skipped"}
+                  {' '}
+                  {scopedRebalance.neighbor?.applied
+                    ? `+ neighbor rescue (${scopedRebalance.neighbor.rebalance_neighbors?.length ?? 0} section${(scopedRebalance.neighbor.rebalance_neighbors?.length ?? 0) === 1 ? "" : "s"})`
+                    : ""}
+                </p>
+              ) : scopedRebalance?.attempted ? (
+                <p className={styles.notesStrategyMeta}>
+                  Scoped rebalance attempted but no better scoped result was found under current constraints.
+                </p>
+              ) : null}
             </div>
           ) : null}
 
