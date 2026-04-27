@@ -174,90 +174,96 @@ export default function GenerationSummary({ job }) {
           {unscheduled > 0 ? (
             <div className={styles.notesSection}>
               <p className={styles.notesSectionTitle}>Why subjects were unscheduled</p>
-              {unscheduledNotes?.by_reason?.length > 0 ? (
-                <div className={styles.notesReasonList}>
-                  {unscheduledNotes.by_reason.map((item, idx) => (
-                    <div key={`${item.reason}-${idx}`} className={styles.notesReasonItem}>
-                      <span className={styles.notesReasonCount}>{item.count}x</span>
-                      <div className={styles.notesReasonBody}>
-                        <p className={styles.notesReasonText}>{item.reason}</p>
-                        <p className={styles.notesAdjustText}>Adjust: {item.adjustment}</p>
+              <div className={styles.notesSectionBody}>
+                {unscheduledNotes?.by_reason?.length > 0 ? (
+                  <div className={styles.notesReasonList}>
+                    {unscheduledNotes.by_reason.map((item, idx) => (
+                      <div key={`${item.reason}-${idx}`} className={styles.notesReasonItem}>
+                        <span className={styles.notesReasonCount}>{item.count}x</span>
+                        <div className={styles.notesReasonBody}>
+                          <p className={styles.notesReasonText}>{item.reason}</p>
+                          <p className={styles.notesAdjustText}>Adjust: {item.adjustment}</p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className={styles.notesEmpty}>No unscheduled reason details were recorded for this run.</p>
-              )}
+                    ))}
+                  </div>
+                ) : (
+                  <p className={styles.notesEmpty}>No unscheduled reason details were recorded for this run.</p>
+                )}
 
-              {unscheduledNotes?.details?.length > 0 ? (
-                <div className={styles.notesDetailList}>
-                  {unscheduledNotes.details.map((item, idx) => (
-                    <div key={`${item.section_code}-${item.subject_code}-${idx}`} className={styles.notesDetailItem}>
-                      <p className={styles.notesDetailTitle}>
-                        {item.section_code} - {item.subject_code}
-                        {item.subject_title ? ` (${item.subject_title})` : ""}
+                {unscheduledNotes?.details?.length > 0 ? (
+                  <div className={styles.notesDetailList}>
+                    {unscheduledNotes.details.map((item, idx) => (
+                      <div key={`${item.section_code}-${item.subject_code}-${idx}`} className={styles.notesDetailItem}>
+                        <p className={styles.notesDetailTitle}>
+                          {item.section_code} - {item.subject_code}
+                          {item.subject_title ? ` (${item.subject_title})` : ""}
+                        </p>
+                        <p className={styles.notesDetailReason}>{item.reason}</p>
+                      </div>
+                    ))}
+                    {unscheduledNotes.details_truncated > 0 ? (
+                      <p className={styles.notesMore}>
+                        +{unscheduledNotes.details_truncated} more unscheduled items not shown.
                       </p>
-                      <p className={styles.notesDetailReason}>{item.reason}</p>
-                    </div>
-                  ))}
-                  {unscheduledNotes.details_truncated > 0 ? (
-                    <p className={styles.notesMore}>
-                      +{unscheduledNotes.details_truncated} more unscheduled items not shown.
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </div>
           ) : null}
 
           {conflicts > 0 ? (
             <div className={styles.notesSection}>
               <p className={styles.notesSectionTitle}>Conflict diagnostics</p>
-              {conflictNotes?.by_type?.length > 0 ? (
-                <div className={styles.notesReasonList}>
-                  {conflictNotes.by_type.map((item) => (
-                    <div key={item.type} className={styles.notesReasonItem}>
-                      <span className={styles.notesReasonCount}>{item.count}x</span>
-                      <div className={styles.notesReasonBody}>
-                        <p className={styles.notesReasonText}>{item.type_label}</p>
-                        <p className={styles.notesAdjustText}>Adjust: {item.adjustment}</p>
+              <div className={styles.notesSectionBody}>
+                {conflictNotes?.by_type?.length > 0 ? (
+                  <div className={styles.notesReasonList}>
+                    {conflictNotes.by_type.map((item) => (
+                      <div key={item.type} className={styles.notesReasonItem}>
+                        <span className={styles.notesReasonCount}>{item.count}x</span>
+                        <div className={styles.notesReasonBody}>
+                          <p className={styles.notesReasonText}>{item.type_label}</p>
+                          <p className={styles.notesAdjustText}>Adjust: {item.adjustment}</p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className={styles.notesEmpty}>No conflict type details were recorded for this run.</p>
-              )}
+                    ))}
+                  </div>
+                ) : (
+                  <p className={styles.notesEmpty}>No conflict type details were recorded for this run.</p>
+                )}
 
-              {conflictNotes?.details?.length > 0 ? (
-                <div className={styles.notesDetailList}>
-                  {conflictNotes.details.map((item, idx) => (
-                    <div key={`${item.type}-${idx}`} className={styles.notesDetailItem}>
-                      <p className={styles.notesDetailTitle}>
-                        {item.type_label} - {formatSeverity(item.severity)}
+                {conflictNotes?.details?.length > 0 ? (
+                  <div className={styles.notesDetailList}>
+                    {conflictNotes.details.map((item, idx) => (
+                      <div key={`${item.type}-${idx}`} className={styles.notesDetailItem}>
+                        <p className={styles.notesDetailTitle}>
+                          {item.type_label} - {formatSeverity(item.severity)}
+                        </p>
+                        <p className={styles.notesDetailReason}>{item.description}</p>
+                      </div>
+                    ))}
+                    {conflictNotes.details_truncated > 0 ? (
+                      <p className={styles.notesMore}>
+                        +{conflictNotes.details_truncated} more conflict items not shown.
                       </p>
-                      <p className={styles.notesDetailReason}>{item.description}</p>
-                    </div>
-                  ))}
-                  {conflictNotes.details_truncated > 0 ? (
-                    <p className={styles.notesMore}>
-                      +{conflictNotes.details_truncated} more conflict items not shown.
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             </div>
           ) : null}
 
           {recommendations.length > 0 ? (
             <div className={styles.notesSection}>
               <p className={styles.notesSectionTitle}>What to adjust next</p>
-              <ul className={styles.notesAdjustList}>
-                {recommendations.map((item, idx) => (
-                  <li key={`${item}-${idx}`} className={styles.notesAdjustItem}>{item}</li>
-                ))}
-              </ul>
+              <div className={styles.notesSectionBody}>
+                <ul className={styles.notesAdjustList}>
+                  {recommendations.map((item, idx) => (
+                    <li key={`${item}-${idx}`} className={styles.notesAdjustItem}>{item}</li>
+                  ))}
+                </ul>
+              </div>
             </div>
           ) : null}
 
