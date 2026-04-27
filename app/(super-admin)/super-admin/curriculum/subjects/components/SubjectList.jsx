@@ -383,7 +383,7 @@ export default function SubjectList({ initialData, initialLoadError }) {
       </section>
 
       <section className={styles.filterPanel}>
-        {/* Row 1: Search + Curriculum Version */}
+        {/* Row 1: Search */}
         <div className={styles.filterTopRow}>
           <div className={styles.filterSearchWrap}>
             <FilterSearchIcon />
@@ -404,23 +404,6 @@ export default function SubjectList({ initialData, initialLoadError }) {
                 <FilterClearIcon />
               </button>
             )}
-          </div>
-
-          <div className={styles.filterVersionWrap}>
-            <FilterVersionIcon />
-            <select
-              className={styles.filterVersionSelect}
-              value={filters.curriculumVersionId}
-              onChange={(e) => setFilters((prev) => ({ ...prev, curriculumVersionId: e.target.value }))}
-              aria-label="Curriculum version"
-            >
-              <option value="">All versions</option>
-              {(pageData.versions ?? []).map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.program?.code ?? "N/A"} – {v.name}{v.is_active ? " (Active)" : ""}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
 
@@ -484,6 +467,31 @@ export default function SubjectList({ initialData, initialLoadError }) {
               ))}
             </div>
           </div>
+
+          {(pageData.versions ?? []).length > 0 && (
+            <>
+              <div className={styles.filterChipSep} aria-hidden="true" />
+              <div className={styles.filterChipGroup}>
+                <span className={styles.filterChipLabel}>Version</span>
+                <div className={styles.filterChips}>
+                  {(pageData.versions ?? []).map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      className={`${styles.filterChip} ${filters.curriculumVersionId === v.id ? styles.filterChipActive : ""}`}
+                      onClick={() => setFilters((prev) => ({
+                        ...prev,
+                        curriculumVersionId: prev.curriculumVersionId === v.id ? "" : v.id,
+                      }))}
+                      title={`${v.program?.code ?? "N/A"} – ${v.name}${v.is_active ? " (Active)" : ""}`}
+                    >
+                      {v.program?.code ?? "—"} · {v.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
 
           {isFiltered && (
             <button
@@ -774,11 +782,4 @@ function FilterClearIcon() {
   );
 }
 
-function FilterVersionIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="16" y2="17" />
-    </svg>
-  );
-}
 

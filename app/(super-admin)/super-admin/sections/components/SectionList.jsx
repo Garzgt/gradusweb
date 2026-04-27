@@ -1,6 +1,19 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+
+const PAGE_SIZE_OPTIONS = [10, 20, 50];
+
+function buildPageNums(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = [];
+  pages.push(1);
+  if (current > 3) pages.push("…");
+  for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) pages.push(i);
+  if (current < total - 2) pages.push("…");
+  pages.push(total);
+  return pages;
+}
 import SectionFilterBar from "./SectionFilterBar";
 import SectionForm from "./SectionForm";
 import DeleteSectionDialog from "./DeleteSectionDialog";
@@ -13,11 +26,12 @@ const YEAR_LEVEL_LABEL = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th" };
 export default function SectionList({ sections, programs, terms, curriculumVersions }) {
   const [toast, setToast] = useState(null);
   const [filters, setFilters] = useState({
-    term_id: "",
     program_id: "",
     year_level: "",
     status: "all",
   });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [showCreate, setShowCreate] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -29,18 +43,27 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
     return () => clearTimeout(t);
   }, [toast]);
 
+  const activeTerm = terms.find((t) => t.is_active);
+
   const filteredSections = useMemo(() => {
     return sections.filter((s) => {
-      if (filters.term_id && s.term_id !== filters.term_id) return false;
+      if (activeTerm && s.term_id !== activeTerm.id) return false;
       if (filters.program_id && s.program_id !== filters.program_id) return false;
       if (filters.year_level && String(s.year_level) !== String(filters.year_level)) return false;
       if (filters.status === "active" && !s.is_active) return false;
       if (filters.status === "inactive" && s.is_active) return false;
       return true;
     });
-  }, [sections, filters]);
+  }, [sections, filters, activeTerm]);
 
-  const activeTerm = terms.find((t) => t.is_active);
+  const totalCount        = filteredSections.length;
+  const totalPages        = Math.max(1, Math.ceil(totalCount / pageSize));
+  const safePage          = Math.min(page, totalPages);
+  const fromIdx           = (safePage - 1) * pageSize;
+  const paginatedSections = filteredSections.slice(fromIdx, fromIdx + pageSize);
+  const showFrom          = totalCount === 0 ? 0 : fromIdx + 1;
+  const showTo            = Math.min(safePage * pageSize, totalCount);
+
   const activeSectionCount = sections.filter((s) => s.is_active).length;
   const termPill = activeTerm
     ? `Active: ${activeTerm.school_year} ${SEMESTER_LABEL[activeTerm.semester] ?? ""}`
@@ -58,6 +81,11 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
     } else {
       setToast({ message: result.message || "Action failed.", type: "error" });
     }
+  }
+
+  function handleSetFilters(value) {
+    setFilters(value);
+    setPage(1);
   }
 
   function closeForm() {
@@ -109,9 +137,8 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
       {/* Filter bar */}
       <SectionFilterBar
         filters={filters}
-        setFilters={setFilters}
+        setFilters={handleSetFilters}
         programs={programs}
-        terms={terms}
       />
 
       {/* Table or empty state */}
@@ -135,6 +162,7 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
           )}
         </div>
       ) : (
+        <>
         <div className={styles.tableCard}>
           <table className={styles.table}>
             <thead>
@@ -150,7 +178,7 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
               </tr>
             </thead>
             <tbody>
-              {filteredSections.map((section) => {
+              {paginatedSections.map((section) => {
                 const pct =
                   section.capacity > 0
                     ? Math.round((section.enrolled_count / section.capacity) * 100)
@@ -262,6 +290,59 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
             </tbody>
           </table>
         </div>
+
+        <div className={styles.paginationBar}>
+          <span className={styles.paginationInfo}>
+            Showing {showFrom}–{showTo} of {totalCount} sections
+          </span>
+          <div className={styles.paginationControls}>
+            <label className={styles.pageSizeWrap}>
+              <span>Rows</span>
+              <select
+                className={styles.pageSizeSelect}
+                value={pageSize}
+                onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+              >
+                {PAGE_SIZE_OPTIONS.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className={styles.paginationBtn}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={safePage <= 1}
+              aria-label="Previous page"
+            >
+              <ChevronLeftIcon />
+            </button>
+            {buildPageNums(safePage, totalPages).map((item, i) =>
+              item === "…" ? (
+                <span key={`ell-${i}`} className={styles.pageEllipsis}>…</span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  className={`${styles.paginationBtn} ${item === safePage ? styles.paginationBtnActive : ""}`}
+                  onClick={() => setPage(item)}
+                >
+                  {item}
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              className={styles.paginationBtn}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={safePage >= totalPages}
+              aria-label="Next page"
+            >
+              <ChevronRightIcon />
+            </button>
+          </div>
+        </div>
+        </>
       )}
 
       {/* Create / Edit form modal */}
@@ -305,6 +386,22 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
 }
 
 // ── Icons ──────────────────────────────────────────────────────────────────
+
+function ChevronLeftIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M10 12L6 8l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 function ToastCheckIcon() {
   return (

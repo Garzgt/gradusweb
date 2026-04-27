@@ -11,6 +11,7 @@ const EMPLOYMENT_LABEL = {
   part_time: "Part Time",
 };
 
+const DEPARTMENTS = ["BSIT", "BSBA", "BEED", "BSHM"];
 const PAGE_SIZE = 10;
 
 function buildPageNums(current, total) {
@@ -29,7 +30,7 @@ function buildPageNums(current, total) {
 export default function TeacherList({ teachers }) {
   const [toast, setToast] = useState(null);
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState({ employment_type: "", status: "all" });
+  const [filters, setFilters] = useState({ employment_type: "", status: "all", department: "" });
   const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
@@ -48,6 +49,7 @@ export default function TeacherList({ teachers }) {
       if (filters.employment_type && t.employment_type !== filters.employment_type) return false;
       if (filters.status === "active" && !t.is_active) return false;
       if (filters.status === "inactive" && t.is_active) return false;
+      if (filters.department && !(t.department_tags ?? []).includes(filters.department)) return false;
       if (q) {
         const fullName = `${t.first_name} ${t.middle_name ?? ""} ${t.last_name}`.toLowerCase();
         const empNo = (t.employee_no ?? "").toLowerCase();
@@ -58,8 +60,19 @@ export default function TeacherList({ teachers }) {
     });
   }, [teachers, filters, search]);
 
+  // Teacher count per department (unfiltered, for chip badges)
+  const deptCounts = useMemo(() => {
+    const counts = {};
+    for (const t of teachers) {
+      for (const d of (t.department_tags ?? [])) {
+        counts[d] = (counts[d] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [teachers]);
+
   const activeCount = teachers.filter((t) => t.is_active).length;
-  const hasFilters = search !== "" || filters.employment_type !== "" || filters.status !== "all";
+  const hasFilters = search !== "" || filters.employment_type !== "" || filters.status !== "all" || filters.department !== "";
 
   const totalPages    = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const effectivePage = Math.min(page, totalPages);
@@ -173,6 +186,36 @@ export default function TeacherList({ teachers }) {
           <div className={styles.filterChipSep} aria-hidden="true" />
 
           <div className={styles.filterChipGroup}>
+            <span className={styles.filterChipLabel}>Dept</span>
+            <div className={styles.filterChips}>
+              <button
+                type="button"
+                className={`${styles.filterChip} ${filters.department === "" ? styles.filterChipActive : ""}`}
+                onClick={() => { setFilters((f) => ({ ...f, department: "" })); setPage(1); }}
+              >
+                All
+              </button>
+              {DEPARTMENTS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={`${styles.filterChip} ${filters.department === d ? styles.filterChipActive : ""}`}
+                  onClick={() => { setFilters((f) => ({ ...f, department: d })); setPage(1); }}
+                >
+                  {d}
+                  {deptCounts[d] ? (
+                    <span className={`${styles.deptChipCount} ${filters.department === d ? styles.deptChipCountActive : ""}`}>
+                      {deptCounts[d]}
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className={styles.filterChipSep} aria-hidden="true" />
+
+          <div className={styles.filterChipGroup}>
             <span className={styles.filterChipLabel}>Status</span>
             <div className={styles.filterChips}>
               {[
@@ -196,7 +239,7 @@ export default function TeacherList({ teachers }) {
             <button
               type="button"
               className={styles.filterClearAll}
-              onClick={() => { setSearch(""); setFilters({ employment_type: "", status: "all" }); setPage(1); }}
+              onClick={() => { setSearch(""); setFilters({ employment_type: "", status: "all", department: "" }); setPage(1); }}
             >
               Clear all
             </button>
@@ -277,9 +320,19 @@ export default function TeacherList({ teachers }) {
                     </td>
 
                     <td>
-                      {teacher.department_tags && teacher.department_tags.length > 0 ? (
-                        <span style={{ fontSize: "0.8rem", color: "#6b7d94" }}>
-                          {teacher.department_tags.join(", ")}
+                      {(teacher.department_tags ?? []).length > 0 ? (
+                        <span className={styles.deptTagsCell}>
+                          {teacher.department_tags.map((d) => (
+                            <button
+                              key={d}
+                              type="button"
+                              className={`${styles.deptBadge} ${filters.department === d ? styles.deptBadgeActive : ""}`}
+                              onClick={() => { setFilters((f) => ({ ...f, department: d })); setPage(1); }}
+                              title={`Filter by ${d}`}
+                            >
+                              {d}
+                            </button>
+                          ))}
                         </span>
                       ) : (
                         <span className={styles.dashCell}>—</span>

@@ -11,27 +11,23 @@ export default function ScheduleFilterBar({
   onFilterYear,
   onSelectSection,
 }) {
-  const filteredSections = sections.filter((s) => {
-    if (filterProgram && s.programs?.code !== filterProgram) return false;
-    if (filterYear !== null && s.year_level !== filterYear) return false;
-    return true;
-  });
+  const bothSet = filterProgram !== "" && filterYear !== null;
+
+  const filteredSections = bothSet
+    ? sections.filter(
+        (s) =>
+          s.programs?.code === filterProgram && s.year_level === filterYear
+      )
+    : [];
 
   return (
     <div className={styles.filterCard}>
       <div className={styles.filterCardBody}>
 
-        {/* Department chips */}
+        {/* ── Department ── */}
         <div className={styles.filterGroup}>
           <span className={styles.filterLabel}>Department</span>
           <div className={styles.filterChips}>
-            <button
-              type="button"
-              className={`${styles.filterChip} ${filterProgram === "" ? styles.filterChipActive : ""}`}
-              onClick={() => { onFilterProgram(""); onSelectSection(""); }}
-            >
-              All
-            </button>
             {programs.map((p) => (
               <button
                 key={p.id}
@@ -48,17 +44,12 @@ export default function ScheduleFilterBar({
           </div>
         </div>
 
-        {/* Year level chips */}
+        <div className={styles.filterGroupSep} />
+
+        {/* ── Year Level ── */}
         <div className={styles.filterGroup}>
           <span className={styles.filterLabel}>Year Level</span>
           <div className={styles.filterChips}>
-            <button
-              type="button"
-              className={`${styles.filterChip} ${filterYear === null ? styles.filterChipActive : ""}`}
-              onClick={() => { onFilterYear(null); onSelectSection(""); }}
-            >
-              All
-            </button>
             {[1, 2, 3, 4].map((yr) => (
               <button
                 key={yr}
@@ -75,29 +66,57 @@ export default function ScheduleFilterBar({
           </div>
         </div>
 
-        {/* Section select */}
-        <div className={`${styles.filterGroup} ${styles.filterGroupFill}`}>
-          <div className={styles.sectionSelectHeader}>
-            <span className={styles.filterLabel}>Section</span>
-            <span className={`${styles.sectionCountBadge} ${filteredSections.length === 0 ? styles.sectionCountBadgeEmpty : ""}`}>
-              {filteredSections.length} found
-            </span>
-          </div>
-          <div className={styles.subSelectWrap}>
-            <select
-              className={styles.subSelect}
-              value={selectedSectionId}
-              onChange={(e) => onSelectSection(e.target.value)}
-            >
-              <option value="">— Select a section to view its timetable —</option>
-              {filteredSections.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.section_code} · Year {s.year_level} ({s.programs?.code ?? "—"})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        {/* ── Section — appears inline once both filters are picked ── */}
+        {bothSet && (
+          <>
+            <div className={styles.filterGroupSep} />
+            <div className={`${styles.filterGroup} ${styles.filterGroupFill}`}>
+              <div className={styles.sectionPickerHeader}>
+                <span className={styles.filterLabel}>Section</span>
+                <span className={`${styles.sectionCountBadge} ${filteredSections.length === 0 ? styles.sectionCountBadgeEmpty : ""}`}>
+                  {filteredSections.length}
+                </span>
+                {selectedSectionId && (
+                  <button
+                    type="button"
+                    className={styles.sectionClearBtn}
+                    onClick={() => onSelectSection("")}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {filteredSections.length === 0 ? (
+                <div className={styles.sectionEmptyHint}>
+                  No sections found for this combination.
+                </div>
+              ) : (
+                <div className={styles.sectionChips}>
+                  {filteredSections.map((s) => {
+                    const isActive = selectedSectionId === s.id;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className={`${styles.sectionChip} ${isActive ? styles.sectionChipActive : ""}`}
+                        onClick={() => onSelectSection(isActive ? "" : s.id)}
+                        title={`${s.section_code} · ${s.programs?.code ?? "—"} Year ${s.year_level}`}
+                      >
+                        <span className={`${styles.sectionChipCode} ${isActive ? styles.sectionChipCodeActive : ""}`}>
+                          {s.section_code}
+                        </span>
+                        <span className={`${styles.sectionChipMeta} ${isActive ? styles.sectionChipMetaActive : ""}`}>
+                          {s.programs?.code ?? "—"} · Yr {s.year_level}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </>
+        )}
 
       </div>
     </div>

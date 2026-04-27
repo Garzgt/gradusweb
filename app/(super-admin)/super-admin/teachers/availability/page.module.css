@@ -146,7 +146,15 @@
 .filterTopRow {
   display: flex;
   gap: 10px;
-  align-items: stretch;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.filterVertSep {
+  width: 1px;
+  height: 22px;
+  background: #e0e8f0;
+  flex-shrink: 0;
 }
 
 .filterSearchWrap {
@@ -199,50 +207,6 @@
 
 .filterSearchClear:hover { background: #c9d2df; color: #1e2f45; }
 
-.filterTermWrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid #d7deea;
-  border-radius: 8px;
-  background: #ffffff;
-  padding: 0 12px;
-  min-width: 210px;
-  max-width: 280px;
-  transition: border-color 80ms ease, box-shadow 80ms ease;
-  color: #9aabbc;
-}
-
-.filterTermWrap:focus-within {
-  border-color: #4a87d0;
-  box-shadow: 0 0 0 3px rgba(74, 135, 208, 0.18);
-  color: #4a87d0;
-}
-
-.filterTermSelect {
-  flex: 1;
-  border: none;
-  background: transparent;
-  color: #1e2f45;
-  font-size: 0.84rem;
-  padding: 10px 0;
-  outline: none;
-  cursor: pointer;
-  min-width: 0;
-}
-
-.filterRowDivider {
-  height: 1px;
-  background: #edf1f6;
-  margin: 2px 0;
-}
-
-.filterChipRows {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
 
 .filterChipGroup {
   display: flex;
@@ -1251,7 +1215,6 @@
 
 @media (max-width: 640px) {
   .gridWrap { grid-template-columns: repeat(2, 1fr); }
-  .filterTopRow { flex-direction: column; }
-  .filterTermWrap { min-width: 0; max-width: none; }
+  .filterVertSep { display: none; }
   .filterClearAll { margin-left: 0; }
 }

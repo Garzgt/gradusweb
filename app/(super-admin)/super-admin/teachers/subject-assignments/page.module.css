@@ -1737,6 +1737,195 @@
 
 .selectedClearLink:hover { color: #dc2626; }
 
+/* ── Chip count badge (shows how many selected per program) ── */
+.chipBadge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 100px;
+  background: #1c3356;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 4px;
+  margin-left: 4px;
+  line-height: 1;
+}
+
+.chipBadgeActive {
+  background: rgba(255, 255, 255, 0.9);
+  color: #1c3356;
+}
+
+/* ── Cross-filter basket ── */
+.basketPanel {
+  border: 1.5px solid #d0e4f7;
+  border-radius: 10px;
+  background: #f4f9ff;
+  overflow: hidden;
+}
+
+.basketToggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 13px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  gap: 8px;
+  text-align: left;
+  transition: background 80ms ease;
+}
+
+.basketToggle:hover { background: #e8f1fb; }
+
+.basketToggleLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.basketBadge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 100px;
+  background: #4a87d0;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 5px;
+  flex-shrink: 0;
+}
+
+.basketToggleLabel {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #2a5a9f;
+  white-space: nowrap;
+}
+
+.basketChevron {
+  display: grid;
+  place-items: center;
+  color: #4a87d0;
+  flex-shrink: 0;
+  transition: transform 150ms ease;
+}
+
+.basketChevronOpen {
+  transform: rotate(180deg);
+}
+
+.basketBody {
+  padding: 0 13px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid #d0e4f7;
+  padding-top: 10px;
+}
+
+.basketGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.basketGroupLabel {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #4a87d0;
+  padding: 0 2px;
+}
+
+.basketGroupItems {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.basketItem {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  background: #ffffff;
+  border: 1px solid #d0e4f7;
+  border-radius: 7px;
+  min-width: 0;
+}
+
+.basketItemDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: block;
+}
+
+.basketItemCode {
+  font-family: "SF Mono", "Fira Mono", "Roboto Mono", monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #1c3356;
+  background: #e8f0fb;
+  border-radius: 4px;
+  padding: 1px 5px;
+  flex-shrink: 0;
+}
+
+.basketItemTitle {
+  flex: 1;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #1e2f45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.basketItemUnits {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #4a87d0;
+  flex-shrink: 0;
+}
+
+.basketItemRemove {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: #dde8f5;
+  color: #4a87d0;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background 80ms ease, color 80ms ease;
+}
+
+.basketItemRemove:hover {
+  background: #fcd5d5;
+  color: #dc2626;
+}
+
+/* ── Selected count indicator in subject list header ── */
+.subjectResultSelected {
+  color: #4a87d0;
+  font-weight: 600;
+}
+
 /* ── Responsive ── */
 @media (max-width: 900px) {
   .pageHeader { flex-direction: column; align-items: flex-start; }

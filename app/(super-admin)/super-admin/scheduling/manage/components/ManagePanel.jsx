@@ -114,6 +114,7 @@ export default function ManagePanel({
   const [isDeleting,        setIsDeleting]        = useState(false);
   const [deleteError,       setDeleteError]       = useState(null);
   const [deleteFeedback,    setDeleteFeedback]    = useState(null);
+  const [showDeleteModal,   setShowDeleteModal]   = useState(false);
   const [liveTotalEntries,  setLiveTotalEntries]  = useState(totalEntries ?? 0);
   const [liveConflicts,     setLiveConflicts]     = useState(totalConflicts ?? 0);
 
@@ -122,6 +123,19 @@ export default function ManagePanel({
   const hasEntries = entries.length > 0;
   const hasSubjects = subjects.length > 0;
   const selectedProgram = programs.find((p) => p.id === deleteProgramId) ?? null;
+
+  function openDeleteModal() {
+    setDeleteError(null);
+    setDeleteFeedback(null);
+    setShowDeleteModal(true);
+  }
+
+  function closeDeleteModal() {
+    if (isDeleting) return;
+    setShowDeleteModal(false);
+    setDeleteError(null);
+    setDeleteFeedback(null);
+  }
 
   function handleSectionChange(id) {
     setSelectedSectionId(id);
@@ -265,6 +279,19 @@ export default function ManagePanel({
           </div>
         </div>
         <div className={styles.headerActions}>
+          <button
+            type="button"
+            className={styles.btnHeaderDanger}
+            onClick={openDeleteModal}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6"/>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+            </svg>
+            Delete Schedules
+          </button>
           <Link href="/super-admin/scheduling/generate" className={styles.btnHeaderBack}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="15 18 9 12 15 6"/></svg>
             Back to Generate
@@ -287,76 +314,166 @@ export default function ManagePanel({
         onSelectSection={handleSectionChange}
       />
 
-      <div className={styles.deleteCard}>
-        <div className={styles.deleteCardBody}>
-          <div className={styles.deleteGroup}>
-            <span className={styles.deleteLabel}>Delete Scope</span>
-            <div className={styles.deleteSelectWrap}>
-              <select
-                className={styles.deleteSelect}
-                value={deleteScope}
-                onChange={(e) => {
-                  setDeleteScope(e.target.value);
-                  setDeleteError(null);
-                  setDeleteFeedback(null);
-                }}
+      {/* ── Delete Schedules Modal ── */}
+      {showDeleteModal && (
+        <div
+          className={styles.deleteModalOverlay}
+          onClick={(e) => e.target === e.currentTarget && closeDeleteModal()}
+        >
+          <div className={styles.deleteModal}>
+
+            {/* Modal header */}
+            <div className={styles.deleteModalHeader}>
+              <div className={styles.deleteModalHeaderLeft}>
+                <span className={styles.deleteCardHeaderIcon}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="3 6 5 6 21 6"/>
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                    <path d="M10 11v6M14 11v6"/>
+                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                  </svg>
+                </span>
+                <div>
+                  <p className={styles.deleteCardTitle}>Delete Schedules</p>
+                  <p className={styles.deleteCardSub}>Removes generated entries and conflicts — irreversible.</p>
+                </div>
+              </div>
+              <button
+                className={styles.deleteModalClose}
+                onClick={closeDeleteModal}
+                disabled={isDeleting}
+                aria-label="Close"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+              </button>
+            </div>
+
+            {/* Modal body */}
+            <div className={styles.deleteModalBody}>
+
+              {/* Scope chips */}
+              <div className={styles.deleteGroup}>
+                <span className={styles.deleteLabel}>Scope</span>
+                <div className={styles.deleteScopeChips}>
+                  {[
+                    { value: "single_section", label: "By Section" },
+                    { value: "program",        label: "By Program" },
+                    { value: "whole_term",     label: "Whole Term" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className={`${styles.deleteScopeChip} ${deleteScope === opt.value ? styles.deleteScopeChipActive : ""}`}
+                      onClick={() => {
+                        setDeleteScope(opt.value);
+                        setDeleteError(null);
+                        setDeleteFeedback(null);
+                      }}
+                      disabled={isDeleting}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Program chips — only when scope = program */}
+              {deleteScope === "program" && (
+                <div className={styles.deleteGroup}>
+                  <span className={styles.deleteLabel}>Program</span>
+                  <div className={styles.deleteScopeChips}>
+                    {programs.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`${styles.deleteScopeChip} ${deleteProgramId === p.id ? styles.deleteScopeChipActive : ""}`}
+                        onClick={() => {
+                          setDeleteProgramId(p.id);
+                          setDeleteError(null);
+                          setDeleteFeedback(null);
+                        }}
+                        disabled={isDeleting}
+                      >
+                        {p.code}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Summary */}
+              <div className={styles.deleteModalSummary}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+                <p className={styles.deleteHint}>
+                  Will delete: <strong>{getDeleteLabel()}</strong>
+                </p>
+              </div>
+
+            </div>
+
+            {/* Modal footer */}
+            <div className={styles.deleteModalFooter}>
+              <button
+                type="button"
+                className={styles.deleteModalCancelBtn}
+                onClick={closeDeleteModal}
                 disabled={isDeleting}
               >
-                <option value="single_section">By Section</option>
-                <option value="program">By Program</option>
-                <option value="whole_term">Whole Term</option>
-              </select>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.btnDangerDelete}
+                onClick={handleScopedDelete}
+                disabled={
+                  isDeleting ||
+                  !activeTerm?.id ||
+                  (deleteScope === "single_section" && !selectedSectionId) ||
+                  (deleteScope === "program" && !deleteProgramId)
+                }
+              >
+                {isDeleting ? (
+                  <>
+                    <span className={styles.deleteBtnSpinner} />
+                    Deleting…
+                  </>
+                ) : (
+                  <>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="3 6 5 6 21 6"/>
+                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                    </svg>
+                    Delete
+                  </>
+                )}
+              </button>
             </div>
-          </div>
 
-          {deleteScope === "program" && (
-            <div className={styles.deleteGroup}>
-              <span className={styles.deleteLabel}>Program</span>
-              <div className={styles.deleteSelectWrap}>
-                <select
-                  className={styles.deleteSelect}
-                  value={deleteProgramId}
-                  onChange={(e) => {
-                    setDeleteProgramId(e.target.value);
-                    setDeleteError(null);
-                    setDeleteFeedback(null);
-                  }}
-                  disabled={isDeleting}
-                >
-                  <option value="">Select Program</option>
-                  {programs.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.code} - {p.name}
-                    </option>
-                  ))}
-                </select>
+            {/* Feedback */}
+            {deleteError && (
+              <div className={styles.deleteFeedbackRow}>
+                <span className={styles.deleteFeedbackIcon}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                </span>
+                <span className={styles.deleteError}>{deleteError}</span>
               </div>
-            </div>
-          )}
+            )}
+            {deleteFeedback && (
+              <div className={`${styles.deleteFeedbackRow} ${styles.deleteFeedbackRowSuccess}`}>
+                <span className={`${styles.deleteFeedbackIcon} ${styles.deleteFeedbackIconSuccess}`}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+                <span className={styles.deleteFeedback}>{deleteFeedback}</span>
+              </div>
+            )}
 
-          <div className={styles.deleteActions}>
-            <p className={styles.deleteHint}>
-              This deletes generated schedule entries and related conflicts for the selected scope.
-            </p>
-            <button
-              type="button"
-              className={styles.btnDangerDelete}
-              onClick={handleScopedDelete}
-              disabled={
-                isDeleting ||
-                !activeTerm?.id ||
-                (deleteScope === "single_section" && !selectedSectionId) ||
-                (deleteScope === "program" && !deleteProgramId)
-              }
-            >
-              {isDeleting ? "Deleting..." : "Delete Schedule"}
-            </button>
           </div>
         </div>
-
-        {deleteError && <p className={styles.deleteError}>{deleteError}</p>}
-        {deleteFeedback && <p className={styles.deleteFeedback}>{deleteFeedback}</p>}
-      </div>
+      )}
 
       {/* Content area */}
       {!selectedSectionId ? (
@@ -371,7 +488,7 @@ export default function ManagePanel({
           </div>
           <p className={styles.emptyTitle}>Select a section to view its timetable</p>
           <p className={styles.emptySub}>
-            Use the filters above to narrow down by department and year level, then pick a section from the dropdown.
+            Use the filters above to narrow down by department and year level, then tap a section chip to view its timetable.
           </p>
         </div>
       ) : isFetching ? (

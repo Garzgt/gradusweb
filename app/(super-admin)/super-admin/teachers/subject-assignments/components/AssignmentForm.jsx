@@ -22,9 +22,10 @@ export default function AssignmentForm({
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [progFilter, setProgFilter] = useState("");
   const [yearFilter, setYearFilter] = useState("");
-  const [semFilter, setSemFilter]  = useState("");
-  const [search, setSearch]        = useState("");
+  const [semFilter, setSemFilter] = useState("");
+  const [search, setSearch] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [basketOpen, setBasketOpen] = useState(true);
 
   const allFiltersSet = progFilter !== "" && yearFilter !== "" && semFilter !== "";
 
@@ -47,21 +48,55 @@ export default function AssignmentForm({
     });
   }, [availableSubjects, allFiltersSet, progFilter, yearFilter, semFilter, search, codeToId]);
 
+  // Subjects selected from combos outside the current filter view
+  const crossSelected = useMemo(() => {
+    const currentIds = new Set(filteredSubjects.map((s) => s.id));
+    return availableSubjects.filter((s) => selectedIds.has(s.id) && !currentIds.has(s.id));
+  }, [availableSubjects, selectedIds, filteredSubjects]);
+
+  // Group cross-selected by dept · year · sem for the basket
+  const basketGroups = useMemo(() => {
+    const groups = {};
+    for (const s of crossSelected) {
+      const dept = programMap[s.program_id] ?? "—";
+      const key = `${dept} · ${YEAR_LABEL[s.year_level]} · ${SEMESTER_SHORT[s.semester]}`;
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(s);
+    }
+    return groups;
+  }, [crossSelected, programMap]);
+
+  // How many of the currently visible subjects are already selected
+  const selectedInView = useMemo(
+    () => filteredSubjects.filter((s) => selectedIds.has(s.id)).length,
+    [filteredSubjects, selectedIds]
+  );
+
+  // How many subjects are selected per program (for chip badges)
+  const selectionCountByProg = useMemo(() => {
+    const counts = {};
+    for (const s of availableSubjects) {
+      if (!selectedIds.has(s.id)) continue;
+      const code = programMap[s.program_id];
+      if (!code) continue;
+      counts[code] = (counts[code] ?? 0) + 1;
+    }
+    return counts;
+  }, [availableSubjects, selectedIds, programMap]);
+
+  // Filter toggles — no longer reset the selection set
   function toggleProg(p) {
     setProgFilter((prev) => (prev === p ? "" : p));
-    setSelectedIds(new Set());
     setSearch("");
   }
 
   function toggleYear(y) {
     setYearFilter((prev) => (prev === y ? "" : y));
-    setSelectedIds(new Set());
     setSearch("");
   }
 
   function toggleSem(s) {
     setSemFilter((prev) => (prev === s ? "" : s));
-    setSelectedIds(new Set());
     setSearch("");
   }
 
@@ -74,11 +109,33 @@ export default function AssignmentForm({
     });
   }
 
-  function selectAll() {
-    setSelectedIds(new Set(filteredSubjects.map((s) => s.id)));
+  function removeFromBasket(id) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
   }
 
-  function clearSelection() {
+  // Adds all currently filtered subjects to the selection (additive)
+  function selectAll() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const s of filteredSubjects) next.add(s.id);
+      return next;
+    });
+  }
+
+  // Removes only the currently visible filtered subjects from selection
+  function deselectAllInView() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const s of filteredSubjects) next.delete(s.id);
+      return next;
+    });
+  }
+
+  function clearAll() {
     setSelectedIds(new Set());
   }
 
@@ -100,7 +157,9 @@ export default function AssignmentForm({
   }`;
   const termLabel = term ? `${term.school_year} — ${SEMESTER_LABEL[term.semester] ?? ""}` : "";
   const selectedCount = selectedIds.size;
-  const allVisible = filteredSubjects.length > 0 && selectedCount === filteredSubjects.length;
+  const allVisibleSelected = filteredSubjects.length > 0 && selectedInView === filteredSubjects.length;
+  const someVisibleSelected = selectedInView > 0 && !allVisibleSelected;
+  const hasCrossSelected = crossSelected.length > 0;
 
   return (
     <div className={styles.formOverlay} onClick={(e) => e.target === e.currentTarget && onCancel()}>
@@ -128,7 +187,7 @@ export default function AssignmentForm({
         {/* ── Body ── */}
         <div className={styles.assignModalBody}>
 
-          {/* Step 1 — Filters (always visible) */}
+          {/* Filters — switching combos keeps selections intact */}
           <div className={styles.assignFilters}>
             <div className={styles.assignFilterRow}>
               <span className={`${styles.assignFilterLabel} ${progFilter ? styles.assignFilterLabelDone : ""}`}>
@@ -144,6 +203,11 @@ export default function AssignmentForm({
                     onClick={() => toggleProg(p)}
                   >
                     {p}
+                    {selectionCountByProg[p] ? (
+                      <span className={`${styles.chipBadge} ${progFilter === p ? styles.chipBadgeActive : ""}`}>
+                        {selectionCountByProg[p]}
+                      </span>
+                    ) : null}
                   </button>
                 ))}
               </div>
@@ -188,13 +252,69 @@ export default function AssignmentForm({
             </div>
           </div>
 
-          {/* Step 2 — Subjects (shown only when all filters are set) */}
+          {/* ── Cross-filter basket — subjects selected from other combos ── */}
+          {hasCrossSelected && (
+            <div className={styles.basketPanel}>
+              <button
+                type="button"
+                className={styles.basketToggle}
+                onClick={() => setBasketOpen((v) => !v)}
+              >
+                <span className={styles.basketToggleLeft}>
+                  <span className={styles.basketBadge}>{crossSelected.length}</span>
+                  <span className={styles.basketToggleLabel}>
+                    Selected from other sections
+                  </span>
+                </span>
+                <span className={`${styles.basketChevron} ${basketOpen ? styles.basketChevronOpen : ""}`}>
+                  <ChevronDownIcon />
+                </span>
+              </button>
+
+              {basketOpen && (
+                <div className={styles.basketBody}>
+                  {Object.entries(basketGroups).map(([groupKey, groupSubjects]) => (
+                    <div key={groupKey} className={styles.basketGroup}>
+                      <div className={styles.basketGroupLabel}>{groupKey}</div>
+                      <div className={styles.basketGroupItems}>
+                        {groupSubjects.map((s) => (
+                          <div key={s.id} className={styles.basketItem}>
+                            <span
+                              className={styles.basketItemDot}
+                              style={{ background: s.color_hex ?? "#3b82f6" }}
+                            />
+                            <span className={styles.basketItemCode}>{s.subject_code}</span>
+                            <span className={styles.basketItemTitle}>{s.title}</span>
+                            <span className={styles.basketItemUnits}>{s.credit_units}u</span>
+                            <button
+                              type="button"
+                              className={styles.basketItemRemove}
+                              onClick={() => removeFromBasket(s.id)}
+                              aria-label={`Remove ${s.subject_code}`}
+                            >
+                              <ClearIcon />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── Subject picker ── */}
           {!allFiltersSet ? (
             <div className={styles.filterRequiredPrompt}>
               <span className={styles.filterRequiredIcon}><FilterIcon /></span>
-              <p className={styles.filterRequiredTitle}>Select all three filters above</p>
+              <p className={styles.filterRequiredTitle}>
+                {selectedCount > 0 ? "Pick another section" : "Select all three filters above"}
+              </p>
               <p className={styles.filterRequiredSub}>
-                Choose a Program, Year, and Semester to browse available subjects.
+                {selectedCount > 0
+                  ? `${selectedCount} subject${selectedCount !== 1 ? "s" : ""} already in your selection. Change the filters to add more from a different section.`
+                  : "Choose a Program, Year, and Semester to browse available subjects."}
               </p>
               <div className={styles.filterStepList}>
                 <div className={`${styles.filterStepItem} ${progFilter ? styles.filterStepDone : ""}`}>
@@ -211,11 +331,11 @@ export default function AssignmentForm({
                 </div>
               </div>
             </div>
-          ) : availableSubjects.length === 0 ? (
+          ) : filteredSubjects.length === 0 && !search ? (
             <div className={styles.subjectEmpty}>
               <span className={styles.subjectEmptyIcon}><BookIcon /></span>
               <p className={styles.subjectEmptyText}>
-                All active subjects are already assigned to this teacher for this term.
+                All subjects for this combination are already assigned to this teacher.
               </p>
             </div>
           ) : (
@@ -242,18 +362,25 @@ export default function AssignmentForm({
                 )}
               </div>
 
-              {/* Select all / count row */}
+              {/* Count row + select-all */}
               {filteredSubjects.length > 0 && (
                 <div className={styles.subjectListHeader}>
                   <span className={styles.subjectResultCount}>
                     {filteredSubjects.length} subject{filteredSubjects.length !== 1 ? "s" : ""}
+                    {selectedInView > 0 && (
+                      <span className={styles.subjectResultSelected}> · {selectedInView} selected</span>
+                    )}
                   </span>
                   <button
                     type="button"
                     className={styles.selectAllBtn}
-                    onClick={allVisible ? clearSelection : selectAll}
+                    onClick={allVisibleSelected ? deselectAllInView : selectAll}
                   >
-                    {allVisible ? "Deselect all" : "Select all"}
+                    {allVisibleSelected
+                      ? "Deselect all"
+                      : someVisibleSelected
+                      ? "Select remaining"
+                      : "Select all"}
                   </button>
                 </div>
               )}
@@ -314,8 +441,8 @@ export default function AssignmentForm({
                 <span className={styles.selectedCountLabel}>
                   subject{selectedCount !== 1 ? "s" : ""} selected
                 </span>
-                <button type="button" className={styles.selectedClearLink} onClick={clearSelection}>
-                  Clear
+                <button type="button" className={styles.selectedClearLink} onClick={clearAll}>
+                  Clear all
                 </button>
               </>
             ) : (
@@ -438,6 +565,14 @@ function MiniCircleIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="9" />
+    </svg>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="6 9 12 15 18 9" />
     </svg>
   );
 }

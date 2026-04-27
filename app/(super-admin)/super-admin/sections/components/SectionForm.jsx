@@ -32,7 +32,7 @@ export default function SectionForm({
   const isEdit = !!section;
 
   const [fields, setFields] = useState({
-    term_id:               section?.term_id               ?? "",
+    term_id:               section?.term_id               ?? terms.find((t) => t.is_active)?.id ?? "",
     program_id:            section?.program_id            ?? "",
     curriculum_version_id: section?.curriculum_version_id ?? "",
     section_code:          section?.section_code          ?? "",
