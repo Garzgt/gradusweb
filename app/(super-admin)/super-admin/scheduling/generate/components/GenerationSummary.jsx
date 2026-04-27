@@ -32,11 +32,12 @@ export default function GenerationSummary({ job }) {
       : `${(durationMs / 1000).toFixed(1)}s`
     : "—";
 
-  const scheduled   = summary.scheduled_count   ?? 0;
+  const scheduled   = summary.scheduled_count   ?? summary.entries_created ?? 0;
   const unscheduled = summary.unscheduled_count ?? 0;
-  const conflicts   = summary.conflict_count    ?? 0;
+  const conflicts   = summary.conflict_count    ?? summary.conflicts_found ?? 0;
   const covered     = summary.sections_covered  ?? 0;
   const total       = summary.sections_total    ?? 0;
+  const noOutputLikelyNoMatchingSubjects = !isFailed && scheduled === 0 && unscheduled === 0 && covered === 0 && total > 0;
 
   return (
     <div className={styles.summaryWrap}>
@@ -50,7 +51,11 @@ export default function GenerationSummary({ job }) {
             {isFailed ? "Generation failed" : "Schedule generated successfully"}
           </p>
           <p className={styles.summaryResultSub}>
-            {isFailed ? "See the error below for details." : "Review the stats below, then proceed to manage."}
+            {isFailed
+              ? "See the error below for details."
+              : noOutputLikelyNoMatchingSubjects
+                ? "No schedulable subjects matched the selected scope. Check section curriculum, year level, and semester mappings."
+                : "Review the stats below, then proceed to manage."}
           </p>
         </div>
         {!isFailed && durationMs != null && (

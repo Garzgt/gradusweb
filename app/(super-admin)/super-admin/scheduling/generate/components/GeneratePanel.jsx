@@ -105,7 +105,8 @@ export default function GeneratePanel({
       const result = await startGeneration({
         scope,
         mode,
-        programId: scope === "per_program" ? (programId ?? undefined) : undefined,
+        programId:  scope === "per_program" ? (programId  ?? undefined) : undefined,
+        sectionId:  scope === "per_section" ? (sectionId  ?? undefined) : undefined,
         notes,
       });
       const newJob = {
@@ -124,7 +125,11 @@ export default function GeneratePanel({
       fetch("/api/super-admin/scheduling/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ logId: result.logId, termId: result.termId }),
+        body: JSON.stringify({
+          logId: result.logId,
+          termId: result.termId,
+          sectionId: scope === "per_section" ? sectionId : undefined,
+        }),
       }).catch(() => {});
     } catch (e) {
       setStartError(e.message ?? "Failed to start generation.");

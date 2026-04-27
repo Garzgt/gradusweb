@@ -8,11 +8,17 @@ const SCOPE_TO_DB = {
   per_section: "single_section",
 };
 
-const MODE_TO_DB = {
-  full:     "full_regeneration",
-  scoped:   "generate_unscheduled",
-  targeted: "replace_section",
-};
+// full_regeneration is only valid for whole_term scope.
+// For per_section / per_program, "full" means replace_section.
+function resolveModeToDb(mode, scope) {
+  if (mode === "full" && scope !== "full") return "replace_section";
+  const map = {
+    full:     "full_regeneration",
+    scoped:   "generate_unscheduled",
+    targeted: "replace_section",
+  };
+  return map[mode] ?? mode;
+}
 
 /* Normalize a log row from DB enum values to UI-friendly values */
 function normalizeLog(log) {
@@ -28,7 +34,7 @@ function normalizeLog(log) {
   };
 }
 
-export async function startGeneration({ scope, mode, programId, notes }) {
+export async function startGeneration({ scope, mode, programId, sectionId, notes }) {
   const { data: term, error: termError } = await supabaseAdmin
     .from("academic_terms")
     .select("id")
@@ -40,7 +46,11 @@ export async function startGeneration({ scope, mode, programId, notes }) {
   if (!term) throw new Error("No active academic term found.");
 
   const dbScope = SCOPE_TO_DB[scope] ?? scope;
-  const dbMode  = MODE_TO_DB[mode]   ?? mode;
+  const dbMode  = resolveModeToDb(mode, scope);
+
+  if (scope === "per_section" && !sectionId) {
+    throw new Error("Select a section before starting generation.");
+  }
 
   const insertData = {
     term_id:           term.id,

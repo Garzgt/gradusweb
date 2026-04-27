@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
+import { runScheduleGeneration } from "../../../../../lib/scheduling/engine";
 
 export async function GET() {
   return NextResponse.json({ message: "Use POST to run generation" }, { status: 405 });
@@ -10,21 +11,45 @@ export async function POST(request) {
   try {
     const body = await request.json();
     logId = body.logId;
-    const termId = body.termId;
+    const payloadTermId = body.termId;
+    const payloadSectionId = body.sectionId;
 
-    if (!logId || !termId) {
-      return NextResponse.json({ error: "logId and termId are required" }, { status: 400 });
+    if (!logId) {
+      return NextResponse.json({ error: "logId is required" }, { status: 400 });
     }
 
-    // Check if already cancelled before we do any work
-    const { data: preCheck } = await supabaseAdmin
+    // Pre-flight: bail early if already cancelled / failed
+    const { data: preCheck, error: preCheckError } = await supabaseAdmin
       .from("schedule_generation_logs")
-      .select("status")
+      .select("status, scope, regeneration_mode, program_id, term_id")
       .eq("id", logId)
       .maybeSingle();
 
+    if (preCheckError) throw preCheckError;
+
     if (!preCheck || preCheck.status === "failed" || preCheck.status === "cancelled") {
       return NextResponse.json({ ok: true, skipped: true });
+    }
+
+    const termId = preCheck.term_id || payloadTermId;
+    if (!termId) {
+      return NextResponse.json({ error: "Missing term for generation run" }, { status: 400 });
+    }
+
+    if (preCheck.term_id && payloadTermId && preCheck.term_id !== payloadTermId) {
+      return NextResponse.json({ error: "Term mismatch for generation run" }, { status: 400 });
+    }
+
+    const sectionId =
+      preCheck.scope === "single_section"
+        ? payloadSectionId || null
+        : null;
+
+    if (preCheck.scope === "single_section" && !sectionId) {
+      return NextResponse.json(
+        { error: "sectionId is required for single_section generation" },
+        { status: 400 }
+      );
     }
 
     // Mark as running
@@ -33,67 +58,60 @@ export async function POST(request) {
       .update({ status: "running", started_at: new Date().toISOString() })
       .eq("id", logId);
 
-    const startTime = Date.now();
+    // Run the engine
+    const summary = await runScheduleGeneration({
+      logId,
+      termId,
+      scope            : preCheck.scope,
+      regenerationMode : preCheck.regeneration_mode,
+      programId        : preCheck.program_id  || null,
+      sectionId,
+    });
 
-    // Gather counts for the summary (engine is stub — collect real data but don't create entries yet)
-    const [sectionsRes, assignmentsRes] = await Promise.all([
-      supabaseAdmin
-        .from("sections")
-        .select("*", { count: "exact", head: true })
-        .eq("term_id", termId)
-        .eq("is_active", true),
-      supabaseAdmin
-        .from("teacher_subject_assignments")
-        .select("*", { count: "exact", head: true })
-        .eq("term_id", termId),
-    ]);
-
-    // Check if cancelled during our work
+    // Check if cancelled during generation
     const { data: midCheck } = await supabaseAdmin
       .from("schedule_generation_logs")
       .select("status")
       .eq("id", logId)
       .maybeSingle();
 
-    if (midCheck?.status === "cancelled" || midCheck?.status === "failed") {
+    if (midCheck?.status === "cancelled") {
       return NextResponse.json({ ok: true, cancelled: true });
     }
-
-    const duration = Date.now() - startTime;
-
-    const summary = {
-      scheduled_count: 0,
-      unscheduled_count: assignmentsRes.count ?? 0,
-      conflict_count: 0,
-      conflict_by_severity: { "1": 0, "2": 0, "3": 0 },
-      sections_covered: 0,
-      sections_total: sectionsRes.count ?? 0,
-      duration_ms: duration,
-      error: null,
-    };
 
     await supabaseAdmin
       .from("schedule_generation_logs")
       .update({
-        status:      "completed",
-        finished_at: new Date().toISOString(),
+        status      : "completed",
+        finished_at : new Date().toISOString(),
         summary,
       })
       .eq("id", logId);
 
     return NextResponse.json({ ok: true, summary });
+
   } catch (err) {
+    const isCancelled = err?.code === "GENERATION_CANCELLED";
+
     if (logId) {
-      await supabaseAdmin
-        .from("schedule_generation_logs")
-        .update({
-          status: "failed",
-          finished_at: new Date().toISOString(),
-          summary: { error: err.message ?? "Internal error" },
-        })
-        .eq("id", logId)
-        .catch(() => {});
+      try {
+        await supabaseAdmin
+          .from("schedule_generation_logs")
+          .update({
+            status      : isCancelled ? "cancelled" : "failed",
+            finished_at : new Date().toISOString(),
+            summary     : { error: err.message ?? "Internal error" },
+          })
+          .eq("id", logId);
+      } catch {
+        // best-effort log update; preserve original error response
+      }
     }
+
+    if (isCancelled) {
+      return NextResponse.json({ ok: true, cancelled: true });
+    }
+
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

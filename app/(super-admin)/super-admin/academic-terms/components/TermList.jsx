@@ -11,6 +11,7 @@ export default function TermList({ terms }) {
   const [toast, setToast] = useState(null);
   const [confirm, setConfirm] = useState(null); // { type: 'activate'|'lock', termId }
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [pending, setPending] = useState(null);
 
@@ -152,6 +153,14 @@ export default function TermList({ terms }) {
                 </div>
 
                 <div className={styles.termActions}>
+                  <button
+                    className={styles.iconBtnEdit}
+                    disabled={pending === term.id}
+                    onClick={() => setEditTarget(term)}
+                    title="Edit term"
+                  >
+                    <EditIcon />
+                  </button>
                   {!term.is_active && (
                     <button
                       className={styles.iconBtnActivate}
@@ -241,6 +250,21 @@ export default function TermList({ terms }) {
           }}
         />
       )}
+
+      {editTarget && (
+        <TermForm
+          mode="edit"
+          term={editTarget}
+          onCancel={() => setEditTarget(null)}
+          onSuccess={() => {
+            setEditTarget(null);
+            setToast({ message: "Academic term updated.", type: "success" });
+          }}
+          onError={(msg) => {
+            setToast({ message: msg || "Failed to update term.", type: "error" });
+          }}
+        />
+      )}
     </>
   );
 }
@@ -291,6 +315,15 @@ function TrashIcon() {
       <path d="M10 11v6" />
       <path d="M14 11v6" />
       <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+  );
+}
+
+function EditIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
     </svg>
   );
 }

@@ -5,7 +5,11 @@ import styles from "../page.module.css";
 import ScheduleFilterBar from "./ScheduleFilterBar";
 import ScheduleTable from "./ScheduleTable";
 import CourseTable from "./CourseTable";
-import { getEntriesForSection, getSubjectsForSection } from "../actions/manageActions";
+import {
+  getEntriesForSection,
+  getSubjectsForSection,
+  deleteSchedulesByScope,
+} from "../actions/manageActions";
 
 const STEPS = [
   { label: "Setup",     num: 1, state: "done" },
@@ -105,12 +109,24 @@ export default function ManagePanel({
   const [subjects,          setSubjects]          = useState([]);
   const [isFetching,        setIsFetching]        = useState(false);
   const [fetchError,        setFetchError]        = useState(null);
+  const [deleteScope,       setDeleteScope]       = useState("single_section");
+  const [deleteProgramId,   setDeleteProgramId]   = useState("");
+  const [isDeleting,        setIsDeleting]        = useState(false);
+  const [deleteError,       setDeleteError]       = useState(null);
+  const [deleteFeedback,    setDeleteFeedback]    = useState(null);
+  const [liveTotalEntries,  setLiveTotalEntries]  = useState(totalEntries ?? 0);
+  const [liveConflicts,     setLiveConflicts]     = useState(totalConflicts ?? 0);
 
   const selectedSection = sections.find((s) => s.id === selectedSectionId) ?? null;
   const saturdayBlocked = selectedSection?.saturday_blocked ?? false;
+  const hasEntries = entries.length > 0;
+  const hasSubjects = subjects.length > 0;
+  const selectedProgram = programs.find((p) => p.id === deleteProgramId) ?? null;
 
   function handleSectionChange(id) {
     setSelectedSectionId(id);
+    setDeleteFeedback(null);
+    setDeleteError(null);
     if (!id) {
       setEntries([]);
       setSubjects([]);
@@ -144,7 +160,76 @@ export default function ManagePanel({
       });
   }, [selectedSectionId, activeTerm?.id]);
 
-  const globalConflictCount = totalConflicts ?? 0;
+  const globalConflictCount = liveConflicts;
+
+  async function reloadSelectedSection() {
+    if (!selectedSectionId || !activeTerm?.id) return;
+    const [entryData, subjectData] = await Promise.all([
+      getEntriesForSection(selectedSectionId, activeTerm.id),
+      getSubjectsForSection(selectedSectionId),
+    ]);
+    setEntries(entryData);
+    setSubjects(subjectData);
+  }
+
+  function getDeleteLabel() {
+    if (deleteScope === "whole_term") {
+      return `all generated schedules for AY ${activeTerm?.school_year ?? "—"} Sem ${activeTerm?.semester ?? "—"}`;
+    }
+    if (deleteScope === "program") {
+      return `all generated schedules for ${selectedProgram?.code ?? "the selected program"}`;
+    }
+    return `generated schedules for section ${selectedSection?.section_code ?? "the selected section"}`;
+  }
+
+  async function handleScopedDelete() {
+    setDeleteError(null);
+    setDeleteFeedback(null);
+
+    if (!activeTerm?.id) {
+      setDeleteError("No active term found.");
+      return;
+    }
+    if (deleteScope === "program" && !deleteProgramId) {
+      setDeleteError("Select a program before deleting.");
+      return;
+    }
+    if (deleteScope === "single_section" && !selectedSectionId) {
+      setDeleteError("Select a section before deleting.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Delete ${getDeleteLabel()}?\n\nThis action removes schedule entries and related conflicts for the selected scope.`
+    );
+    if (!confirmed) return;
+
+    setIsDeleting(true);
+    try {
+      const result = await deleteSchedulesByScope({
+        termId: activeTerm.id,
+        scope: deleteScope,
+        programId: deleteScope === "program" ? deleteProgramId : null,
+        sectionId: deleteScope === "single_section" ? selectedSectionId : null,
+      });
+
+      setLiveTotalEntries(result.remaining_entries ?? 0);
+      setLiveConflicts(result.remaining_conflicts ?? 0);
+      setDeleteFeedback(
+        `Deleted ${result.deleted_entries ?? 0} entries and ${result.deleted_conflicts ?? 0} conflicts.`
+      );
+
+      if (deleteScope === "whole_term") {
+        setEntries([]);
+      } else {
+        await reloadSelectedSection();
+      }
+    } catch (err) {
+      setDeleteError(err.message ?? "Failed to delete schedules.");
+    } finally {
+      setIsDeleting(false);
+    }
+  }
 
   return (
     <div className={styles.page}>
@@ -170,7 +255,7 @@ export default function ManagePanel({
               {sections.length} sections
             </span>
             <span className={styles.metaPill}>
-              {totalEntries ?? 0} entries
+              {liveTotalEntries} entries
             </span>
             {globalConflictCount > 0 && (
               <span className={`${styles.metaPill}`} style={{ background: "#fef2f2", borderColor: "#fcd5d5", color: "#dc2626" }}>
@@ -201,6 +286,77 @@ export default function ManagePanel({
         onFilterYear={setFilterYear}
         onSelectSection={handleSectionChange}
       />
+
+      <div className={styles.deleteCard}>
+        <div className={styles.deleteCardBody}>
+          <div className={styles.deleteGroup}>
+            <span className={styles.deleteLabel}>Delete Scope</span>
+            <div className={styles.deleteSelectWrap}>
+              <select
+                className={styles.deleteSelect}
+                value={deleteScope}
+                onChange={(e) => {
+                  setDeleteScope(e.target.value);
+                  setDeleteError(null);
+                  setDeleteFeedback(null);
+                }}
+                disabled={isDeleting}
+              >
+                <option value="single_section">By Section</option>
+                <option value="program">By Program</option>
+                <option value="whole_term">Whole Term</option>
+              </select>
+            </div>
+          </div>
+
+          {deleteScope === "program" && (
+            <div className={styles.deleteGroup}>
+              <span className={styles.deleteLabel}>Program</span>
+              <div className={styles.deleteSelectWrap}>
+                <select
+                  className={styles.deleteSelect}
+                  value={deleteProgramId}
+                  onChange={(e) => {
+                    setDeleteProgramId(e.target.value);
+                    setDeleteError(null);
+                    setDeleteFeedback(null);
+                  }}
+                  disabled={isDeleting}
+                >
+                  <option value="">Select Program</option>
+                  {programs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} - {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
+          <div className={styles.deleteActions}>
+            <p className={styles.deleteHint}>
+              This deletes generated schedule entries and related conflicts for the selected scope.
+            </p>
+            <button
+              type="button"
+              className={styles.btnDangerDelete}
+              onClick={handleScopedDelete}
+              disabled={
+                isDeleting ||
+                !activeTerm?.id ||
+                (deleteScope === "single_section" && !selectedSectionId) ||
+                (deleteScope === "program" && !deleteProgramId)
+              }
+            >
+              {isDeleting ? "Deleting..." : "Delete Schedule"}
+            </button>
+          </div>
+        </div>
+
+        {deleteError && <p className={styles.deleteError}>{deleteError}</p>}
+        {deleteFeedback && <p className={styles.deleteFeedback}>{deleteFeedback}</p>}
+      </div>
 
       {/* Content area */}
       {!selectedSectionId ? (
@@ -240,7 +396,7 @@ export default function ManagePanel({
             entries={entries}
             activeTerm={activeTerm}
           />
-          {entries.length === 0 ? (
+          {!hasEntries && (
             <div className={styles.emptyCard}>
               <div className={`${styles.emptyIconWrap} ${styles.emptyIconGray}`}>
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -252,25 +408,25 @@ export default function ManagePanel({
               </div>
               <p className={styles.emptyTitle}>No schedule entries yet</p>
               <p className={styles.emptySub}>
-                No entries have been generated for this section. Go back to Generate and run the scheduling engine.
+                {hasSubjects
+                  ? "This section has courses, but no timetable rows were generated yet."
+                  : "No active subjects match this section's curriculum/year/semester, so nothing can be generated."}
               </p>
               <Link href="/super-admin/scheduling/generate" className={styles.emptyLink}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="15 18 9 12 15 6"/></svg>
                 Back to Generate
               </Link>
             </div>
-          ) : (
-            <>
-              <div className={styles.tableCard}>
-                <ScheduleTable
-                  entries={entries}
-                  saturdayBlocked={saturdayBlocked}
-                  onEntryClick={null}
-                />
-              </div>
-              <CourseTable subjects={subjects} entries={entries} />
-            </>
           )}
+
+          <div className={styles.tableCard}>
+            <ScheduleTable
+              entries={entries}
+              saturdayBlocked={saturdayBlocked}
+              onEntryClick={null}
+            />
+          </div>
+          <CourseTable subjects={subjects} entries={entries} />
         </>
       )}
 

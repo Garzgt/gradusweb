@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getSession } from "../../../../../lib/auth/sessionGuard";
 import {
   createTerm,
+  updateTerm,
   activateTerm,
   lockTerm,
   unlockTerm,
@@ -18,6 +19,18 @@ export async function createTermAction(payload) {
     return { success: true };
   } catch (err) {
     console.error("[createTerm]", err);
+    return { success: false, message: err.message };
+  }
+}
+
+export async function updateTermAction({ id, ...payload }) {
+  try {
+    if (!id) throw new Error("Term id is required.");
+    await updateTerm(id, payload);
+    revalidatePath("/super-admin/academic-terms");
+    return { success: true };
+  } catch (err) {
+    console.error("[updateTerm]", err);
     return { success: false, message: err.message };
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { createTermAction } from "../actions/termActions";
+import { createTermAction, updateTermAction } from "../actions/termActions";
 import styles from "../page.module.css";
 
 const SEMESTER_OPTIONS = [
@@ -9,13 +9,14 @@ const SEMESTER_OPTIONS = [
   { value: 2, label: "2nd Semester" },
 ];
 
-export default function TermForm({ onCancel, onSuccess, onError }) {
-  const [fields, setFields] = useState({
-    school_year: "",
-    semester: "",
-    start_date: "",
-    end_date: "",
-  });
+export default function TermForm({ onCancel, onSuccess, onError, mode = "create", term = null }) {
+  const isEdit = mode === "edit";
+  const [fields, setFields] = useState(() => ({
+    school_year: term?.school_year ?? "",
+    semester: term?.semester ? String(term.semester) : "",
+    start_date: term?.start_date ?? "",
+    end_date: term?.end_date ?? "",
+  }));
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -58,12 +59,16 @@ export default function TermForm({ onCancel, onSuccess, onError }) {
     }
 
     setSubmitting(true);
-    const result = await createTermAction({
+    const payload = {
       school_year: fields.school_year.trim(),
       semester: Number(fields.semester),
       start_date: fields.start_date,
       end_date: fields.end_date,
-    });
+    };
+
+    const result = isEdit
+      ? await updateTermAction({ id: term?.id, ...payload })
+      : await createTermAction(payload);
     setSubmitting(false);
 
     if (result.success) {
@@ -76,7 +81,7 @@ export default function TermForm({ onCancel, onSuccess, onError }) {
   return (
     <div className={styles.formOverlay}>
       <div className={styles.formPanel}>
-        <h2 className={styles.formTitle}>Create Academic Term</h2>
+        <h2 className={styles.formTitle}>{isEdit ? "Edit Academic Term" : "Create Academic Term"}</h2>
         <form onSubmit={handleSubmit} noValidate>
           <div className={styles.formGrid}>
             <div className={styles.formFieldFull}>
@@ -153,7 +158,13 @@ export default function TermForm({ onCancel, onSuccess, onError }) {
               Cancel
             </button>
             <button type="submit" className={styles.btnSubmit} disabled={submitting}>
-              {submitting ? "Creating…" : "Create Term"}
+              {submitting
+                ? isEdit
+                  ? "Saving..."
+                  : "Creating..."
+                : isEdit
+                  ? "Save Changes"
+                  : "Create Term"}
             </button>
           </div>
         </form>

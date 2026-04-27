@@ -25,6 +25,19 @@ export async function createTerm(payload) {
   return data;
 }
 
+export async function updateTerm(id, payload) {
+  const { data, error } = await supabaseAdmin
+    .from("academic_terms")
+    .update(payload)
+    .eq("id", id)
+    .select()
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new Error("Academic term not found.");
+  return data;
+}
+
 export async function activateTerm(id) {
   await supabaseAdmin
     .from("academic_terms")

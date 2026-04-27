@@ -238,6 +238,7 @@
 }
 
 .iconBtnActivate,
+.iconBtnEdit,
 .iconBtnLock,
 .iconBtnUnlock,
 .iconBtnDelete {
@@ -258,6 +259,15 @@
 }
 .iconBtnActivate:hover {
   background: #dcfce7;
+}
+
+.iconBtnEdit {
+  background: #eff6ff;
+  border: 1px solid #d0e4f7;
+  color: #4a87d0;
+}
+.iconBtnEdit:hover {
+  background: #dbeafe;
 }
 
 .iconBtnLock {
@@ -288,6 +298,7 @@
 }
 
 .iconBtnActivate:disabled,
+.iconBtnEdit:disabled,
 .iconBtnLock:disabled,
 .iconBtnUnlock:disabled,
 .iconBtnDelete:disabled {
