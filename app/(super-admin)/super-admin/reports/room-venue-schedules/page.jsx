@@ -1,8 +1,15 @@
-﻿export default function Page() {
+import { getVenueScheduleReportData } from "./services/venueScheduleReportService";
+import VenueScheduleReport from "./components/VenueScheduleReport";
+
+export default async function RoomVenueSchedulesPage() {
+  const { activeTerm, venues, totalEntries } =
+    await getVenueScheduleReportData();
+
   return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /reports/room-venue-schedules</p>
-    </main>
+    <VenueScheduleReport
+      activeTerm={activeTerm}
+      venues={venues}
+      totalEntries={totalEntries}
+    />
   );
 }

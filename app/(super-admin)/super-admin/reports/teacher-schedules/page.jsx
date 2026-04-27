@@ -1,8 +1,15 @@
-﻿export default function Page() {
+import { getTeacherScheduleReportData } from "./services/teacherScheduleReportService";
+import TeacherScheduleReport from "./components/TeacherScheduleReport";
+
+export default async function TeacherSchedulesPage() {
+  const { activeTerm, teachers, totalEntries } =
+    await getTeacherScheduleReportData();
+
   return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /reports/teacher-schedules</p>
-    </main>
+    <TeacherScheduleReport
+      activeTerm={activeTerm}
+      teachers={teachers}
+      totalEntries={totalEntries}
+    />
   );
 }

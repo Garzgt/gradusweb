@@ -1,8 +1,16 @@
-﻿export default function Page() {
+import { getSectionScheduleReportData } from "./services/sectionScheduleReportService";
+import SectionScheduleReport from "./components/SectionScheduleReport";
+
+export default async function SectionSchedulesPage() {
+  const { activeTerm, programs, sections, totalEntries } =
+    await getSectionScheduleReportData();
+
   return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /reports/section-schedules</p>
-    </main>
+    <SectionScheduleReport
+      activeTerm={activeTerm}
+      programs={programs}
+      sections={sections}
+      totalEntries={totalEntries}
+    />
   );
 }
