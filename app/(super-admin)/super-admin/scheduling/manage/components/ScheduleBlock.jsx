@@ -1,30 +1,38 @@
 "use client";
 import styles from "../page.module.css";
 
-export const PALETTE = [
-  { bg: "#d6c8e8", border: "#5f5579", text: "#111111" },
-  { bg: "#16a8e0", border: "#0a5074", text: "#0b1114" },
-  { bg: "#14b85a", border: "#096f36", text: "#06150c" },
-  { bg: "#f2ec00", border: "#8f8700", text: "#171500" },
-  { bg: "#ff1d1d", border: "#851111", text: "#150000" },
-  { bg: "#bcbcbc", border: "#595959", text: "#101010" },
-  { bg: "#9ed3f1", border: "#3f6881", text: "#0f1215" },
-  { bg: "#f5e59b", border: "#766c3f", text: "#17140a" },
-  { bg: "#f7bdbd", border: "#7d4d4d", text: "#170a0a" },
-  { bg: "#9fd2a3", border: "#416344", text: "#0e120f" },
-  { bg: "#d4c8ac", border: "#6b6453", text: "#12110d" },
-  { bg: "#bfd0ef", border: "#55637b", text: "#111215" },
-];
+function normalizeHexColor(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "#3B82F6";
 
-export function colorFor(subjectId) {
-  if (!subjectId) return PALETTE[0];
-  const hash = String(subjectId).split("").reduce((a, c) => a + c.charCodeAt(0), 0);
-  return PALETTE[hash % PALETTE.length];
+  const normalized = raw.startsWith("#") ? raw : `#${raw}`;
+  if (!/^#[0-9A-Fa-f]{6}$/.test(normalized)) return "#3B82F6";
+
+  return normalized.toUpperCase();
+}
+
+function getContrastText(hexColor) {
+  const hex = normalizeHexColor(hexColor).slice(1);
+  const red = Number.parseInt(hex.slice(0, 2), 16);
+  const green = Number.parseInt(hex.slice(2, 4), 16);
+  const blue = Number.parseInt(hex.slice(4, 6), 16);
+  const luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
+  return luminance > 0.55 ? "#111111" : "#FFFFFF";
+}
+
+export function colorForSubject(subject) {
+  const bg = normalizeHexColor(subject?.color_hex);
+  const text = getContrastText(bg);
+
+  return {
+    bg,
+    border: bg,
+    text,
+  };
 }
 
 export default function ScheduleBlock({ entry, style, onClick }) {
-  const subjectId = entry.subjects?.id ?? entry.subject_id;
-  const color = colorFor(subjectId);
+  const color = colorForSubject(entry.subjects);
   const hasConflict = entry.conflict_flag;
 
   const teacherName = entry.teachers
@@ -37,8 +45,8 @@ export default function ScheduleBlock({ entry, style, onClick }) {
       style={{
         ...style,
         backgroundColor: color.bg,
-        borderColor: hasConflict ? "#dc2626" : color.border,
-        color: color.text,
+        borderColor: hasConflict ? "#dc2626" : "#111111",
+        color: "#111111",
       }}
       onClick={onClick}
       title={`${entry.subjects?.title ?? "—"} · ${entry.start_time}–${entry.end_time}`}

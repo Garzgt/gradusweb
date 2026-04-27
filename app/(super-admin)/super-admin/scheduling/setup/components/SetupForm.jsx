@@ -8,6 +8,8 @@ import RegenerationModeSelector from "./RegenerationModeSelector";
 import WeeklyClassDays from "./WeeklyClassDays";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
+const YEAR_LEVELS = [1, 2, 3, 4];
+const DEFAULT_WEEKLY_CLASS_DAYS = 6;
 
 const STEPS = [
   { id: "setup", label: "Setup" },
@@ -45,6 +47,43 @@ function writeCache(data) {
   try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch {}
 }
 
+function buildDefaultWeeklyDays(programs = []) {
+  const defaults = {};
+
+  for (const program of programs) {
+    const programId = program?.id;
+    if (!programId) continue;
+
+    defaults[programId] = {};
+    for (const year of YEAR_LEVELS) {
+      defaults[programId][year] = DEFAULT_WEEKLY_CLASS_DAYS;
+    }
+  }
+
+  return defaults;
+}
+
+function mergeWeeklyDaysWithDefaults(weeklyDays = {}, programs = []) {
+  const merged = {};
+
+  for (const program of programs) {
+    const programId = program?.id;
+    if (!programId) continue;
+
+    merged[programId] = {};
+
+    for (const year of YEAR_LEVELS) {
+      const rawValue = Number(weeklyDays?.[programId]?.[year]);
+      merged[programId][year] =
+        Number.isFinite(rawValue) && rawValue >= 1 && rawValue <= 6
+          ? rawValue
+          : DEFAULT_WEEKLY_CLASS_DAYS;
+    }
+  }
+
+  return merged;
+}
+
 /* ── Tiny SVG icons ── */
 function IconArrow() {
   return (
@@ -57,6 +96,7 @@ function IconArrow() {
 /* ── Component ── */
 export default function SetupForm({ activeTerm, readiness, programs, sections, latestLog }) {
   const router = useRouter();
+  const initialWeeklyDays = mergeWeeklyDaysWithDefaults(boot().weeklyDays ?? {}, programs);
 
   /* All state reads from localStorage on first mount via lazy initializers */
   const [scope,             setScope]             = useState(() => boot().scope             ?? "full");
@@ -64,7 +104,7 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
   const [selectedProgramId, setSelectedProgramId] = useState(() => boot().selectedProgramId ?? "");
   const [selectedSectionId, setSelectedSectionId] = useState(() => boot().selectedSectionId ?? "");
   const [notes,             setNotes]             = useState(() => boot().notes             ?? "");
-  const [weeklyDays,        setWeeklyDays]        = useState(() => boot().weeklyDays        ?? {});
+  const [weeklyDays,        setWeeklyDays]        = useState(() => initialWeeklyDays);
   const [filterProgram,     setFilterProgram]     = useState(() => boot().filterProgram     ?? "");
   const [filterYear,        setFilterYear]        = useState(() => boot().filterYear        ?? null);
 
@@ -98,6 +138,18 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
   /* Proceed */
   function handleProceed() {
     if (criticalFailed || !termId) return;
+
+    writeCache({
+      scope,
+      mode,
+      selectedProgramId,
+      selectedSectionId,
+      notes,
+      weeklyDays,
+      filterProgram,
+      filterYear,
+    });
+
     const p = new URLSearchParams({ scope, mode });
     if (scope === "per_program" && selectedProgramId) p.set("programId", selectedProgramId);
     if (scope === "per_section" && selectedSectionId) p.set("sectionId", selectedSectionId);
@@ -111,7 +163,7 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
     setSelectedProgramId("");
     setSelectedSectionId("");
     setNotes("");
-    setWeeklyDays({});
+    setWeeklyDays(buildDefaultWeeklyDays(programs));
     setFilterProgram("");
     setFilterYear(null);
   }

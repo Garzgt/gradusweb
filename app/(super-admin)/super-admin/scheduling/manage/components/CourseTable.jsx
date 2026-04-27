@@ -1,6 +1,6 @@
 "use client";
 import styles from "../page.module.css";
-import { colorFor } from "./ScheduleBlock";
+import { colorForSubject } from "./ScheduleBlock";
 
 function unitsLabel(subject) {
   if (!subject) return "—";
@@ -49,7 +49,7 @@ export default function CourseTable({ subjects, entries }) {
         <tbody>
           {subjects.map((subject) => {
             const isScheduled = scheduledIds.has(subject.id);
-            const color = isScheduled ? colorFor(subject.id) : null;
+            const color = isScheduled ? colorForSubject(subject) : null;
             return (
               <tr key={subject.id} className={styles.ctRow}>
                 <td className={styles.ctCode}>

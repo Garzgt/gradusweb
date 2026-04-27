@@ -43,6 +43,40 @@ const STATUS_LABEL = {
   pending: "Queued",
 };
 
+const SETUP_CACHE_KEY = "gradus_scheduling_setup";
+const YEAR_LEVELS = [1, 2, 3, 4];
+
+function normalizeWeeklyDaysToRules(weeklyDays) {
+  const byProgramYear = new Map();
+
+  for (const [programId, yearMap] of Object.entries(weeklyDays || {})) {
+    if (!programId) continue;
+
+    for (const year of YEAR_LEVELS) {
+      const rawDays = Number(yearMap?.[year]);
+      if (!Number.isFinite(rawDays)) continue;
+
+      const maxDaysPerWeek = Math.max(1, Math.min(6, Math.trunc(rawDays)));
+      byProgramYear.set(`${programId}|${year}`, {
+        program_id: programId,
+        year_level: year,
+        max_days_per_week: maxDaysPerWeek,
+      });
+    }
+  }
+
+  return [...byProgramYear.values()];
+}
+
+function getSectionDayCapRulesFromSetupCache() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SETUP_CACHE_KEY) || "{}");
+    return normalizeWeeklyDaysToRules(parsed?.weeklyDays || {});
+  } catch {
+    return [];
+  }
+}
+
 function IconPlay() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
@@ -102,6 +136,8 @@ export default function GeneratePanel({
     setStartError(null);
     setIsStarting(true);
     try {
+      const sectionDayCapRules = getSectionDayCapRulesFromSetupCache();
+
       const result = await startGeneration({
         scope,
         mode,
@@ -129,6 +165,7 @@ export default function GeneratePanel({
           logId: result.logId,
           termId: result.termId,
           sectionId: scope === "per_section" ? sectionId : undefined,
+          sectionDayCapRules,
         }),
       }).catch(() => {});
     } catch (e) {

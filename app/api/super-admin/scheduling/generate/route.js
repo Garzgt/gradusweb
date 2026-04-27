@@ -14,6 +14,9 @@ export async function POST(request) {
     const payloadTermId = body.termId;
     const payloadSectionId = body.sectionId;
     const payloadStrategy = body.strategy;
+    const payloadSectionDayCapRules = Array.isArray(body.sectionDayCapRules)
+      ? body.sectionDayCapRules
+      : [];
 
     if (!logId) {
       return NextResponse.json({ error: "logId is required" }, { status: 400 });
@@ -72,6 +75,7 @@ export async function POST(request) {
       programId        : preCheck.program_id  || null,
       sectionId,
       strategy,
+      sectionDayCapRules: payloadSectionDayCapRules,
     });
 
     // Check if cancelled during generation
