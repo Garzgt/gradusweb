@@ -17,6 +17,14 @@ function IconX() {
   );
 }
 
+function formatSeverity(severity) {
+  const value = Number(severity || 4);
+  if (value <= 1) return `S${value} Critical`;
+  if (value === 2) return 'S2 High';
+  if (value === 3) return 'S3 Medium';
+  return `S${value} Low`;
+}
+
 export default function GenerationSummary({ job }) {
   const { status, summary = {}, started_at, finished_at } = job;
   const isFailed = status === "failed";
@@ -37,6 +45,13 @@ export default function GenerationSummary({ job }) {
   const conflicts   = summary.conflict_count    ?? summary.conflicts_found ?? 0;
   const covered     = summary.sections_covered  ?? 0;
   const total       = summary.sections_total    ?? 0;
+  const generationNotes = summary.generation_notes ?? null;
+  const strategyMeta = generationNotes?.strategy ?? null;
+  const unscheduledNotes = generationNotes?.unscheduled ?? null;
+  const conflictNotes = generationNotes?.conflicts ?? null;
+  const recommendations = Array.isArray(generationNotes?.recommendations)
+    ? generationNotes.recommendations
+    : [];
   const noOutputLikelyNoMatchingSubjects = !isFailed && scheduled === 0 && unscheduled === 0 && covered === 0 && total > 0;
 
   return (
@@ -72,6 +87,7 @@ export default function GenerationSummary({ job }) {
           </div>
         </div>
       ) : (
+        <>
         <div className={styles.summaryStatsGrid}>
           <div className={styles.summaryStat}>
             <span className={`${styles.summaryStatValue} ${scheduled === 0 ? styles.summaryStatValueZero : styles.summaryStatValueOk}`}>
@@ -115,6 +131,131 @@ export default function GenerationSummary({ job }) {
             <span className={styles.summaryStatLabel}>Duration</span>
           </div>
         </div>
+
+        <div className={styles.notesWrap}>
+          <div className={styles.notesHeader}>
+            <p className={styles.notesTitle}>Generation Notes</p>
+            <p className={styles.notesSub}>
+              Full run diagnostics for unscheduled subjects, conflicts, and recommended adjustments.
+            </p>
+          </div>
+
+          {strategyMeta?.enabled ? (
+            <div className={styles.notesStrategyBar}>
+              <p className={styles.notesStrategyText}>
+                Strategy search tried {strategyMeta.attempts_considered} attempt(s); selected:
+                {' '}
+                <strong>{strategyMeta.selected?.label ?? strategyMeta.selected?.id ?? "Best Attempt"}</strong>
+              </p>
+              <p className={styles.notesStrategyMeta}>
+                Unscheduled: {strategyMeta.selected?.unscheduled_count ?? 0} ·
+                {' '}
+                Projected conflict delta: {strategyMeta.selected?.projected_conflicts_delta ?? 0}
+              </p>
+            </div>
+          ) : null}
+
+          {unscheduled > 0 ? (
+            <div className={styles.notesSection}>
+              <p className={styles.notesSectionTitle}>Why subjects were unscheduled</p>
+              {unscheduledNotes?.by_reason?.length > 0 ? (
+                <div className={styles.notesReasonList}>
+                  {unscheduledNotes.by_reason.map((item, idx) => (
+                    <div key={`${item.reason}-${idx}`} className={styles.notesReasonItem}>
+                      <span className={styles.notesReasonCount}>{item.count}x</span>
+                      <div className={styles.notesReasonBody}>
+                        <p className={styles.notesReasonText}>{item.reason}</p>
+                        <p className={styles.notesAdjustText}>Adjust: {item.adjustment}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className={styles.notesEmpty}>No unscheduled reason details were recorded for this run.</p>
+              )}
+
+              {unscheduledNotes?.details?.length > 0 ? (
+                <div className={styles.notesDetailList}>
+                  {unscheduledNotes.details.map((item, idx) => (
+                    <div key={`${item.section_code}-${item.subject_code}-${idx}`} className={styles.notesDetailItem}>
+                      <p className={styles.notesDetailTitle}>
+                        {item.section_code} - {item.subject_code}
+                        {item.subject_title ? ` (${item.subject_title})` : ""}
+                      </p>
+                      <p className={styles.notesDetailReason}>{item.reason}</p>
+                    </div>
+                  ))}
+                  {unscheduledNotes.details_truncated > 0 ? (
+                    <p className={styles.notesMore}>
+                      +{unscheduledNotes.details_truncated} more unscheduled items not shown.
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {conflicts > 0 ? (
+            <div className={styles.notesSection}>
+              <p className={styles.notesSectionTitle}>Conflict diagnostics</p>
+              {conflictNotes?.by_type?.length > 0 ? (
+                <div className={styles.notesReasonList}>
+                  {conflictNotes.by_type.map((item) => (
+                    <div key={item.type} className={styles.notesReasonItem}>
+                      <span className={styles.notesReasonCount}>{item.count}x</span>
+                      <div className={styles.notesReasonBody}>
+                        <p className={styles.notesReasonText}>{item.type_label}</p>
+                        <p className={styles.notesAdjustText}>Adjust: {item.adjustment}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className={styles.notesEmpty}>No conflict type details were recorded for this run.</p>
+              )}
+
+              {conflictNotes?.details?.length > 0 ? (
+                <div className={styles.notesDetailList}>
+                  {conflictNotes.details.map((item, idx) => (
+                    <div key={`${item.type}-${idx}`} className={styles.notesDetailItem}>
+                      <p className={styles.notesDetailTitle}>
+                        {item.type_label} - {formatSeverity(item.severity)}
+                      </p>
+                      <p className={styles.notesDetailReason}>{item.description}</p>
+                    </div>
+                  ))}
+                  {conflictNotes.details_truncated > 0 ? (
+                    <p className={styles.notesMore}>
+                      +{conflictNotes.details_truncated} more conflict items not shown.
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {recommendations.length > 0 ? (
+            <div className={styles.notesSection}>
+              <p className={styles.notesSectionTitle}>What to adjust next</p>
+              <ul className={styles.notesAdjustList}>
+                {recommendations.map((item, idx) => (
+                  <li key={`${item}-${idx}`} className={styles.notesAdjustItem}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {unscheduled === 0 && conflicts === 0 ? (
+            <p className={styles.notesSuccess}>No unscheduled subjects or conflicts were recorded in this generation run.</p>
+          ) : null}
+
+          {!generationNotes && (unscheduled > 0 || conflicts > 0) ? (
+            <p className={styles.notesEmpty}>
+              This run summary does not include detailed notes. Run generation again to capture full diagnostics.
+            </p>
+          ) : null}
+        </div>
+        </>
       )}
     </div>
   );

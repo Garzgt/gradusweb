@@ -53,11 +53,7 @@ lecture_lab BSHM      2 lec+1 lab  5h combined    1          1
   (combined_lec_lab)
 lecture_lab BSHM      2 lec+1 lab  2h lec         2          2
   (split_lec_lab)                  3h lab
-ojt (BSIT)            6 credit     6h             1          1
-practicum (HPRAC)     9 credit     3h             3          3
-practicum (other)     6 credit     6h             1          1
-internship (BEED)     6 credit     3h             2          2
-field_study (BEED)    6 credit     3h             2          2
+ojt                   6 credit     6h             1          1
 nstp                  3 credit     NOT IN SCHEDULE TABLE
 ──────────────────────────────────────────────────────────────────────
 
@@ -177,7 +173,7 @@ VENUE PROGRAM RESTRICTIONS:
   RM 103-105      │ ALL                 │ none
   SCI LAB         │ ALL                 │ none
   LIBRARY         │ BSIT ONLY           │ BSBA, BEED, BSHM
-  OLD CANTEEN     │ BSBA, BEED, BSHM   │ BSIT
+  OLD CANTEEN     │ BSBA, BEED, BSHM    │ BSIT
   CL 1            │ BSIT ONLY           │ BSBA, BEED, BSHM
   CL 2            │ BSIT ONLY           │ BSBA, BEED, BSHM
   KITCHEN         │ BSHM ONLY           │ BSIT, BSBA, BEED

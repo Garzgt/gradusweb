@@ -12,20 +12,18 @@ const DAYS = [
 ];
 
 /* 21 slots: 07:00 → 17:00 (last slot ends at 17:30) */
-function fmt12(totalMins) {
+function fmtGridTime(totalMins) {
   const h = Math.floor(totalMins / 60);
   const m = totalMins % 60;
   const h12 = h % 12 || 12;
-  const ampm = h >= 12 ? "PM" : "AM";
-  return `${h12}:${m === 0 ? "00" : "30"} ${ampm}`;
+  return `${h12}:${m === 0 ? "00" : "30"}`;
 }
 
 const TIME_SLOTS = Array.from({ length: 21 }, (_, i) => {
   const startMins = 7 * 60 + i * 30;
   const endMins   = startMins + 30;
   return {
-    startLabel: fmt12(startMins),
-    endLabel:   fmt12(endMins),
+    label:      `${fmtGridTime(startMins)} -${fmtGridTime(endMins)}`,
     isHour:     startMins % 60 === 0,
     row:        i + 3,  /* rows 3–23, after 2 header rows */
   };
@@ -65,9 +63,9 @@ export default function ScheduleTable({ entries, saturdayBlocked, onEntryClick }
               key={day.value}
               className={`${styles.dayHeader} ${isSat ? styles.dayHeaderSat : ""} ${blocked ? styles.dayHeaderBlocked : ""}`}
               style={{ gridColumn: day.col, gridRow: 2 }}
+              title={blocked ? "Saturday blocked for this section" : day.label}
             >
               {day.label}
-              {blocked && <span className={styles.dayHeaderBlockedNote}>blocked</span>}
             </div>
           );
         })}
@@ -79,8 +77,7 @@ export default function ScheduleTable({ entries, saturdayBlocked, onEntryClick }
               className={`${styles.timeLabel} ${slot.isHour ? styles.timeLabelHour : ""}`}
               style={{ gridRow: slot.row, gridColumn: 1 }}
             >
-              <span className={styles.timeLabelStart}>{slot.startLabel}</span>
-              <span className={styles.timeLabelEnd}>{slot.endLabel}</span>
+              <span className={styles.timeLabelText}>{slot.label}</span>
             </div>
             {DAYS.map((day) => {
               const isSat   = day.value === 6;

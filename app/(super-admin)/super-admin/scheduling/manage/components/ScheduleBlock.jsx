@@ -2,18 +2,18 @@
 import styles from "../page.module.css";
 
 export const PALETTE = [
-  { bg: "#dbeafe", border: "#3b82f6", text: "#1e3a8a" },
-  { bg: "#fde68a", border: "#d97706", text: "#78350f" },
-  { bg: "#bbf7d0", border: "#16a34a", text: "#14532d" },
-  { bg: "#fecaca", border: "#ef4444", text: "#7f1d1d" },
-  { bg: "#e9d5ff", border: "#9333ea", text: "#581c87" },
-  { bg: "#fed7aa", border: "#ea580c", text: "#7c2d12" },
-  { bg: "#bfdbfe", border: "#2563eb", text: "#1e40af" },
-  { bg: "#d1fae5", border: "#059669", text: "#064e3b" },
-  { bg: "#fce7f3", border: "#db2777", text: "#831843" },
-  { bg: "#cffafe", border: "#0891b2", text: "#164e63" },
-  { bg: "#fef9c3", border: "#ca8a04", text: "#713f12" },
-  { bg: "#f0fdf4", border: "#4ade80", text: "#166534" },
+  { bg: "#d6c8e8", border: "#5f5579", text: "#111111" },
+  { bg: "#16a8e0", border: "#0a5074", text: "#0b1114" },
+  { bg: "#14b85a", border: "#096f36", text: "#06150c" },
+  { bg: "#f2ec00", border: "#8f8700", text: "#171500" },
+  { bg: "#ff1d1d", border: "#851111", text: "#150000" },
+  { bg: "#bcbcbc", border: "#595959", text: "#101010" },
+  { bg: "#9ed3f1", border: "#3f6881", text: "#0f1215" },
+  { bg: "#f5e59b", border: "#766c3f", text: "#17140a" },
+  { bg: "#f7bdbd", border: "#7d4d4d", text: "#170a0a" },
+  { bg: "#9fd2a3", border: "#416344", text: "#0e120f" },
+  { bg: "#d4c8ac", border: "#6b6453", text: "#12110d" },
+  { bg: "#bfd0ef", border: "#55637b", text: "#111215" },
 ];
 
 export function colorFor(subjectId) {

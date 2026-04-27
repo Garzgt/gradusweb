@@ -686,6 +686,185 @@
   word-break: break-all;
 }
 
+/* Generation Notes */
+.notesWrap {
+  border-top: 1px solid #eef1f7;
+  padding: 14px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.notesHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.notesTitle {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #1e2f45;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.notesSub {
+  font-size: 0.78rem;
+  color: #6b7d94;
+  margin: 0;
+}
+
+.notesSection {
+  border: 1px solid #edf1f7;
+  background: #f9fbff;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notesStrategyBar {
+  border: 1px dashed #cfe0f3;
+  background: #f4f8ff;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.notesStrategyText {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #1e2f45;
+}
+
+.notesStrategyMeta {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #6b7d94;
+}
+
+.notesSectionTitle {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #1e2f45;
+}
+
+.notesReasonList {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.notesReasonItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.notesReasonCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #2b6fa0;
+  background: #eff6ff;
+  border: 1px solid #d0e4f7;
+  border-radius: 999px;
+  padding: 2px 8px;
+  line-height: 1.5;
+}
+
+.notesReasonBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.notesReasonText {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #1e2f45;
+}
+
+.notesAdjustText {
+  margin: 0;
+  font-size: 0.77rem;
+  color: #6b7d94;
+}
+
+.notesDetailList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.notesDetailItem {
+  border-left: 2px solid #dbeafe;
+  padding-left: 8px;
+}
+
+.notesDetailTitle {
+  margin: 0;
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: #1e2f45;
+}
+
+.notesDetailReason {
+  margin: 1px 0 0;
+  font-size: 0.76rem;
+  color: #6b7d94;
+}
+
+.notesMore {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  color: #9aabbc;
+  font-style: italic;
+}
+
+.notesAdjustList {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.notesAdjustItem {
+  font-size: 0.78rem;
+  color: #1e2f45;
+}
+
+.notesSuccess {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #15803d;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.notesEmpty {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #6b7d94;
+}
+
 /* ── Side stack ── */
 .sideStack {
   display: flex;
