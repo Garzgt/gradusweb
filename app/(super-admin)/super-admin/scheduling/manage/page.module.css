@@ -85,37 +85,64 @@
 /* ── Timetable grid ── */
 .grid {
   display: grid;
-  grid-template-columns: 56px repeat(6, minmax(110px, 1fr));
-  grid-template-rows: 40px repeat(28, 48px);
-  min-width: 740px;
+  grid-template-columns: 82px repeat(6, minmax(110px, 1fr));
+  grid-template-rows: 32px 40px repeat(21, 44px);
+  min-width: 780px;
 }
 
+/* Time corner: spans both header rows */
 .timeCorner {
-  grid-column: 1; grid-row: 1;
-  background: #f7f9fc; border-right: 1px solid #e4eaf2; border-bottom: 2px solid #d0d8e4;
+  background: #f0f4fa;
+  border-right: 2px solid #d0d8e4;
+  border-bottom: 2px solid #d0d8e4;
+  display: flex; align-items: center; justify-content: center;
 }
+.timeCornerLabel {
+  font-size: 0.7rem; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.08em; color: #6b7d94;
+}
+
+/* "Day" super-header */
+.daySuper {
+  background: #f0f4fa;
+  border-bottom: 1px solid #d0d8e4;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.7rem; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.08em; color: #6b7d94;
+}
+
+/* Day name headers (row 2) */
 .dayHeader {
-  grid-row: 1;
-  background: #f7f9fc; border-right: 1px solid #e4eaf2; border-bottom: 2px solid #d0d8e4;
-  font-size: 0.75rem; font-weight: 700; text-align: center;
+  background: #f7f9fc;
+  border-right: 1px solid #e4eaf2;
+  border-bottom: 2px solid #d0d8e4;
+  font-size: 0.74rem; font-weight: 700; text-align: center;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  color: #6b7d94; letter-spacing: 0.04em; gap: 1px;
+  color: #4a5e75; letter-spacing: 0.02em; gap: 1px;
 }
 .dayHeaderSat { color: #9aabbc; }
 .dayHeaderBlocked { color: #b0bec8; background: #f2f4f8; }
 .dayHeaderBlockedNote { font-size: 9px; font-weight: 600; color: #dc2626; }
 
+/* Time range labels */
 .timeLabel {
   grid-column: 1;
-  font-size: 0.68rem; font-weight: 600; color: #9aabbc;
-  text-align: right; padding: 4px 7px 0 0;
-  border-right: 1px solid #e4eaf2; background: #f9fafc;
-  display: flex; align-items: flex-start; justify-content: flex-end;
+  background: #f9fafc;
+  border-right: 2px solid #d8e2ee;
+  border-bottom: 1px dashed #eef1f7;
+  display: flex; flex-direction: column; align-items: flex-end;
+  justify-content: flex-start; padding: 5px 7px 0 4px; gap: 1px;
 }
-.timeLabelHalf { color: #c4cdd8; }
+.timeLabelHour { border-bottom: 1px solid #dce4ef; }
+.timeLabelStart {
+  font-size: 0.66rem; font-weight: 700; color: #5c6f84; white-space: nowrap; line-height: 1.2;
+}
+.timeLabelEnd {
+  font-size: 0.58rem; font-weight: 500; color: #aab8c6; white-space: nowrap; line-height: 1.2;
+}
 
 .bgCell { border-right: 1px solid #eef1f7; border-bottom: 1px dashed #f2f4f8; }
-.bgCellHour { border-bottom: 1px solid #e8edf5; }
+.bgCellHour { border-bottom: 1px solid #e4ecf5; }
 .bgCellBlocked {
   background: repeating-linear-gradient(-45deg, #f7f9fc, #f7f9fc 4px, #eff1f5 4px, #eff1f5 8px);
 }
@@ -160,6 +187,84 @@
 .btnFooterBack:hover { background: #eef2fa; color: #1e2f45; }
 .btnFooterNext { display: inline-flex; align-items: center; gap: 7px; background: linear-gradient(135deg, #1c3356 0%, #2a4d7f 100%); color: #fff; border-radius: 9px; padding: 10px 22px; font-size: 0.875rem; font-weight: 700; text-decoration: none; box-shadow: 0 2px 8px rgba(28,51,86,0.25); transition: opacity 100ms; }
 .btnFooterNext:hover { opacity: 0.9; }
+
+/* ── Course table ── */
+.courseTableWrap {
+  background: #fff;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  overflow: hidden;
+}
+.courseTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.845rem;
+}
+.ctHead {
+  background: #f0f4fa;
+  padding: 10px 14px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6b7d94;
+  border-bottom: 2px solid #d0d8e4;
+  text-align: left;
+  white-space: nowrap;
+}
+.ctRow {
+  border-bottom: 1px solid #eef1f7;
+  transition: background 60ms;
+}
+.ctRow:last-child { border-bottom: none; }
+.ctRow:hover { background: #f7f9fc; }
+.ctCode { padding: 9px 14px; vertical-align: middle; }
+.ctCodeBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1.5px solid #d0d8e4;
+  background: #f7f9fc;
+  color: #4a5e75;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ctTitle {
+  padding: 9px 14px;
+  color: #2c3e55;
+  font-size: 0.845rem;
+  font-weight: 500;
+}
+.ctUnits {
+  padding: 9px 14px;
+  text-align: center;
+  font-weight: 700;
+  color: #2c3e55;
+  white-space: nowrap;
+}
+.ctFootRow {
+  background: #f7f9fc;
+  border-top: 2px solid #d0d8e4;
+}
+.ctFootLabel {
+  padding: 10px 14px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6b7d94;
+  text-align: right;
+}
+.ctFootTotal {
+  padding: 10px 14px;
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #1e2f45;
+}
 
 /* ── Animations ── */
 @keyframes mSpin { to { transform: rotate(360deg); } }

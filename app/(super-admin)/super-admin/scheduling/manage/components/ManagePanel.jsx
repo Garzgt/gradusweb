@@ -4,7 +4,8 @@ import Link from "next/link";
 import styles from "../page.module.css";
 import ScheduleFilterBar from "./ScheduleFilterBar";
 import ScheduleTable from "./ScheduleTable";
-import { getEntriesForSection } from "../actions/manageActions";
+import CourseTable from "./CourseTable";
+import { getEntriesForSection, getSubjectsForSection } from "../actions/manageActions";
 
 const STEPS = [
   { label: "Setup",     num: 1, state: "done" },
@@ -101,6 +102,7 @@ export default function ManagePanel({
   const [filterYear,        setFilterYear]        = useState(null);
   const [selectedSectionId, setSelectedSectionId] = useState("");
   const [entries,           setEntries]           = useState([]);
+  const [subjects,          setSubjects]          = useState([]);
   const [isFetching,        setIsFetching]        = useState(false);
   const [fetchError,        setFetchError]        = useState(null);
 
@@ -111,6 +113,7 @@ export default function ManagePanel({
     setSelectedSectionId(id);
     if (!id) {
       setEntries([]);
+      setSubjects([]);
       setFetchError(null);
       return;
     }
@@ -122,10 +125,14 @@ export default function ManagePanel({
     if (!selectedSectionId || !activeTerm?.id) return;
     const sectionId = selectedSectionId;
     const termId    = activeTerm.id;
-    getEntriesForSection(sectionId, termId)
-      .then((data) => {
+    Promise.all([
+      getEntriesForSection(sectionId, termId),
+      getSubjectsForSection(sectionId),
+    ])
+      .then(([entryData, subjectData]) => {
         if (selectedSectionId === sectionId) {
-          setEntries(data);
+          setEntries(entryData);
+          setSubjects(subjectData);
           setIsFetching(false);
         }
       })
@@ -253,13 +260,16 @@ export default function ManagePanel({
               </Link>
             </div>
           ) : (
-            <div className={styles.tableCard}>
-              <ScheduleTable
-                entries={entries}
-                saturdayBlocked={saturdayBlocked}
-                onEntryClick={null}
-              />
-            </div>
+            <>
+              <div className={styles.tableCard}>
+                <ScheduleTable
+                  entries={entries}
+                  saturdayBlocked={saturdayBlocked}
+                  onEntryClick={null}
+                />
+              </div>
+              <CourseTable subjects={subjects} entries={entries} />
+            </>
           )}
         </>
       )}
