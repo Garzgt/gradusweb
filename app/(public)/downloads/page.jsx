@@ -1,4 +1,5 @@
-﻿import styles from "./page.module.css";
+﻿import Link from "next/link";
+import styles from "./page.module.css";
 
 export default function Page() {
   return (
@@ -12,8 +13,12 @@ export default function Page() {
         </p>
 
         <div className={styles.heroActions}>
-          <a href="/" className={styles.heroActionPrimary}>Back to Landing</a>
-          <a href="/login" className={styles.heroActionSecondary}>Open Web System Status</a>
+          <Link href="/" className={styles.heroActionPrimary}>
+            Back to Landing
+          </Link>
+          <Link href="/login" className={styles.heroActionSecondary}>
+            Open Web System Status
+          </Link>
         </div>
       </section>
 

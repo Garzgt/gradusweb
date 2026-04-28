@@ -1,3 +1,4 @@
+import Link from "next/link";
 import PublicAchieversSection from "../(landing)/public-achievers/section";
 import styles from "./page.module.css";
 
@@ -21,9 +22,9 @@ export default function Page() {
           <a className={styles.primaryAction} href="#achievers">
             Jump to Rankings
           </a>
-          <a className={styles.secondaryAction} href="/">
+          <Link className={styles.secondaryAction} href="/">
             Back to Landing
-          </a>
+          </Link>
         </div>
       </section>
 

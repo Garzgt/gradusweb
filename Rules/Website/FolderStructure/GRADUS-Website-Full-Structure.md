@@ -461,33 +461,6 @@ website-app/
 |   |   |       |-- page.jsx
 |   |   |       `-- page.module.css
 |   |   |
-|   |   |-- enrollment-oversight/
-|   |   |   |-- page.jsx
-|   |   |   |-- page.module.css
-|   |   |   |-- loi-monitoring/
-|   |   |   |   |-- components/
-|   |   |   |   |   `-- GlobalLoiQueue.jsx
-|   |   |   |   |-- services/
-|   |   |   |   |   `-- loiMonitoringService.js
-|   |   |   |   |-- page.jsx
-|   |   |   |   `-- page.module.css
-|   |   |   |
-|   |   |   |-- irregular-monitoring/
-|   |   |   |   |-- components/
-|   |   |   |   |   `-- GlobalIrregularQueue.jsx
-|   |   |   |   |-- services/
-|   |   |   |   |   `-- irregularMonitoringService.js
-|   |   |   |   |-- page.jsx
-|   |   |   |   `-- page.module.css
-|   |   |   |
-|   |   |   `-- escalations/
-|   |   |       |-- components/
-|   |   |       |   `-- EscalationReviewPanel.jsx
-|   |   |       |-- services/
-|   |   |       |   `-- escalationService.js
-|   |   |       |-- page.jsx
-|   |   |       `-- page.module.css
-|   |   |
 |   |   |-- grade-oversight/
 |   |   |   |-- posting-compliance/
 |   |   |   |   |-- components/
@@ -675,10 +648,6 @@ website-app/
 |           |   |-- conflicts/route.js
 |           |   |-- publish/route.js
 |           |   `-- history/route.js
-|           |-- enrollment-oversight/
-|           |   |-- loi-monitoring/route.js
-|           |   |-- irregular-monitoring/route.js
-|           |   `-- escalations/route.js
 |           |-- grade-oversight/
 |           |   |-- posting-compliance/route.js
 |           |   |-- grade-status/route.js

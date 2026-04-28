@@ -8,6 +8,7 @@ import styles from "../page.module.css";
 export default function LoginForm() {
   const router = useRouter();
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+  const missingSiteKey = !siteKey;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -15,16 +16,16 @@ export default function LoginForm() {
   const [capsLock, setCapsLock] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const errorMessage = missingSiteKey
+    ? "Login verification is unavailable. Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY."
+    : error;
 
   const recaptchaContainerRef = useRef(null);
   const widgetIdRef = useRef(null);
   const scriptLoadedRef = useRef(false);
 
   const renderWidget = useCallback(() => {
-    if (!siteKey) {
-      setError("Login verification is unavailable. Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY.");
-      return;
-    }
+    if (!siteKey) return;
 
     if (
       recaptchaContainerRef.current &&
@@ -38,10 +39,7 @@ export default function LoginForm() {
   }, [siteKey]);
 
   useEffect(() => {
-    if (!siteKey) {
-      setError("Login verification is unavailable. Missing NEXT_PUBLIC_RECAPTCHA_SITE_KEY.");
-      return;
-    }
+    if (!siteKey) return;
 
     if (scriptLoadedRef.current) return;
     scriptLoadedRef.current = true;
@@ -158,9 +156,9 @@ export default function LoginForm() {
             Caps Lock is on
           </p>
         )}
-        {error && (
+        {errorMessage && (
           <div role="alert" className={styles.formError} aria-live="assertive">
-            {error}
+            {errorMessage}
           </div>
         )}
       </div>
