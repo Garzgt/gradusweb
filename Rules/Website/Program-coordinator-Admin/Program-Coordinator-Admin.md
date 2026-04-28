@@ -1,6 +1,6 @@
 # Department Admin / Program Coordinator In GRADUS
 
-This document defines the full responsibilities, permissions, and workflows for Department Admins acting as Program Coordinators.
+This document defines the revised responsibilities, permissions, and workflows for Department Admins acting as Program Coordinators after removing LOI and irregular approvals from Gradus.
 
 ## 1. Role Identity
 
@@ -21,164 +21,122 @@ Program assignments:
 Program Coordinator scope is department-limited.
 
 Each coordinator can operate only within own program for:
-- LOI review and approval
-- irregular enrollment-plan review and approval
-- enrollment queue monitoring
-- teacher compliance monitoring for assigned program
+- advising form intake and forwarding
+- read-only schedule verification
+- student guidance for corrections
 
 Program Coordinator cannot:
+- approve LOIs or irregular plans inside Gradus
+- create enrollments or import classlists
 - publish schedules globally
 - activate/deactivate academic term
-- override approvals in other departments
-- bypass super-admin governance controls
+- override actions in other departments
 
 ## 3. Core Responsibilities
 
-1. LOI Operations (Regular/Fresh)
-- review submitted LOI records for own program
-- approve/reject with clear reason
-- ensure section capacity and policy compliance
+1. Advising Form Intake (Irregular)
+- receive printed advising forms
+- log receipt and validate completeness
 
-2. Irregular Plan Operations
-- review generated irregular plans
-- check prerequisites, no-advance-subject policy, unit caps, and conflicts
-- approve/reject with correction guidance
+2. Validation and Forwarding
+- verify program, year level, semester, subject codes, and sections
+- forward complete forms to main campus for official classlisting
 
-3. Program Enrollment Monitoring
-- track pending, approved, rejected queues
-- detect bottlenecks and resolve promptly
+3. Student Guidance
+- request corrections for missing or invalid data
+- explain next steps and timelines
 
-4. Teacher Coordination
-- monitor grade posting timeliness for own program
-- follow up on delayed submissions
+4. Program Schedule Reference
+- verify sections and time slots against the published schedule
 
-5. Escalation Management
-- escalate exceptional cases to Super Admin
-- provide complete context and recommendation
+## 4. Advising Form Intake Workflow (Program Scope)
 
-## 4. LOI Review Workflow (Program Scope)
+1. Receive printed advising form from the student.
+2. Validate completeness (student info, program, year level, semester, subjects, sections, signatures).
+3. Cross-check subject sections against the published schedule.
+4. Mark as forwarded to main campus for official classlisting.
+5. Return to student for correction if incomplete or invalid.
 
-1. Open LOI queue filtered to own program.
-2. Validate student standing and year-level context.
-3. Check section validity and available capacity.
-4. Confirm publication gate for final enrollment processing.
-5. Decide:
-- approve
-- reject with reason
-6. System logs decision with actor and timestamp.
+## 5. Decision Standards
 
-If policy exception is needed:
-- mark for Super Admin escalation (no silent bypass).
+### 5.1 Accept When
+- form is complete and signed
+- program/year/semester match the student
+- sections exist in the published schedule
 
-## 5. Irregular Plan Review Workflow (Program Scope)
+### 5.2 Return For Correction When
+- missing required fields or signatures
+- subject or section does not exist for the term
+- schedule for the term is not yet published
 
-1. Open irregular-plan queue for own program.
-2. Validate plan against:
-- prerequisite satisfaction
-- no-advance-subject rule
-- time-conflict checks
-- unit-load cap
-- published offering availability
-3. Decide:
-- approve
-- reject with detailed correction notes
-4. On approve, trigger enrollment creation per subject-section pair.
+## 6. Program Coordinator Dashboard Must Show
 
-## 6. Decision Standards
+1. Advising forms received
+2. Advising forms forwarded to main campus
+3. Forms needing correction
+4. Published schedule status (read-only)
 
-### 6.1 Approve When
-- all validations pass
-- schedule offerings are published and available
-- policy constraints are satisfied
-
-### 6.2 Reject When
-- prerequisite mismatch
-- advance-subject violation (irregular)
-- section full or invalid
-- unresolved time conflicts
-- unit overload
-
-### 6.3 Escalate When
-- cross-department exception required
-- conflicting policy interpretation
-- institutional directive impacts decision
-
-## 7. Program Coordinator Dashboard Must Show
-
-1. LOI status counts (pending/approved/rejected)
-2. Irregular-plan status counts
-3. Section capacity alerts
-4. Enrollment throughput by day
-5. Teacher grade posting completion for program
-6. Escalation queue to Super Admin
-
-## 8. Access Boundaries
+## 7. Access Boundaries
 
 Allowed:
-- read/write approvals in own program
-- monitor own program analytics and compliance
+- track advising form intake for own program
+- view published schedules (read-only)
 
 Restricted:
-- no global schedule publication
+- no enrollment creation
+- no classlist import
+- no global scheduling
 - no term activation
-- no cross-program direct approvals
+- no cross-program actions
 
-## 9. Audit And Compliance Requirements
+## 8. Audit And Compliance Requirements
 
-Each approval action must log:
-- actor_role
-- actor_id
-- department/program
-- action_type
-- target_entity
-- target_id
-- decision
-- reason
-- timestamp
+Each intake record should log:
+- student_no
+- program
+- term
+- received_at
+- forwarded_at
+- handler
 
-For rejection actions:
-- reason is mandatory
-- correction guidance is recommended
+For corrections:
+- correction reason is required
 
-## 10. Common Edge Cases
+## 9. Common Edge Cases
 
-1. LOI submitted early before schedule publish
-- keep in waiting/ready state until published schedule gate is satisfied
+1. Form uses a section that is not published
+- hold and request correction once schedule is published
 
-2. Section capacity changed after student submission
-- revalidate at decision time
+2. Form has conflicts or duplicate subjects
+- return for correction even if the app should have filtered conflicts
 
-3. Irregular plan partially valid
-- reject with precise subject-level guidance
+3. Missing signatures or incomplete fields
+- return for correction before forwarding
 
-4. Data discrepancy from grade import
-- hold decision and request correction before approval
+4. Program mismatch
+- return to student with guidance
 
-## 11. Program Coordinator Daily Checklist
+## 10. Program Coordinator Daily Checklist
 
-1. Open program queues (LOI + irregular plans).
-2. Process urgent pending items first.
-3. Review capacity and conflict flags.
-4. Issue clear approve/reject decisions.
-5. Escalate exceptional cases.
-6. Monitor teacher submission compliance.
+1. Review new advising forms.
+2. Validate and forward complete forms.
+3. Return incomplete forms with clear correction notes.
+4. Track forwarded totals for the day.
 
-## 12. Program Coordinator Success Metrics
+## 11. Program Coordinator Success Metrics
 
-1. Queue turnaround time
-2. Rejection clarity quality (lower repeat submissions)
-3. Reduced invalid enrollment attempts
-4. High on-time decision rate
-5. Low escalation rate for routine cases
+1. Form turnaround time
+2. Low correction rate
+3. Accurate forwarding to main campus
 
-## 13. Coordination With Other Roles
+## 12. Coordination With Other Roles
 
-With Super Admin:
-- escalate exceptions and policy conflicts
-- receive governance directives
+With Main Campus:
+- forward validated advising forms
+- confirm official classlist publication
 
 With Teachers:
-- monitor grade posting compliance and class reporting
+- teachers import official classlists from the PSU portal into the Gradus Desktop app
 
 With Students:
-- provide clear decision outcomes and next actions through system responses
+- provide correction requests and status updates

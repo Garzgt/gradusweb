@@ -1,108 +1,55 @@
 # Program Coordinator Admin Sidebar Navigation
 
-This document defines the recommended sidebar navigation for the Program Coordinator Admin role and explains each menu item.
+This document defines the revised sidebar navigation for the Program Coordinator Admin role after removing LOI and irregular plan approvals from Gradus.
 
 ## 1. Sidebar Structure (Recommended)
 
 1. Dashboard
-2. LOI Queue
-3. Irregular Plan Queue
-4. Enrollment Monitoring
-5. Capacity Watch
-6. Program Schedule View
-7. Teacher Compliance
-8. Student Records (Program Scope)
-9. Escalations
-10. Reports and Exports
-11. Notifications
-12. Profile
-13. Logout
+2. Advising Form Intake
+3. Program Schedule View
+4. Reports and Exports
+5. Notifications
+6. Profile
+7. Logout
 
 ## 2. Navigation Tree With Explanations
 
 ### 2.1 Dashboard
 
 Purpose:
-- Provide a real-time overview of program operations.
+- Provide a real-time overview of advising form intake and forwarding status.
 
 What Program Coordinator sees:
-- pending LOI count
-- pending irregular-plan count
-- approval aging alerts
-- section-capacity pressure flags
-- teacher grade posting completion for own program
+- advising forms received (current term)
+- advising forms forwarded to main campus
+- items needing correction or missing fields
+- published schedule status for the program
 
 Primary actions:
-- open urgent queues
-- resolve aged approvals
-- escalate policy exceptions
+- open the intake list
+- follow up on missing information
+- confirm forwarding status
 
-### 2.2 LOI Queue
+### 2.2 Advising Form Intake
 
-Submenus:
-- Pending
-- Approved
-- Rejected
-- Needs Escalation
-
-Purpose:
-- Process LOI submissions for regular and fresh students in own program.
-
-What Program Coordinator can do:
-- review LOI details
-- validate section fit and capacity
-- approve or reject with reason
-- escalate policy exceptions to Super Admin
-
-Policy note:
-- final enrollment execution still follows published-schedule gating.
-
-### 2.3 Irregular Plan Queue
-
-Submenus:
-- Pending Review
-- Approved Plans
-- Rejected Plans
-- Correction Requested
+Submenus (recommended):
+- Received
+- Needs Correction
+- Forwarded
 
 Purpose:
-- Review and decide irregular enrollment plans.
+- Track printed advising forms submitted by irregular students and prepare them for main campus processing.
 
 What Program Coordinator can do:
-- validate prerequisites
-- enforce no-advance-subject rule
-- check unit caps and time conflicts
-- approve or reject with clear subject-level guidance
+- log receipt of a hard-copy advising form
+- verify completeness (program, year level, semester, subjects, sections, signatures)
+- mark as forwarded to main campus
 
-Policy note:
-- irregular plans cannot include advance subjects.
+Restriction:
+- no in-system enrollment creation
+- no classlist import
 
-### 2.4 Enrollment Monitoring
-
-Submenus:
-- Queue Status
-- Throughput
-- Rejection Analytics
-
-Purpose:
-- Track operational health of enrollment decisions.
-
-What Program Coordinator can do:
-- monitor pending versus processed counts
-- review average turnaround time
-- identify repeating rejection causes
-
-### 2.5 Capacity Watch
-
-Purpose:
-- Monitor section saturation and enrollment pressure.
-
-What Program Coordinator can do:
-- view low-seat and full-section alerts
-- reroute recommendations to available sections
-- coordinate with Super Admin when capacity adjustments are needed
-
-### 2.6 Program Schedule View
+### 2.3 Program Schedule View
 
 Submenus:
 - Section Schedules
@@ -110,91 +57,31 @@ Submenus:
 - Venue Schedules
 
 Purpose:
-- View published schedules for validation during approvals.
-
-What Program Coordinator can do:
-- confirm offered sections and time slots
-- verify subject-section availability before approval
+- View published schedules for verification during form intake.
 
 Restriction:
-- no schedule publication or global schedule editing.
+- read-only schedule access (no publishing or edits).
 
-### 2.7 Teacher Compliance
-
-Submenus:
-- Posting Progress
-- Delayed Submissions
-- Follow-up Queue
+### 2.4 Reports and Exports
 
 Purpose:
-- Monitor grade posting discipline for own program.
+- Export advising form intake summaries for program records.
 
-What Program Coordinator can do:
-- track draft vs posted completion by class
-- follow up delayed submissions
-- escalate chronic delays to Super Admin
+Typical exports:
+- daily intake count
+- forwarded vs pending totals
 
-### 2.8 Student Records (Program Scope)
-
-Submenus:
-- Student Lookup
-- Enrollment History
-- Decision History
-
-Purpose:
-- Provide context for accurate approval decisions.
-
-What Program Coordinator can do:
-- view student academic standing and prior decisions
-- inspect prior rejections/corrections
-- validate student program alignment
-
-Restriction:
-- program-scoped visibility only.
-
-### 2.9 Escalations
-
-Submenus:
-- New Escalation
-- Open Escalations
-- Resolved
-
-Purpose:
-- Route exceptional cases to Super Admin.
-
-What Program Coordinator can do:
-- submit complete case context
-- attach policy conflict notes
-- track final Super Admin decision
-
-### 2.10 Reports and Exports
-
-Submenus:
-- LOI Reports
-- Irregular Plan Reports
-- Capacity Reports
-- Compliance Reports
-
-Purpose:
-- Export decision and monitoring reports for governance.
-
-What Program Coordinator can do:
-- export PDF/XLSX for own program
-- generate weekly processing summaries
-- prepare reports for meetings and audits
-
-### 2.11 Notifications
+### 2.5 Notifications
 
 Purpose:
 - Centralize operational alerts.
 
 Typical alerts:
-- new submissions
-- aging approval reminders
-- capacity warnings
-- escalation outcomes
+- new form intake
+- correction requests
+- published schedule updates
 
-### 2.12 Profile
+### 2.6 Profile
 
 Purpose:
 - Manage personal account settings.
@@ -204,7 +91,7 @@ Typical actions:
 - update avatar
 - change password
 
-### 2.13 Logout
+### 2.7 Logout
 
 Purpose:
 - end session securely.
@@ -215,25 +102,24 @@ Expected behavior:
 
 ## 3. Sidebar Visibility Rules
 
-1. Program Coordinator sees only own program data and queues.
-2. Super Admin-only modules are hidden (term activation, global scheduling, role management, system settings, audit logs).
-3. Cross-program direct approvals are blocked.
-4. Escalation is required for policy exceptions.
+1. Program Coordinator sees only own program data.
+2. LOI and irregular approval modules are removed.
+3. Super Admin-only modules are hidden (term activation, global scheduling, role management, system settings, audit logs).
+4. Cross-program data access is blocked.
 
 ## 4. Recommended Sidebar Order Rationale
 
-Order is optimized for daily coordinator operations:
-1. Dashboard first for urgent queue visibility.
-2. Approval queues placed next for immediate processing.
-3. Monitoring and capacity modules follow for quality control.
-4. Escalation and reporting modules support governance.
-5. Personal/session items remain at bottom.
+Order is optimized for intake operations:
+1. Dashboard first for intake visibility.
+2. Advising form intake next for daily processing.
+3. Schedule view for verification.
+4. Reports for record-keeping.
+5. Personal/session items at the bottom.
 
 ## 5. Quick Use Flow For Program Coordinator Admin
 
-1. Open Dashboard and check urgent counts.
-2. Process LOI queue first.
-3. Process irregular plans with policy validation.
-4. Review capacity pressure and approval aging.
-5. Escalate exceptional cases with complete notes.
-6. Track teacher compliance and export daily/weekly reports.
+1. Open Dashboard and review new advising forms.
+2. Verify form completeness and program alignment.
+3. Forward validated forms to main campus.
+4. Use schedule view for cross-checking when needed.
+5. Export a daily summary if required.

@@ -2,6 +2,22 @@
 
 This is the master guide for using the RulesForBuildingGradus project intelligently across Website, Desktop, App, and Database folders.
 
+## 0. Critical 2026 Academic Policy Baseline
+
+1. Semester values are only 1 and 2.
+- Do not use or expose Summer (semester 3) in UI, validation, or database checks.
+
+2. Year level values are only 1 through 4.
+- Apply this consistently in student, section, curriculum, and standing workflows.
+
+3. Database source-of-truth for executable schema and constraints:
+- FinalDatabase/Gradus_Run_In_Sql_EditorDB.sql
+- FinalDatabase/Schema_Hotfix_2026_04_25.sql
+- FinalDatabase/Schema_Hotfix_2026_04_25B.sql
+
+4. Historical snapshots can be stale.
+- If any snapshot conflicts with policy, follow the source-of-truth files above.
+
 ## 1. What This Repository Contains
 
 1. Public website and landing documentation
@@ -79,12 +95,12 @@ This is the master guide for using the RulesForBuildingGradus project intelligen
 - Desktop/teacher/README.md
 
 4. Student app
-- App/FolderStructure/README.md
-- App/students/README.md
+- Mobile/FolderStructure/README.md
+- Mobile/students/README.md
 
 5. Database
 - FinalDatabase/GradusTableStructure.sql
-- FinalDatabase/Gradis_Run_In_Sql_EditorDB.sql
+- FinalDatabase/Gradus_Run_In_Sql_EditorDB.sql
 - FinalDatabase/GradusFullDump.sql
 
 ## 5. Standard Feature Workflow

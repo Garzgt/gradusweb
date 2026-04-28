@@ -1,7 +1,15 @@
 -- WARNING: This schema is for context only and is not meant to be run.
 -- Table order and constraints may not be valid for execution.
--- 2026-04-21: Regex-based email checks reflect the current hotfix state.
 
+CREATE TABLE public._super_admin_recovery_backup (
+  email text NOT NULL,
+  full_name text,
+  app_role text,
+  is_active boolean,
+  title text,
+  backup_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT _super_admin_recovery_backup_pkey PRIMARY KEY (email)
+);
 CREATE TABLE public.academic_honors (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   student_id uuid NOT NULL,
@@ -32,6 +40,15 @@ CREATE TABLE public.academic_terms (
   CONSTRAINT academic_terms_pkey PRIMARY KEY (id),
   CONSTRAINT academic_terms_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(user_id)
 );
+CREATE TABLE public.admin_audit_logs (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  event text NOT NULL,
+  user_id uuid,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT admin_audit_logs_pkey PRIMARY KEY (id),
+  CONSTRAINT admin_audit_logs_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
+);
 CREATE TABLE public.admin_profile (
   user_id uuid NOT NULL,
   program_id uuid,
@@ -41,15 +58,6 @@ CREATE TABLE public.admin_profile (
   CONSTRAINT admin_profile_pkey PRIMARY KEY (user_id),
   CONSTRAINT admin_profile_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(user_id),
   CONSTRAINT admin_profile_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id)
-);
-CREATE TABLE public.admin_audit_logs (
-  id uuid NOT NULL DEFAULT gen_random_uuid(),
-  event text NOT NULL,
-  user_id uuid,
-  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
-  created_at timestamp with time zone NOT NULL DEFAULT now(),
-  CONSTRAINT admin_audit_logs_pkey PRIMARY KEY (id),
-  CONSTRAINT admin_audit_logs_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
 );
 CREATE TABLE public.approval_audit_logs (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -105,8 +113,6 @@ CREATE TABLE public.enrollments (
   section_id uuid,
   subject_id uuid NOT NULL,
   schedule_entry_id uuid,
-  source_loi_id uuid,
-  source_irregular_plan_id uuid,
   enrollment_type USER-DEFINED NOT NULL,
   status USER-DEFINED NOT NULL DEFAULT 'enrolled'::enrollment_status,
   enrolled_at timestamp with time zone NOT NULL DEFAULT now(),
@@ -120,9 +126,7 @@ CREATE TABLE public.enrollments (
   CONSTRAINT enrollments_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id),
   CONSTRAINT enrollments_section_id_fkey FOREIGN KEY (section_id) REFERENCES public.sections(id),
   CONSTRAINT enrollments_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id),
-  CONSTRAINT enrollments_schedule_entry_id_fkey FOREIGN KEY (schedule_entry_id) REFERENCES public.schedule_entries(id),
-  CONSTRAINT enrollments_source_loi_id_fkey FOREIGN KEY (source_loi_id) REFERENCES public.letters_of_intent(id),
-  CONSTRAINT enrollments_source_irregular_plan_id_fkey FOREIGN KEY (source_irregular_plan_id) REFERENCES public.irregular_plans(id)
+  CONSTRAINT enrollments_schedule_entry_id_fkey FOREIGN KEY (schedule_entry_id) REFERENCES public.schedule_entries(id)
 );
 CREATE TABLE public.grade_attendance_entries (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -233,80 +237,6 @@ CREATE TABLE public.grades (
   CONSTRAINT grades_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id),
   CONSTRAINT grades_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
   CONSTRAINT grades_posted_by_fkey FOREIGN KEY (posted_by) REFERENCES public.profiles(user_id)
-);
-CREATE TABLE public.irregular_plan_items (
-  id uuid NOT NULL DEFAULT gen_random_uuid(),
-  plan_id uuid NOT NULL,
-  subject_id uuid NOT NULL,
-  section_id uuid,
-  schedule_entry_id uuid,
-  units numeric,
-  is_retake boolean NOT NULL DEFAULT false,
-  is_advance boolean NOT NULL DEFAULT false,
-  status USER-DEFINED NOT NULL DEFAULT 'selected'::plan_item_status,
-  validation_notes text,
-  created_at timestamp with time zone NOT NULL DEFAULT now(),
-  updated_at timestamp with time zone NOT NULL DEFAULT now(),
-  CONSTRAINT irregular_plan_items_pkey PRIMARY KEY (id),
-  CONSTRAINT irregular_plan_items_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.irregular_plans(id),
-  CONSTRAINT irregular_plan_items_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id),
-  CONSTRAINT irregular_plan_items_section_id_fkey FOREIGN KEY (section_id) REFERENCES public.sections(id),
-  CONSTRAINT irregular_plan_items_schedule_entry_id_fkey FOREIGN KEY (schedule_entry_id) REFERENCES public.schedule_entries(id)
-);
-CREATE TABLE public.irregular_plans (
-  id uuid NOT NULL DEFAULT gen_random_uuid(),
-  plan_code text UNIQUE,
-  student_id uuid NOT NULL,
-  term_id uuid NOT NULL,
-  program_id uuid NOT NULL,
-  home_section_id uuid,
-  status USER-DEFINED NOT NULL DEFAULT 'draft'::irregular_plan_status,
-  recommended_units numeric,
-  approved_units numeric,
-  submitted_at timestamp with time zone,
-  reviewed_at timestamp with time zone,
-  reviewed_by uuid,
-  decision_reason text,
-  override_by uuid,
-  override_reason text,
-  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
-  created_at timestamp with time zone NOT NULL DEFAULT now(),
-  updated_at timestamp with time zone NOT NULL DEFAULT now(),
-  CONSTRAINT irregular_plans_pkey PRIMARY KEY (id),
-  CONSTRAINT irregular_plans_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
-  CONSTRAINT irregular_plans_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
-  CONSTRAINT irregular_plans_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id),
-  CONSTRAINT irregular_plans_home_section_id_fkey FOREIGN KEY (home_section_id) REFERENCES public.sections(id),
-  CONSTRAINT irregular_plans_reviewed_by_fkey FOREIGN KEY (reviewed_by) REFERENCES public.profiles(user_id),
-  CONSTRAINT irregular_plans_override_by_fkey FOREIGN KEY (override_by) REFERENCES public.profiles(user_id)
-);
-CREATE TABLE public.letters_of_intent (
-  id uuid NOT NULL DEFAULT gen_random_uuid(),
-  loi_code text UNIQUE,
-  student_id uuid NOT NULL,
-  term_id uuid NOT NULL,
-  program_id uuid NOT NULL,
-  section_id uuid,
-  total_subjects integer,
-  total_units numeric,
-  status USER-DEFINED NOT NULL DEFAULT 'pending'::loi_status,
-  submitted_at timestamp with time zone NOT NULL DEFAULT now(),
-  reviewed_at timestamp with time zone,
-  reviewed_by uuid,
-  reviewer_role USER-DEFINED,
-  decision_reason text,
-  override_by uuid,
-  override_reason text,
-  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
-  created_at timestamp with time zone NOT NULL DEFAULT now(),
-  updated_at timestamp with time zone NOT NULL DEFAULT now(),
-  CONSTRAINT letters_of_intent_pkey PRIMARY KEY (id),
-  CONSTRAINT letters_of_intent_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
-  CONSTRAINT letters_of_intent_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
-  CONSTRAINT letters_of_intent_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id),
-  CONSTRAINT letters_of_intent_section_id_fkey FOREIGN KEY (section_id) REFERENCES public.sections(id),
-  CONSTRAINT letters_of_intent_reviewed_by_fkey FOREIGN KEY (reviewed_by) REFERENCES public.profiles(user_id),
-  CONSTRAINT letters_of_intent_override_by_fkey FOREIGN KEY (override_by) REFERENCES public.profiles(user_id)
 );
 CREATE TABLE public.media_uploads (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
