@@ -8,7 +8,7 @@ Academic operations at Pampanga State University - Sto. Tomas Campus involve man
 
 In schedule preparation, administrators must manually align teacher assignments, room constraints, section demand, and time-slot availability. This setup can produce overlapping teacher loads, room conflicts, and repeated revisions before final release. When schedule publication is delayed or unstable, advising and class operations are affected immediately.
 
-Advising workflows are also complex, especially for irregular students. Their evaluation requires checking prerequisites, curriculum progression, retake conditions, section availability, and time conflicts across offerings. The student app produces a draft advising plan and a printable advising form that the student submits physically to the program coordinator, who then forwards it to main campus for official enrollment processing. Without a governed platform, this process becomes repetitive, heavily dependent on manual validation, and vulnerable to inconsistent decisions.
+Advising workflows are also complex, especially for irregular students. Their evaluation requires checking prerequisites, curriculum progression, retake conditions, section availability, and time conflicts across offerings. The student app produces a draft advising plan and a printable advising form that the student submits physically to main campus for official enrollment processing. Without a governed platform, this process becomes repetitive, heavily dependent on manual validation, and vulnerable to inconsistent decisions.
 
 On the grading side, teachers may compute grades correctly in spreadsheets, but governance issues remain when grade status transitions, student visibility rules, and compliance checks are not managed in one system. Academic recognition adds another layer of complexity because regular standing, full load, and grade thresholds must be validated consistently and fairly.
 
@@ -17,7 +17,7 @@ GRADUS is proposed to address these gaps through a policy-aligned platform that 
 Project Purpose
 This project aims to design and implement GRADUS as an academic governance platform that supports policy-driven decision-making across core academic workflows. The system is intended to reduce manual workload, improve record consistency, and provide clear operational controls for administrators, teachers, and students.
 
-Specifically, GRADUS is designed to ensure that schedule publication, advising plan generation, grade visibility, and recognition decisions follow explicit institutional rules. Official enrollment finalization is handled outside the system by main campus after the student submits the printed advising form to the program coordinator. By centralizing these workflows, the system is expected to provide faster processing, clearer accountability, and more reliable academic outputs.
+Specifically, GRADUS is designed to ensure that schedule publication, advising plan generation, grade visibility, and recognition decisions follow explicit institutional rules. Official enrollment finalization is handled outside the system by main campus upon receipt of the student's printed advising form. By centralizing these workflows, the system is expected to provide faster processing, clearer accountability, and more reliable academic outputs.
 
 Research Objectives
 General Objective:
@@ -28,7 +28,7 @@ Specific Objectives:
 2. Implement role-based access and institutional authentication controls for secure academic transactions.
 3. Build a standing evaluation workflow that classifies students as regular, irregular, or fresh based on defined institutional rules.
 4. Implement advising plan generation and printable advising forms using published schedules and policy limits.
-5. Implement irregular advising assistance using prerequisite checks, retake rules, conflict detection, and a 23-unit load cap, producing a printable advising form for physical submission to the program coordinator and supporting teacher classlist import for grading.
+5. Implement irregular advising assistance using prerequisite checks, retake rules, conflict detection, and a 23-unit load cap, producing a printable advising form for physical submission to main campus and supporting teacher classlist import for grading.
 6. Provide a grading workflow that supports teacher encoding, status control, and posted-only student visibility.
 7. Integrate progress tracking through centralized academic records and computed grade outcomes.
 8. Automate recognition qualification checking for Dean's List and President's List based on policy criteria.
@@ -53,12 +53,12 @@ Academic policy constraints
 - Academic history migration support for continuing students via mobile WebView connected to the official university portal.
 - Rule-based classification into regular or irregular standing.
 - Fresh-student auto-classification for first-year, first-semester cases under defined conditions.
-- Transferee detection for students whose academic history is not available in the PSU evaluation portal, with automatic redirection to the program coordinator for manual placement and equivalency evaluation.
+- Transferee detection for students whose academic history is not available in the PSU evaluation portal, with a system notification directing the student to contact main campus directly for manual placement and equivalency evaluation.
 
-3. Advising And Coordinator Enrollment Review
+3. Advising And Enrollment Support
 - Student advising plan generation with prerequisite checks, retake rules, conflict detection, and a maximum load of 23 units per semester.
-- Printable advising form generated by the student app and submitted as a hard copy to the program coordinator.
-- Program coordinator validates and forwards the advising form to main campus; official enrollment finalization is handled outside the system by main campus.
+- Printable advising form generated by the student app and submitted as a hard copy to main campus for official enrollment processing.
+- Official enrollment finalization is handled outside the system by main campus.
 - Teacher classlist import via subject-level Excel files for grading.
 - Cross-section subject assignment for irregular students when allowed by policy.
 - Super Admin retains cross-department authority over scheduling and system governance decisions.
@@ -80,12 +80,11 @@ Limitations:
 5. Fresh-student detection is constrained by defined year-level and term conditions.
 6. Import-dependent data quality is affected by the availability and consistency of source academic records.
 7. Recognition evaluation is term-based and does not compute cumulative multi-term institutional ranking models.
-8. Transferee students whose academic records are not available in the PSU evaluation portal cannot be automatically evaluated by the system. GRADUS detects this scenario and redirects the student to the program coordinator; subject equivalency evaluation and year-level placement are handled manually outside the system.
+8. Transferee students whose academic records are not available in the PSU evaluation portal cannot be automatically evaluated by the system. GRADUS detects this scenario and notifies the student to contact main campus directly; subject equivalency evaluation and year-level placement are handled manually outside the system.
 
 Benefits/Anticipated Outcomes
 - Students: clearer advising pathways, more consistent schedule access, and reliable visibility of official posted grades and outcomes.
 - Teachers: cleaner grading workflow, reduced manual reconciliation, and better alignment between class lists and posted records through import.
-- Program Coordinators: access to published schedule data for in-person student guidance, with clear institutional policy on advising form handling and forwarding to main campus.
 - University Administration: stronger governance controls, more transparent operations, and improved confidence in academic records.
 - Academic Operations: reduced processing delays, fewer workflow inconsistencies, and better audit readiness across modules.
 - Future Researchers: a practical reference for policy-driven academic platforms in higher education settings.
@@ -106,7 +105,7 @@ This project follows a mixed-methods and iterative development approach, combini
 3. System Architecture and Data Design
 - Design modular components for web-based administration and student workflows.
 - Define data structures for schedules, advising plans, teacher classlist imports, grading records, standing results, and recognition outputs.
-- Apply role-based access design for super admin, program coordinator, teacher, and student actors.
+- Apply role-based access design for super admin, teacher, and student actors.
 
 4. Development and Integration
 - Implement core modules incrementally, prioritizing policy-critical workflows first.
@@ -132,7 +131,7 @@ Proponents:
 5. [Insert Full Name] / [Insert Contact Number] / [Insert School Email]
 
 Technology Stack Used in Each System
-1. Web System (Student, Program Coordinator, and Super Admin Portal)
+1. Web System (Student and Super Admin Portal)
 - Programming languages: JavaScript, SQL
 - Frontend framework: Next.js 16.2.4 (App Router) with React 19.2.4
 - API framework: Next.js Route Handlers (API routes)
@@ -162,7 +161,7 @@ Technology Stack Used in Each System
 5. Authentication and Access Control
 - Identity provider: Google Sign-In
 - Institutional policy: restricted to @pampangastateu.edu.ph accounts
-- Role model: super admin, program coordinator admin, teacher, student
+- Role model: super admin, teacher, student
 - Visibility policy: students can view posted grades only
 
 6. Core Rule and Governance Layer

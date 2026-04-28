@@ -80,8 +80,7 @@ System outputs:
 
 1. When selections are conflict-free, the app generates the advising form.
 2. Student downloads and prints the form.
-3. Student submits the hard copy to the Program Coordinator.
-4. Program Coordinator forwards the form to main campus for official classlisting.
+3. Student submits the hard copy directly to main campus for official classlisting.
 
 ## 9. Official Classlist And Teacher Import
 
@@ -124,4 +123,4 @@ Once status returns to Regular and all honor criteria are met, recognition eligi
 ## 13. Irregular Student Summary
 
 Irregular student journey is:
-- authenticate -> profile -> irregular button -> portal evaluation scan -> eligibility + conflict-free plan -> advising form download -> submit to program coordinator -> forward to main campus -> teacher Excel import -> posted grade tracking -> re-evaluation toward regular standing.
+- authenticate -> profile -> irregular button -> portal evaluation scan -> eligibility + conflict-free plan -> advising form download -> submit to main campus -> teacher Excel import -> posted grade tracking -> re-evaluation toward regular standing.

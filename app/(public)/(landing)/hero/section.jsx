@@ -99,7 +99,7 @@ export default function HeroSection() {
               </article>
               <article>
                 <h2>Advising Plan</h2>
-                <p>Advising drafts are prepared and printed for coordinator review.</p>
+                <p>Advising drafts are prepared and printed for physical submission to main campus.</p>
               </article>
               <article>
                 <h2>Grade Posting</h2>

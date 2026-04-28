@@ -2,7 +2,6 @@
 
 This document defines the full rules for the Admin Login module used by:
 - Super Admin
-- Department Admin / Program Coordinator Admin
 
 This is an authenticated admin entry flow and is separate from public landing pages.
 
@@ -30,9 +29,6 @@ Suggested app route mapping:
 
 1. Super Admin
 - single global account
-
-2. Department Admin / Program Coordinator Admin
-- four department-scoped admin accounts
 
 Non-admin accounts must not be allowed into admin dashboards.
 
@@ -133,8 +129,7 @@ Audit log events to capture:
 ## 9. Role Redirect Rules After Login
 
 1. Super Admin redirects to super-admin dashboard.
-2. Program Coordinator Admin redirects to admin dashboard.
-3. Users with unknown or unauthorized role are denied admin dashboard access.
+2. Users with unknown or unauthorized role are denied admin dashboard access.
 4. Protected admin routes must verify role on server-side checks.
 
 ## 10. UI and Visual Rules

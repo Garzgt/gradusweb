@@ -14,20 +14,6 @@
     dailyFlow: "Review readiness, publish approved outcomes, and monitor governance health.",
   },
   {
-    id: "program-coordinator",
-    title: "Program Coordinator Admin",
-    canDo: [
-      "View published schedules and section readiness for own program",
-      "Guide students in-person using published schedule data",
-      "Track teacher and venue assignments (read-only)",
-    ],
-    cannotDo: [
-      "Approve enrollment or advising plans inside the system",
-      "Change super-admin-only global policies",
-    ],
-    dailyFlow: "Verify published schedules and provide in-person academic guidance to students.",
-  },
-  {
     id: "teacher",
     title: "Teacher",
     canDo: [

@@ -3,7 +3,7 @@
     id: "faq-web-access",
     question: "Who can access the GRADUS web system?",
     answer:
-      "The web platform is for role-authorized users such as Super Admin and Program Coordinator Admin, based on institutional access policy.",
+      "The web platform is for role-authorized users such as Super Admin, based on institutional access policy.",
   },
   {
     id: "faq-desktop-download",

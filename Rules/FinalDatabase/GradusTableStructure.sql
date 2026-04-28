@@ -49,16 +49,6 @@ CREATE TABLE public.admin_audit_logs (
   CONSTRAINT admin_audit_logs_pkey PRIMARY KEY (id),
   CONSTRAINT admin_audit_logs_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
 );
-CREATE TABLE public.admin_profile (
-  user_id uuid NOT NULL,
-  program_id uuid,
-  title text,
-  created_at timestamp with time zone NOT NULL DEFAULT now(),
-  updated_at timestamp with time zone NOT NULL DEFAULT now(),
-  CONSTRAINT admin_profile_pkey PRIMARY KEY (user_id),
-  CONSTRAINT admin_profile_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(user_id),
-  CONSTRAINT admin_profile_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id)
-);
 CREATE TABLE public.class_offerings (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   term_id uuid NOT NULL,

@@ -11,12 +11,11 @@ This document defines the recommended sidebar navigation for the Super Admin rol
 5. Teachers
 6. Rooms and Venues
 7. Scheduling
-8. Enrollment Oversight
-9. Grade Oversight
-10. Reports and Exports
-11. Audit Logs
-12. User and Role Management
-13. System Settings
+8. Grade Oversight
+9. Reports and Exports
+10. Audit Logs
+11. Account Management
+12. System Settings
 14. Profile
 15. Logout
 
@@ -30,7 +29,6 @@ Purpose:
 What Super Admin sees:
 - active term status
 - schedule publication status per program
-- pending LOI and irregular-plan counts
 - unresolved schedule conflicts
 - grade posting completion by program
 
@@ -137,28 +135,7 @@ What Super Admin can do:
 Policy note:
 - only published schedules can be used for enrollment.
 
-### 2.8 Enrollment Oversight
-
-Submenus:
-- LOI Monitoring
-- Irregular Plan Monitoring
-- Escalations and Overrides
-- Capacity Watch
-
-Purpose:
-- Monitor department-level enrollment decisions and intervene when needed.
-
-What Super Admin can do:
-- view queues across all programs
-- track Program Coordinator approval throughput
-- override LOI or plan decisions with required reason
-- watch capacity pressure across sections
-
-Ownership note:
-- day-to-day approvals are handled by Program Coordinators.
-- Super Admin handles global oversight and exceptions.
-
-### 2.9 Grade Oversight
+### 2.8 Grade Oversight
 
 Submenus:
 - Posting Compliance
@@ -171,7 +148,7 @@ Purpose:
 What Super Admin can do:
 - monitor draft versus posted completion
 - monitor offline sync completion signals
-- follow up delayed grade submissions through coordinators
+- follow up delayed grade submissions with teachers directly
 
 ### 2.10 Reports and Exports
 
@@ -204,10 +181,9 @@ What Super Admin sees:
 Why this is critical:
 - required for governance, accountability, and dispute resolution.
 
-### 2.12 User and Role Management
+### 2.12 Account Management
 
 Submenus:
-- Program Coordinator Accounts
 - Teacher Accounts
 - Access Policies
 
@@ -215,9 +191,9 @@ Purpose:
 - Manage who can access which modules.
 
 What Super Admin can do:
-- create/deactivate Program Coordinator accounts
+- create/deactivate teacher accounts
 - maintain role assignments
-- enforce department-scoped permissions
+- enforce access policies
 
 ### 2.13 System Settings
 
@@ -252,9 +228,8 @@ Expected behavior:
 ## 3. Sidebar Visibility Rules
 
 1. Super Admin sees all sidebar groups.
-2. Program Coordinator Admin sees only department-scoped operational modules.
-3. Teachers and students do not see Super Admin modules.
-4. Sensitive items (audit, role management, settings) are Super Admin-only.
+2. Teachers and students do not see Super Admin modules.
+3. Sensitive items (audit, account management, settings) are Super Admin-only.
 
 ## 4. Recommended Sidebar Order Rationale
 
@@ -271,6 +246,5 @@ Order is optimized by daily use pattern:
 2. Verify active term and queue health.
 3. Resolve scheduling blockers.
 4. Publish schedule when ready.
-5. Monitor LOI and irregular-plan escalations.
-6. Track grade posting compliance.
+5. Track grade posting compliance.
 7. Review audit logs and reports.

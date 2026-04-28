@@ -130,13 +130,13 @@ Detection logic:
 System action:
 - Set standing_status = 'transferee'
 - Set academic_history_status = 'not_applicable_transferee'
-- Display a redirect message instructing the student to visit the program coordinator in person.
-- Block automated advising plan generation until the coordinator manually resolves placement.
+- Display a redirect message instructing the student to contact main campus directly for subject equivalency evaluation and year-level placement.
+- Block automated advising plan generation.
 
-Coordinator action (outside GRADUS):
+Main campus action (outside GRADUS):
 - Evaluate subject equivalencies from the student's previous institution or program.
 - Determine appropriate year level placement.
-- Forward results to main campus for official enrollment processing.
+- Process official enrollment.
 
 Note: GRADUS does not automate equivalency evaluation. Its role is detection and redirect only.
 
@@ -173,8 +173,7 @@ Steps:
 
 Student classified as regular.
 Student selects preferred section from the published schedule and generates a printable advising form.
-Student submits the printed advising form (hard copy) to the program coordinator.
-Program coordinator validates the form and forwards it to main campus for official enrollment processing.
+Student submits the printed advising form (hard copy) directly to main campus for official enrollment processing.
 Official enrollment and classlist creation are handled outside GRADUS by main campus.
 Teacher imports the official classlist via Excel to begin grading.
 Regular students:
@@ -182,7 +181,7 @@ Regular students:
 Assigned to one section
 Enrolled in full curriculum load
 No cross-section mixing
-Note: In-system LOI submission and coordinator approval were removed from GRADUS (see Removal-Plan.md).
+Note: Enrollment is handled entirely outside GRADUS by main campus upon receipt of the printed advising form.
 ============================================================
 7. IRREGULAR ENROLLMENT FLOW
 Irregular students:
@@ -204,11 +203,10 @@ Same-semester policy: no advance subjects from future year levels are allowed.
 
 System generates recommended plan.
 Student reviews the plan and prints the advising form.
-Student submits the printed advising form (hard copy) to the program coordinator.
-Program coordinator validates the form (program, year level, subjects, sections, signatures) and forwards it to main campus.
+Student submits the printed advising form (hard copy) directly to main campus for official enrollment processing.
 Official enrollment and classlist creation are handled outside GRADUS by main campus.
 Teacher imports the official classlist via Excel to begin grading.
-Note: In-system irregular plan approval and coordinator enrollment actions were removed from GRADUS (see Removal-Plan.md).
+Note: Enrollment is handled entirely outside GRADUS by main campus upon receipt of the printed advising form.
 
 ============================================================
 8. GRADE ENCODING AND STUDENT GRADE VISIBILITY
@@ -290,25 +288,18 @@ Enrollment allowed only if schedule published.
 Standing evaluation strictly rule-based.
 Honors cannot be manually self-applied.
 Students can view only posted grades.
-Draft component grades are teacher/program-coordinator-admin/super-admin-only.
+Draft component grades are teacher/super-admin-only.
 Grade component changes must be audit logged.
-LOI and irregular-plan approvals are department-scoped to Program Coordinator Admins.
-Super Admin has cross-department override authority for approval decisions.
+Super Admin has system-wide authority over scheduling, grading oversight, and account governance.
 ============================================================
 12. USER ROLES
 Super Admin (1):
 
 Global scheduling generation/review/publication
 Cross-program system configuration and data management
-Create/manage Department Admin (Program Coordinator) accounts
-Cross-department override for LOI and irregular-plan approvals
+Manage teacher accounts and access governance
+Monitor grade posting compliance across programs
 Manage system-wide analytics and integration settings
-Department Admin / Program Coordinator (4 total: BSIT, BSBA, BEED, BSHM):
-
-Approve/reject LOI for own department/program
-Approve/reject irregular enrollment plans for own department/program
-Manage and monitor program-level enrollment operations
-Coordinate teacher loads and compliance within own department
 Teacher:
 
 Encode grades
@@ -321,8 +312,7 @@ Student:
 
 Register via Google
 Import academic history
-Submit LOI
-View schedule
+View published schedule
 View posted grade components in realtime on mobile/web
 View grades
 View honor status

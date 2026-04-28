@@ -140,7 +140,7 @@ export async function POST(request) {
   if (
     !profile ||
     profile.is_active !== true ||
-    !["super_admin", "program_coordinator", "program_coordinator_admin"].includes(profile.app_role)
+    !["super_admin"].includes(profile.app_role)
   ) {
     return NextResponse.json(
       { error: "Email is not registered for an active admin account." },

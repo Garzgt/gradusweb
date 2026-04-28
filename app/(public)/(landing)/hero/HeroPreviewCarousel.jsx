@@ -18,7 +18,7 @@ const workflowSlides = [
     src: "/images/carousell/Enrollment.png",
     alt: "Advising plan workflow view in GRADUS",
     title: "Advising Plan",
-    description: "Step 2 of 4: Draft advising plans, validate loads, and print advising forms for coordinator review.",
+    description: "Step 2 of 4: Draft advising plans, validate loads, and generate printable advising forms for physical submission.",
     motionClass: "carouselMotionEnrollment",
   },
   {

@@ -140,15 +140,10 @@ export const SUPER_ADMIN_NAVIGATION = [
   },
   {
     key: "user-role-management",
-    label: "User and Role Management",
+    label: "Account Management",
     href: "/super-admin/user-role-management",
     icon: "users",
     children: [
-      {
-        key: "program-coordinators",
-        label: "Program Coordinator Accounts",
-        href: "/super-admin/user-role-management/admins",
-      },
       {
         key: "teacher-accounts",
         label: "Teacher Accounts",

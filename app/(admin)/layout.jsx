@@ -1,8 +1,5 @@
-﻿import { requireAdminRole } from "../../lib/auth/requireRole";
-import { ROLES } from "../../config/roles";
+﻿import { redirect } from "next/navigation";
 
-export default async function Layout({ children }) {
-  await requireAdminRole([ROLES.PROGRAM_COORDINATOR]);
-
-  return <>{children}</>;
+export default async function Layout() {
+  redirect("/login");
 }

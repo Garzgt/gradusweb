@@ -28,8 +28,8 @@ const ACTIONS = [
   },
   {
     label: "User Management",
-    description: "Manage coordinator and teacher accounts.",
-    href: "/super-admin/user-role-management/admins",
+    description: "Manage teacher accounts and access policies.",
+    href: "/super-admin/user-role-management/teachers",
     accent: "slate",
   },
 ];

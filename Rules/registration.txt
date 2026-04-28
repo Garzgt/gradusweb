@@ -35,16 +35,13 @@
   • SUPER ADMIN (1 account)
     - System-wide scheduling generation/review/publication
     - Global system data governance and overrides
-
-  • PROGRAM COORDINATOR ADMINS (4 accounts)
-    - BSIT, BSBA, BEED, BSHM
-    - Approve LOI and irregular plans within own department/program
+    - Manage teacher accounts and access governance
 
   • TEACHERS
     - Encode and post grades for assigned classes
 
   • STUDENTS
-    - Submit LOI/irregular plan and view posted results
+    - View published schedule and posted grade results
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
  [1] STUDENT TYPE DEFINITIONS & CHARACTERISTICS
@@ -91,10 +88,9 @@
  │  3. Auto-Classification (no import needed)                                  │
  │  4. Wait for Schedule Publication                                           │
  │  5. Select section and generate printable advising form                     │
- │  6. Submit printed advising form (hard copy) to program coordinator         │
- │  7. Coordinator validates and forwards form to main campus                  │
- │  8. Main campus processes official enrollment outside GRADUS                │
- │  9. Enrollment Complete                                                     │
+ │  6. Submit printed advising form (hard copy) directly to main campus        │
+ │  7. Main campus processes official enrollment outside GRADUS                │
+ │  8. Enrollment Complete                                                     │
  │                                                                             │
  └─────────────────────────────────────────────────────────────────────────────┘
 
@@ -143,10 +139,9 @@
  │  4. Standing Evaluation (system checks all subjects → REGULAR)              │
  │  5. Wait for Schedule Publication                                           │
  │  6. Select section and generate printable advising form                     │
- │  7. Submit printed advising form (hard copy) to program coordinator         │
- │  8. Coordinator validates and forwards form to main campus                  │
- │  9. Main campus processes official enrollment outside GRADUS                │
- │  10. Enrollment Complete                                                    │
+ │  7. Submit printed advising form (hard copy) directly to main campus        │
+ │  8. Main campus processes official enrollment outside GRADUS                │
+ │  9. Enrollment Complete                                                     │
  │                                                                             │
  └─────────────────────────────────────────────────────────────────────────────┘
 
@@ -177,8 +172,7 @@
  │  ✅ Unit load cap enforced (maximum 23 units per semester)                  │
  │  ✅ NOT eligible for academic honors                                        │
  │  ✅ System generates recommended enrollment plan                            │
- │  ✅ Student prints advising form and submits hard copy to coordinator       │
- │  ✅ Coordinator validates and forwards form to main campus (not in-system)  │
+ │  ✅ Student prints advising form and submits hard copy to main campus       │
  │  ✅ Appears in multiple section class lists                                 │
  │                                                                             │
  │ EXAMPLE:                                                                    │
@@ -203,10 +197,9 @@
  │  6. Generate Enrollment Plan (system runs algorithm)                        │
  │  7. Review Generated Plan (student sees recommended schedule)               │
  │  8. Print Advising Form                                                     │
- │  9. Submit printed advising form (hard copy) to program coordinator         │
- │  10. Coordinator validates and forwards form to main campus                 │
- │  11. Main campus processes official enrollment outside GRADUS               │
- │  12. Enrollment Complete                                                    │
+ │  9. Submit printed advising form (hard copy) directly to main campus        │
+ │  10. Main campus processes official enrollment outside GRADUS               │
+ │  11. Enrollment Complete                                                    │
  │                                                                             │
  └─────────────────────────────────────────────────────────────────────────────┘
 
@@ -228,29 +221,28 @@
  │  ✅ Cannot be auto-classified by the system                                 │
  │  ✅ No automated advising plan generation                                   │
  │  ✅ No standing evaluation possible without portal data                     │
- │  ✅ System blocks enrollment flow and shows coordinator redirect message    │
+ │  ✅ System blocks enrollment flow and shows main campus redirect message    │
  │  ❌ NOT eligible for academic honors until properly classified              │
  │                                                                             │
  │ SYSTEM ACTION:                                                              │
  │  standing_status          = 'transferee'                                    │
  │  academic_history_status  = 'not_applicable_transferee'                     │
  │  Show message: "Your academic records could not be found in the PSU        │
- │  evaluation portal. Please visit your Program Coordinator in person        │
- │  for subject equivalency evaluation and enrollment assistance."            │
+ │  evaluation portal. Please contact main campus directly for subject        │
+ │  equivalency evaluation and enrollment assistance."                        │
  │                                                                             │
- │ COORDINATOR ACTION (outside GRADUS):                                        │
+ │ MAIN CAMPUS ACTION (outside GRADUS):                                        │
  │  • Evaluate subject equivalencies from previous institution or program      │
  │  • Determine year level placement                                           │
- │  • Forward results to main campus for official enrollment                   │
+ │  • Process official enrollment                                              │
  │                                                                             │
  │ ENROLLMENT FLOW:                                                            │
  │  1. Google Sign-In (PSU email only)                                         │
  │  2. Profile Completion                                                      │
  │  3. System detects no importable portal records → flags as TRANSFEREE       │
- │  4. System displays coordinator redirect message                            │
- │  5. Student visits program coordinator in person                            │
- │  6. Coordinator evaluates equivalencies and forwards to main campus         │
- │  7. Main campus processes official enrollment outside GRADUS                │
+ │  4. System displays main campus redirect message                            │
+ │  5. Student contacts main campus directly                                   │
+ │  6. Main campus evaluates equivalencies and processes enrollment            │
  │  8. Enrollment Complete                                                     │
  │                                                                             │
  └─────────────────────────────────────────────────────────────────────────────┘
@@ -331,8 +323,8 @@
  │    standing_status = "transferee"                                           │
  │    current_year_level = NULL                                                │
  │    BLOCK automated advising plan generation                                 │
- │    SHOW redirect message → visit program coordinator in person              │
- │    EXIT (coordinator handles placement outside GRADUS)                      │
+ │    SHOW redirect message → contact main campus directly                      │
+ │    EXIT (main campus handles placement outside GRADUS)                      │
  │                                                                             │
  │  STEP 5: STANDING EVALUATION (CONTINUING STUDENTS ONLY)                    │
  │  ──────────────────────────────────────────────────────────────────────    │
@@ -620,7 +612,7 @@
  PHASE 4 — ADVISING FORM SUBMISSION [UPDATED — IN-SYSTEM LOI REMOVED]
  In-system LOI submission was removed from GRADUS (see Removal-Plan.md).
  The updated flow: student selects section → generates printable advising form
- → submits hard copy to coordinator → coordinator forwards to main campus.
+ → submits hard copy directly to main campus for official enrollment processing.
  The detailed steps below describe the old in-system LOI flow for reference only.
  ──────────────────────────────────────────────────────────────────────────────
 
@@ -1123,8 +1115,7 @@
   ✅ Auto-Classification (FRESH detected, no import needed)
   ✅ Wait for Schedule Publication
   ✅ Select section and generate printable advising form
-  ✅ Submit printed advising form to program coordinator (hard copy)
-  ✅ Coordinator validates and forwards to main campus
+  ✅ Submit printed advising form (hard copy) directly to main campus
   ✅ Main campus processes official enrollment outside GRADUS
   ✅ Student Ready to Attend Classes
 

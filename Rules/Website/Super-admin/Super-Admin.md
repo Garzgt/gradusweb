@@ -28,8 +28,7 @@ Super Admin can act on:
 - scheduling generation/review/publication
 - academic term activation/deactivation
 - curriculum and master-data governance
-- role and account governance for Department Admin/Program Coordinator
-- cross-department override actions
+- teacher account and access governance
 - system-level analytics and integration controls
 
 ## 3. Core Responsibilities
@@ -46,15 +45,11 @@ Super Admin can act on:
 - enforce published-only gate for student-facing enrollment
 
 3. Role And Access Governance
-- create and maintain Program Coordinator Admin accounts
+- create and maintain teacher accounts
 - enforce role boundaries and access policy
 - review audit logs for elevated operations
 
-4. Enrollment Governance
-- monitor LOI and irregular plan pipelines globally
-- apply override only when required and with reason
-
-5. Data Governance
+4. Data Governance
 - maintain consistency of curriculum, section, teacher, room, and term references
 - coordinate corrective actions for data conflicts
 
@@ -67,16 +62,6 @@ Super Admin can act on:
 Direct approval ownership:
 - schedule publication (global)
 - high-risk governance changes
-
-Override ownership:
-- LOI decisions from Program Coordinator Admin
-- irregular plan decisions from Program Coordinator Admin
-
-Override must always capture:
-- reason
-- actor
-- timestamp
-- affected student/plan/LOI
 
 ## 5. Detailed Workflow
 
@@ -96,19 +81,13 @@ Override must always capture:
 5. Publish schedules.
 6. Trigger student enrollment readiness notifications.
 
-### Phase C: Enrollment Oversight
-
-1. Monitor LOI queues by program.
-2. Monitor irregular-plan queues by program.
-3. Intervene only for escalations or cross-department exceptions.
-
-### Phase D: Term Execution
+### Phase C: Term Execution
 
 1. Monitor teacher grade posting compliance.
 2. Monitor data integrity and issue trends.
 3. Audit critical role actions and override logs.
 
-### Phase E: Term Closing
+### Phase D: Term Closing
 
 1. Confirm posted final grades are complete.
 2. Validate GWA and recognition automation readiness.
@@ -122,10 +101,10 @@ Super Admin is allowed:
 - publish/unpublish schedules
 - run global reports
 
-Super Admin should avoid routine operations that belong to Program Coordinators unless:
+Super Admin should avoid editing teacher grade records directly unless:
 - escalation is approved
 - emergency correction is needed
-- cross-department consistency is at risk
+- data integrity issue requires direct intervention
 
 ## 7. Decision Rules For Overrides
 
@@ -142,10 +121,8 @@ Do not use override for routine queue processing.
 1. Active term status
 2. Scheduling publication status by program
 3. Unresolved conflict count
-4. LOI queue counts by department
-5. Irregular-plan queue counts by department
-6. Grade posting completion percentages by department
-7. Override actions log
+4. Grade posting completion percentages by department
+5. Override actions log
 
 ## 9. Security And Audit Requirements
 
@@ -174,17 +151,14 @@ Sensitive actions requiring mandatory reason:
 2. Schedule published with unresolved conflict
 - roll back publication or issue hotfix publication cycle
 
-3. Program coordinator unavailable
-- Super Admin can temporarily process urgent queue items with audit reason
-
-4. Last-minute policy correction
+3. Last-minute policy correction
 - apply system-wide rule patch and document in governance notes
 
 ## 11. Super Admin Daily Checklist
 
 1. Confirm active term and schedule state.
 2. Check conflict and unscheduled diagnostics.
-3. Review queue health by department.
+3. Check grade posting compliance by department.
 4. Check exceptions/escalations.
 5. Review override log entries.
 6. Confirm no cross-program permission leakage.
@@ -193,6 +167,6 @@ Sensitive actions requiring mandatory reason:
 
 1. Schedule publication completed on time
 2. Conflict rate trending down per cycle
-3. Minimal override frequency (healthy delegation)
-4. High queue turnaround by Program Coordinators
-5. High grade posting compliance before term close
+3. High grade posting compliance before term close
+4. Minimal override frequency
+5. Clean audit log with no unexplained elevated actions

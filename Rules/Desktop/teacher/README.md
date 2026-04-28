@@ -21,7 +21,6 @@ Teacher responsibilities:
 
 Teacher governance relationship:
 - Super Admin manages global scheduling and system-wide teacher account governance.
-- Department Admin / Program Coordinator monitors teacher compliance within own department.
 
 Teacher cannot:
 - Publish class schedules.
@@ -41,7 +40,7 @@ If any of the above is missing, grading pages should be read-only or empty with 
 ## 3. Grade Lifecycle States
 
 Grade status model:
-- draft: teacher/program coordinator admin/super admin editable, hidden from students.
+- draft: teacher/super admin editable, hidden from students.
 - posted: visible to students on web/mobile.
 
 Visibility rules:
@@ -65,7 +64,7 @@ The system loads:
 
 ### Step 2: Set Grade Sheet Header And Configuration
 
-From worksheet behavior, teacher (or authorized program coordinator admin) configures metadata similar to SETTINGS sheet:
+From worksheet behavior, teacher configures metadata similar to SETTINGS sheet:
 - Semester
 - Academic year
 - Subject description

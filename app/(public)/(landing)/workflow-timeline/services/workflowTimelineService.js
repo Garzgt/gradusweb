@@ -9,7 +9,7 @@
     id: "advising-flow",
     title: "Advising Plan Review",
     summary:
-      "Draft advising plans, print advising forms for coordinator review, and enable teacher classlist import.",
+      "Draft advising plans, generate printable advising forms for physical submission, and enable teacher classlist import.",
   },
   {
     id: "teacher-posting",

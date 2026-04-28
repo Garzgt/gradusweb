@@ -5,7 +5,7 @@
     status: "Available",
     imageSrc: "/PlatformImage/WebTemporary.png",
     imageAlt: "Web dashboard preview",
-    note: "For Super Admin and Program Coordinator Admin workflows.",
+    note: "For Super Admin workflows and institutional access.",
     metadata: ["Institutional access", "Secure login", "Live policy checks"],
     actionLabel: "Open Web System",
     actionHref: "/login",
