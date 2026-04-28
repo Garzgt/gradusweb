@@ -1,14 +1,5 @@
 import styles from "./GlobalKpiCards.module.css";
 
-function InboxIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="20" height="20" aria-hidden="true">
-      <path d="M22 12h-6l-2 3H10l-2-3H2" />
-      <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
-    </svg>
-  );
-}
-
 function GridIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="20" height="20" aria-hidden="true">
@@ -38,22 +29,13 @@ function BarChartIcon() {
 }
 
 export default function GlobalKpiCards({
-  pendingLois,
   activeSections,
   unresolvedConflicts,
   gradePostingPct,
 }) {
-  const noTerm = pendingLois === 0 && activeSections === 0 && gradePostingPct === null;
+  const noTerm = activeSections === 0 && unresolvedConflicts === 0 && gradePostingPct === null;
 
   const cards = [
-    {
-      key: "loi",
-      label: "Pending LOIs",
-      value: noTerm ? "—" : String(pendingLois),
-      sub: noTerm ? "No active term" : pendingLois === 1 ? "1 letter awaiting review" : `${pendingLois} letters awaiting review`,
-      icon: <InboxIcon />,
-      accent: pendingLois > 0 ? "amber" : "amberMuted",
-    },
     {
       key: "sections",
       label: "Active Sections",

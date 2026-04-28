@@ -12,7 +12,6 @@ export default async function DashboardPage() {
     <div className={styles.page}>
       <ActiveTermBanner activeTerm={data.activeTerm} />
       <GlobalKpiCards
-        pendingLois={data.pendingLois}
         activeSections={data.activeSections}
         unresolvedConflicts={data.unresolvedConflicts}
         gradePostingPct={data.gradePostingPct}
@@ -22,8 +21,6 @@ export default async function DashboardPage() {
         <IssueRadar
           activeTerm={data.activeTerm}
           unresolvedConflicts={data.unresolvedConflicts}
-          pendingLois={data.pendingLois}
-          pendingIrregularPlans={data.pendingIrregularPlans}
           hasPublishedSchedule={data.hasPublishedSchedule}
         />
       </div>

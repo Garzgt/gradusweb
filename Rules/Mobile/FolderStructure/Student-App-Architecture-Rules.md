@@ -32,9 +32,10 @@ FeatureName/
 
 Architecture must support:
 1. posted-grades-only visibility
-2. published-schedule gate for enrollment creation
+2. published-schedule gate for advising form generation
 3. irregular no-advance-subject enforcement
-4. LOI lifecycle and approvals
+4. PSU evaluation scan and eligibility mapping
+5. advising form download and print flow
 
 ## 5. Data Access Rule
 

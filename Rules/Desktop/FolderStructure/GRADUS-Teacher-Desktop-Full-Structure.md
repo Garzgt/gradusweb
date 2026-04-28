@@ -50,6 +50,7 @@ teacher-desktop/
 |   |       |-- attendanceIpc.js
 |   |       |-- gradebookIpc.js
 |   |       |-- postingIpc.js
+|   |       |-- importIpc.js
 |   |       |-- exportIpc.js
 |   |       |-- syncIpc.js
 |   |       |-- storageIpc.js
@@ -65,6 +66,7 @@ teacher-desktop/
 |   |   |   |-- attendanceBridge.js
 |   |   |   |-- gradebookBridge.js
 |   |   |   |-- postingBridge.js
+|   |   |   |-- importBridge.js
 |   |   |   |-- exportBridge.js
 |   |   |   |-- syncBridge.js
 |   |   |   |-- auditBridge.js
@@ -259,6 +261,19 @@ teacher-desktop/
 |   |   |   |   `-- classRosterService.js
 |   |   |   |-- ClassRosterPage.jsx
 |   |   |   `-- ClassRosterPage.module.css
+|   |   |
+|   |   |-- ClasslistImport/
+|   |   |   |-- components/
+|   |   |   |   |-- ImportDropzone.jsx
+|   |   |   |   |-- ImportDropzone.module.css
+|   |   |   |   |-- ImportPreviewTable.jsx
+|   |   |   |   |-- ImportPreviewTable.module.css
+|   |   |   |   |-- ImportHistoryTable.jsx
+|   |   |   |   `-- ImportHistoryTable.module.css
+|   |   |   |-- services/
+|   |   |   |   `-- classlistImportService.js
+|   |   |   |-- ClasslistImportPage.jsx
+|   |   |   `-- ClasslistImportPage.module.css
 |   |   |
 |   |   |-- Attendance/
 |   |   |   |-- components/
@@ -458,12 +473,13 @@ teacher-desktop/
 ## 2. Core Coverage Included
 
 1. Full Teacher sidebar module coverage
-2. Grading settings and formula-trace pipeline
-3. Attendance, component, midterm, final-term, and final-grade flow
-4. Draft-to-posted lifecycle and student visibility gate
-5. Offline encoding with sync queue and reconnect strategy
-6. PDF/XLSX report and export slices
-7. Electron main, preload, IPC, and local encrypted storage boundaries
-8. Reopen requests, audit trail, and secure logout flow
-9. Responsive layout strategy for compact to full desktop windows
-10. Animation layer for premium but functional desktop UX
+2. Classlist import workflow for roster bootstrap
+3. Grading settings and formula-trace pipeline
+4. Attendance, component, midterm, final-term, and final-grade flow
+5. Draft-to-posted lifecycle and student visibility gate
+6. Offline encoding with sync queue and reconnect strategy
+7. PDF/XLSX report and export slices
+8. Electron main, preload, IPC, and local encrypted storage boundaries
+9. Reopen requests, audit trail, and secure logout flow
+10. Responsive layout strategy for compact to full desktop windows
+11. Animation layer for premium but functional desktop UX

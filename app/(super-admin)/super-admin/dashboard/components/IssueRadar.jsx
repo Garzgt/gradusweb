@@ -20,8 +20,6 @@ function WarnIcon() {
 export default function IssueRadar({
   activeTerm,
   unresolvedConflicts,
-  pendingLois,
-  pendingIrregularPlans,
   hasPublishedSchedule,
 }) {
   const checks = [
@@ -46,22 +44,6 @@ export default function IssueRadar({
       detail: hasPublishedSchedule
         ? "Schedule is published"
         : "No schedule published for active term",
-    },
-    {
-      label: "LOI backlog",
-      status: pendingLois > 0 ? "warn" : "ok",
-      detail:
-        pendingLois > 0
-          ? `${pendingLois} pending LOI${pendingLois !== 1 ? "s" : ""} awaiting review`
-          : "No pending escalations",
-    },
-    {
-      label: "Irregular plan queue",
-      status: pendingIrregularPlans > 0 ? "warn" : "ok",
-      detail:
-        pendingIrregularPlans > 0
-          ? `${pendingIrregularPlans} plan${pendingIrregularPlans !== 1 ? "s" : ""} awaiting review`
-          : "No pending escalations",
     },
     {
       label: "Term lock status",

@@ -30,28 +30,12 @@ export async function getDashboardData() {
 
     // ── 3. Run all remaining counts in parallel ──────────────────
     const [
-      loiResult,
-      irregularResult,
       sectionsResult,
       conflictsResult,
       totalGradesResult,
       postedGradesResult,
       publicationResult,
     ] = await Promise.all([
-      // Pending LOIs for the active term
-      supabaseAdmin
-        .from("letters_of_intent")
-        .select("id", { count: "exact", head: true })
-        .eq("term_id", termId)
-        .eq("status", "pending"),
-
-      // Submitted irregular plans for the active term
-      supabaseAdmin
-        .from("irregular_plans")
-        .select("id", { count: "exact", head: true })
-        .eq("term_id", termId)
-        .eq("status", "submitted"),
-
       // Active sections for the active term
       supabaseAdmin
         .from("sections")
@@ -104,8 +88,6 @@ export async function getDashboardData() {
         ...activeTerm,
         semesterLabel: SEMESTER_LABEL[activeTerm.semester] ?? `Semester ${activeTerm.semester}`,
       },
-      pendingLois: loiResult.count ?? 0,
-      pendingIrregularPlans: irregularResult.count ?? 0,
       activeSections: sectionsResult.count ?? 0,
       unresolvedConflicts: conflictsResult.count ?? 0,
       gradePostingPct,
@@ -123,8 +105,6 @@ export async function getDashboardData() {
 function buildEmptyPayload() {
   return {
     activeTerm: null,
-    pendingLois: 0,
-    pendingIrregularPlans: 0,
     activeSections: 0,
     unresolvedConflicts: 0,
     gradePostingPct: null,

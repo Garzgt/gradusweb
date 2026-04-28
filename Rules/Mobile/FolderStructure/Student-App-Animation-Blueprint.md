@@ -42,11 +42,12 @@ This blueprint defines animation standards for a polished student app experience
 ## 6. Student Flow Animation Targets
 
 1. Login success transition
-2. LOI submit confirmation
-3. Irregular plan validation feedback
-4. Enrollment status updates
-5. Grade posted update highlight
-6. Recognition badge reveal
+2. Evaluation scan success
+3. Irregular conflict check feedback
+4. Advising form download confirmation
+5. Enrollment status updates
+6. Grade posted update highlight
+7. Recognition badge reveal
 
 ## 7. Accessibility Rule
 

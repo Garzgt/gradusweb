@@ -9,12 +9,6 @@ const ACTIONS = [
     accent: "blue",
   },
   {
-    label: "Review LOI Queue",
-    description: "Monitor letter-of-intent approvals across programs.",
-    href: "/super-admin/enrollment-oversight/loi-monitoring",
-    accent: "amber",
-  },
-  {
     label: "Grade Compliance",
     description: "Check teacher grade posting progress.",
     href: "/super-admin/grade-oversight/posting-compliance",

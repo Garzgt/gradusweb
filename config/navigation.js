@@ -82,34 +82,6 @@ export const SUPER_ADMIN_NAVIGATION = [
     ],
   },
   {
-    key: "enrollment-oversight",
-    label: "Enrollment Oversight",
-    href: "/super-admin/enrollment-oversight",
-    icon: "enrollment",
-    children: [
-      {
-        key: "loi-monitoring",
-        label: "LOI Monitoring",
-        href: "/super-admin/enrollment-oversight/loi-monitoring",
-      },
-      {
-        key: "irregular-monitoring",
-        label: "Irregular Plan Monitoring",
-        href: "/super-admin/enrollment-oversight/irregular-monitoring",
-      },
-      {
-        key: "escalations",
-        label: "Escalations and Overrides",
-        href: "/super-admin/enrollment-oversight/escalations",
-      },
-      {
-        key: "capacity-watch",
-        label: "Capacity Watch",
-        href: "/super-admin/enrollment-oversight/capacity-watch",
-      },
-    ],
-  },
-  {
     key: "grade-oversight",
     label: "Grade Oversight",
     href: "/super-admin/grade-oversight/posting-compliance",

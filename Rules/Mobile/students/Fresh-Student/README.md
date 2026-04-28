@@ -56,51 +56,24 @@ If no active term is available:
 
 Fresh follows Regular enrollment policy.
 
-Campus policy behavior:
-- Fresh/Regular students can submit LOI early even if schedules are not yet published.
-- Actual enrollment records are still created only after published schedule and Program Coordinator Admin approval (Super Admin override allowed).
+- Fresh students do not submit LOI in the app.
+- Enrollment appears only after the official classlist is published and a teacher imports the Excel file.
+- The app shows enrolled subjects after the teacher import is complete.
 
-Recommended LOI status flow:
-- submitted_early
-- waiting_schedule
-- ready_for_review
-- approved
-- enrolled
+## 6. Official Classlist And Teacher Import
 
-## 6. Fresh LOI Flow
+1. Main campus publishes the official classlist.
+2. Teacher downloads the official list from the PSU portal.
+3. Teacher imports the Excel classlist into the Gradus Desktop app.
+4. Student sees enrolled subjects after import.
 
-1. Student selects target section for current term.
-2. Student submits LOI.
-3. System performs basic checks:
-- one LOI per student per term
-- section belongs to correct program/year context
-- student standing is regular
-4. If schedule is not yet published:
-- LOI is saved as waiting_schedule.
-5. When schedule is published:
-- LOI moves to ready_for_review.
-6. Program Coordinator Admin (department scope) reviews and approves.
-7. Super Admin may override decision when needed.
-
-## 7. Enrollment Creation
-
-After approval:
-1. System fetches all published section subjects.
-2. System includes required NSTP subject for first-year context.
-3. System creates enrollment rows in one transaction.
-
-Fresh enrollment behavior:
-- full load
-- fixed section
-- no cross-section mixing
-
-## 8. Schedule Rules Affecting Fresh Students
+## 7. Schedule Rules Affecting Fresh Students
 
 - Year 1 regular classes are blocked on Saturday.
 - NSTP is treated separately from schedule grid blocks.
 - Student timetable should still show complete enrolled load view, including NSTP entry context.
 
-## 9. Grade Encoding And Student Visibility
+## 8. Grade Encoding And Student Visibility
 
 Teacher workflow effects for Fresh students:
 - Teachers encode attendance and component scores.
@@ -111,7 +84,7 @@ Student visibility:
 - Draft grades are hidden.
 - If teacher encoded offline, updates appear only after sync and posting.
 
-## 10. Recognition Path
+## 9. Recognition Path
 
 Fresh student can qualify for recognition when all are true:
 - standing remains regular
@@ -129,19 +102,14 @@ If eligible:
 - notification is sent
 - recognition page publishes result
 
-## 11. Edge Cases
+## 10. Edge Cases
 
 1. No active term yet:
-- Fresh student can complete profile but enrollment actions wait.
+- Fresh student can complete profile but enrollment actions wait
+2. Teacher import delayed:
+- student remains in waiting state until import completes
 
-2. LOI submitted before publication:
-- Allowed by campus policy.
-- Enrollment creation still waits for published schedule.
-
-3. Section reaches capacity:
-- Program Coordinator Admin can reject and request resubmission to another section.
-
-## 12. Fresh Student Summary
+## 11. Fresh Student Summary
 
 Fresh student journey is:
-- register -> auto-classify regular -> submit LOI -> wait/validate schedule publication -> program coordinator approval -> full-load enrollment -> posted grade viewing -> possible honor recognition.
+- register -> auto-classify regular -> wait for official classlist -> teacher Excel import -> posted grade viewing -> possible honor recognition.

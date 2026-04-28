@@ -218,18 +218,16 @@ student-app/
     |   |   `-- ScheduleDetail.styles.js
     |   |
     |   |-- Enrollment/
-    |   |   |-- LOI/
+    |   |   |-- AdvisingForm/
     |   |   |   |-- components/
-    |   |   |   |   |-- LoiForm.jsx
-    |   |   |   |   |-- LoiForm.styles.js
-    |   |   |   |   |-- LoiStatusTimeline.jsx
-    |   |   |   |   `-- LoiStatusTimeline.styles.js
+    |   |   |   |   |-- AdvisingFormPreview.jsx
+    |   |   |   |   |-- AdvisingFormPreview.styles.js
+    |   |   |   |   |-- AdvisingFormStatusCard.jsx
+    |   |   |   |   `-- AdvisingFormStatusCard.styles.js
     |   |   |   |-- services/
-    |   |   |   |   `-- loiService.js
-    |   |   |   |-- SubmitLOI.jsx
-    |   |   |   |-- SubmitLOI.styles.js
-    |   |   |   |-- LOIHistory.jsx
-    |   |   |   `-- LOIHistory.styles.js
+    |   |   |   |   `-- advisingFormService.js
+    |   |   |   |-- AdvisingFormDownload.jsx
+    |   |   |   `-- AdvisingFormDownload.styles.js
     |   |   |
     |   |   |-- EnrollmentStatus/
     |   |   |   |-- components/
@@ -242,19 +240,15 @@ student-app/
     |   |   |   |-- EnrollmentStatus.jsx
     |   |   |   `-- EnrollmentStatus.styles.js
     |   |   |
-    |   |   `-- Advising/
-    |   |       |-- components/
-    |   |       |   |-- AdvisingNoteCard.jsx
-    |   |       |   `-- AdvisingNoteCard.styles.js
-    |   |       |-- services/
-    |   |       |   `-- advisingService.js
-    |   |       |-- AdvisingInbox.jsx
-    |   |       `-- AdvisingInbox.styles.js
     |   |
     |   |-- IrregularPlan/
     |   |   |-- components/
     |   |   |   |-- ConflictAlertBar.jsx
     |   |   |   |-- ConflictAlertBar.styles.js
+    |   |   |   |-- EvaluationStatusCard.jsx
+    |   |   |   |-- EvaluationStatusCard.styles.js
+    |   |   |   |-- EligibilityLegend.jsx
+    |   |   |   |-- EligibilityLegend.styles.js
     |   |   |   |-- PlanBuilderGrid.jsx
     |   |   |   |-- PlanBuilderGrid.styles.js
     |   |   |   |-- SubjectPoolList.jsx
@@ -262,13 +256,17 @@ student-app/
     |   |   |   |-- UnitCapMeter.jsx
     |   |   |   `-- UnitCapMeter.styles.js
     |   |   |-- services/
+    |   |   |   |-- portalAuthService.js
+    |   |   |   |-- evaluationScanService.js
     |   |   |   |-- irregularPlanService.js
     |   |   |   |-- irregularValidationService.js
     |   |   |   `-- noAdvanceRuleService.js
+    |   |   |-- EvaluationScan.jsx
+    |   |   |-- EvaluationScan.styles.js
     |   |   |-- BuildIrregularPlan.jsx
     |   |   |-- BuildIrregularPlan.styles.js
-    |   |   |-- IrregularPlanReview.jsx
-    |   |   `-- IrregularPlanReview.styles.js
+    |   |   |-- AdvisingFormPreview.jsx
+    |   |   `-- AdvisingFormPreview.styles.js
     |   |
     |   |-- Grades/
     |   |   |-- components/
@@ -407,15 +405,16 @@ student-app/
 
 1. Authentication and profile setup
 2. Fresh, regular, and irregular student flows
-3. LOI submission and status tracking
-4. Irregular plan builder with no-advance rule enforcement
-5. Enrollment status and enrolled subjects view
-6. Published schedule views including NSTP notice context
-7. Posted-grade-only visibility and grade history
-8. Recognition and criteria tracking
-9. Notifications, settings, support, and media uploads
-10. Realtime updates, offline sync queue, and animation system
-11. Responsive layouts for small phones, large phones, and tablets
+3. PSU evaluation scan and subject eligibility mapping
+4. Irregular planning with no-advance rule and conflict checks
+5. Advising form generation and download
+6. Enrollment status and enrolled subjects view
+7. Published schedule views including NSTP notice context
+8. Posted-grade-only visibility and grade history
+9. Recognition and criteria tracking
+10. Notifications, settings, support, and media uploads
+11. Realtime updates, offline sync queue, and animation system
+12. Responsive layouts for small phones, large phones, and tablets
 
 ## 3. Animation And UI Coverage Included
 
