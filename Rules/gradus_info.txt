@@ -72,6 +72,12 @@ Subject codes are normalized (e.g., CC 113(A) → CC113A) for grade matching.
 Purpose:
 To migrate existing student academic records when system is newly deployed.
 
+PSU evaluation page color semantics (used during mobile WebView import):
+- Blue rows: credited/passed subjects.
+- Black rows: failed or dropped subjects.
+- Yellow rows: INC (Incomplete); do not block prerequisites.
+- White/default rows: not credited.
+
 Process:
 
 Student imports semester grades via mobile WebView connected to official university portal.
@@ -98,7 +104,7 @@ After all required semesters are imported:
 academic_history_status = complete
 
 ============================================================
-4. STANDING EVALUATION (REGULAR OR IRREGULAR)
+4. STANDING EVALUATION (REGULAR OR IRREGULAR OR TRANSFEREE)
 System evaluates:
 
 IF all required lower-year subjects are passed
@@ -110,6 +116,29 @@ standing_status = irregular
 
 Regular students follow block section enrollment.
 Irregular students require subject-level enrollment.
+
+TRANSFEREE DETECTION:
+A transferee is a student whose academic history cannot be imported via the PSU evaluation portal.
+This includes students from other schools and students transferring from another program/department
+who have no scannable records in the PSU portal.
+
+Detection logic:
+- Student is not classified as Fresh (student number year does not match current term year, or current semester is not 1st).
+- Student attempts academic history import via mobile WebView but the PSU portal returns no evaluation records.
+- OR student self-identifies as a transferee during profile completion.
+
+System action:
+- Set standing_status = 'transferee'
+- Set academic_history_status = 'not_applicable_transferee'
+- Display a redirect message instructing the student to visit the program coordinator in person.
+- Block automated advising plan generation until the coordinator manually resolves placement.
+
+Coordinator action (outside GRADUS):
+- Evaluate subject equivalencies from the student's previous institution or program.
+- Determine appropriate year level placement.
+- Forward results to main campus for official enrollment processing.
+
+Note: GRADUS does not automate equivalency evaluation. Its role is detection and redirect only.
 
 ============================================================
 5. SCHEDULING ENGINE
@@ -143,23 +172,17 @@ Only PUBLISHED schedules can be used for enrollment.
 Steps:
 
 Student classified as regular.
-Student submits LOI selecting section and term (early LOI submission is allowed before schedule publication).
-Program Coordinator Admin (department admin) reviews and approves LOI for own program.
-Super Admin may review or override LOI decisions across all programs.
-System fetches all subjects under selected section (published schedule).
-System inserts enrollments per subject.
-Enrollment record:
-
-student_id
-subject_id
-section_id
-term_id
-status = enrolled
+Student selects preferred section from the published schedule and generates a printable advising form.
+Student submits the printed advising form (hard copy) to the program coordinator.
+Program coordinator validates the form and forwards it to main campus for official enrollment processing.
+Official enrollment and classlist creation are handled outside GRADUS by main campus.
+Teacher imports the official classlist via Excel to begin grading.
 Regular students:
 
 Assigned to one section
 Enrolled in full curriculum load
 No cross-section mixing
+Note: In-system LOI submission and coordinator approval were removed from GRADUS (see Removal-Plan.md).
 ============================================================
 7. IRREGULAR ENROLLMENT FLOW
 Irregular students:
@@ -172,11 +195,20 @@ Back subjects eligible for retake
 Current semester subjects with satisfied prerequisites
 No advance subjects allowed (e.g., no early 4th-year subjects while enrolled in 3rd year)
 Time conflicts
-Maximum unit load (e.g., 23 units)
+Maximum unit load: 23 units per semester (enforced cap)
+
+Subject selection priority order:
+Priority A: back subjects from failed semesters (retakes) are scheduled first.
+Priority B: current-semester subjects are included only if prerequisites are satisfied.
+Same-semester policy: no advance subjects from future year levels are allowed.
+
 System generates recommended plan.
-Program Coordinator Admin (department admin) reviews and approves plan for own program.
-Super Admin may review or override plan decisions across all programs.
-Enrollment inserted per subject-section pair.
+Student reviews the plan and prints the advising form.
+Student submits the printed advising form (hard copy) to the program coordinator.
+Program coordinator validates the form (program, year level, subjects, sections, signatures) and forwards it to main campus.
+Official enrollment and classlist creation are handled outside GRADUS by main campus.
+Teacher imports the official classlist via Excel to begin grading.
+Note: In-system irregular plan approval and coordinator enrollment actions were removed from GRADUS (see Removal-Plan.md).
 
 ============================================================
 8. GRADE ENCODING AND STUDENT GRADE VISIBILITY

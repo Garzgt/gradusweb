@@ -2,7 +2,7 @@
   eyebrow: "GRADUS Academic Platform",
   title: "Academic operations, finally in sync.",
   description:
-    "Plan schedules, guide enrollment, post grades, and publish recognition in one trusted system built for institutional control.",
+    "Plan schedules, draft advising plans, post grades, and publish recognition in one trusted system built for institutional control.",
   actions: [
     {
       label: "Open Web System",

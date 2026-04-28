@@ -279,3 +279,24 @@ Teacher workflow in GRADUS is a controlled pipeline:
 - encode -> compute -> validate -> post -> student view.
 
 This preserves academic integrity, supports offline-first teacher work, and ensures students only see official posted results.
+
+## 12. Classlist Import File Format (eClassRecord)
+
+Sample file reference: `Rules/Desktop/TeacherImport/35112_MS 323.xlsx`
+
+Teachers receive subject-level Excel files from main campus after official classlisting. The expected format is:
+
+- Sheet name: `eClassRecord`
+- Column range: A to J
+
+Row structure:
+- Row 1 (system headers): `number`, `StudentNo`, `StudentName`, `Sex`, `Event5`, `FG`, `Total`, `PS`, `WS`, `rawgrades`
+- Rows 2–3: Event metadata for the Event5 column (example values: `542997`, `2`)
+- Row 4 (display headers): `#`, `StudentNo`, `Student Name`, `Sex`, `Midterm` (Midterm is the Event5 label)
+- Row 5: blank
+- Rows 6–8: Event detail rows under the Event5 column (example: `1`, `[Date]`, `100`)
+- Rows 9+: Student roster data (columns A–D required; columns E–J initially blank for grades)
+
+Teacher action:
+- Fill grades in the Event5 column and summary columns (FG, Total, PS, WS, rawgrades) as grading progresses.
+- Import the completed file into the Gradus Desktop app to sync with the grading workflow.

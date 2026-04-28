@@ -21,9 +21,8 @@ Program assignments:
 Program Coordinator scope is department-limited.
 
 Each coordinator can operate only within own program for:
-- advising form intake and forwarding
 - read-only schedule verification
-- student guidance for corrections
+- student guidance and in-person advising (outside GRADUS)
 
 Program Coordinator cannot:
 - approve LOIs or irregular plans inside Gradus
@@ -31,112 +30,54 @@ Program Coordinator cannot:
 - publish schedules globally
 - activate/deactivate academic term
 - override actions in other departments
+- log or track advising form intake inside GRADUS (all intake is paper-only, outside the system)
 
 ## 3. Core Responsibilities
 
-1. Advising Form Intake (Irregular)
-- receive printed advising forms
-- log receipt and validate completeness
+1. Program Schedule Reference
+- view published schedules for own program (read-only)
+- verify sections and time slots when guiding students in person
 
-2. Validation and Forwarding
-- verify program, year level, semester, subject codes, and sections
+2. Student Guidance (Outside GRADUS)
+- receive printed advising forms from students in person
+- validate completeness (program, year level, semester, subjects, sections, signatures)
 - forward complete forms to main campus for official classlisting
+- return incomplete forms to student for correction
+- all of the above is done entirely outside GRADUS — no digital tracking inside the system
 
-3. Student Guidance
-- request corrections for missing or invalid data
-- explain next steps and timelines
+## 4. Program Coordinator Dashboard Must Show
 
-4. Program Schedule Reference
-- verify sections and time slots against the published schedule
+1. Published schedule status for own program (read-only)
 
-## 4. Advising Form Intake Workflow (Program Scope)
-
-1. Receive printed advising form from the student.
-2. Validate completeness (student info, program, year level, semester, subjects, sections, signatures).
-3. Cross-check subject sections against the published schedule.
-4. Mark as forwarded to main campus for official classlisting.
-5. Return to student for correction if incomplete or invalid.
-
-## 5. Decision Standards
-
-### 5.1 Accept When
-- form is complete and signed
-- program/year/semester match the student
-- sections exist in the published schedule
-
-### 5.2 Return For Correction When
-- missing required fields or signatures
-- subject or section does not exist for the term
-- schedule for the term is not yet published
-
-## 6. Program Coordinator Dashboard Must Show
-
-1. Advising forms received
-2. Advising forms forwarded to main campus
-3. Forms needing correction
-4. Published schedule status (read-only)
-
-## 7. Access Boundaries
+## 5. Access Boundaries
 
 Allowed:
-- track advising form intake for own program
-- view published schedules (read-only)
+- view published schedules for own program (read-only)
 
 Restricted:
+- no advising form intake tracking inside GRADUS
 - no enrollment creation
 - no classlist import
 - no global scheduling
 - no term activation
 - no cross-program actions
 
-## 8. Audit And Compliance Requirements
+## 6. Common Edge Cases
 
-Each intake record should log:
-- student_no
-- program
-- term
-- received_at
-- forwarded_at
-- handler
+1. Student brings a form referencing an unpublished section
+- advise student to wait until schedule is published; coordinator can verify via Program Schedule View
 
-For corrections:
-- correction reason is required
+2. Student is a transferee
+- direct student to main campus for equivalency evaluation; coordinator cannot process this in GRADUS
 
-## 9. Common Edge Cases
-
-1. Form uses a section that is not published
-- hold and request correction once schedule is published
-
-2. Form has conflicts or duplicate subjects
-- return for correction even if the app should have filtered conflicts
-
-3. Missing signatures or incomplete fields
-- return for correction before forwarding
-
-4. Program mismatch
-- return to student with guidance
-
-## 10. Program Coordinator Daily Checklist
-
-1. Review new advising forms.
-2. Validate and forward complete forms.
-3. Return incomplete forms with clear correction notes.
-4. Track forwarded totals for the day.
-
-## 11. Program Coordinator Success Metrics
-
-1. Form turnaround time
-2. Low correction rate
-3. Accurate forwarding to main campus
-
-## 12. Coordination With Other Roles
+## 7. Coordination With Other Roles
 
 With Main Campus:
-- forward validated advising forms
+- forward validated printed advising forms
 - confirm official classlist publication
 
 With Teachers:
 - teachers import official classlists from the PSU portal into the Gradus Desktop app
 
 With Students:
-- provide correction requests and status updates
+- provide in-person guidance; all tracking is paper-based outside GRADUS

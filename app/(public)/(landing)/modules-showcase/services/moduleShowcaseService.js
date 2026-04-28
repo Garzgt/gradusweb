@@ -11,14 +11,14 @@
     ],
   },
   {
-    id: "enrollment",
-    title: "Enrollment Workflow",
-    summary: "Coordinate regular and irregular enrollment with structured approvals.",
+    id: "advising",
+    title: "Advising & Teacher Import",
+    summary: "Draft advising plans, print advising forms, and enable teacher classlist imports for grading.",
     capabilities: [
-      "Class offering visibility by term",
-      "Irregular plan management",
-      "Letter of intent tracking",
-      "Section load monitoring",
+      "Advising plan drafts per term",
+      "Print-ready advising form output",
+      "Teacher Excel classlist import",
+      "Policy-based load guidance",
     ],
   },
   {

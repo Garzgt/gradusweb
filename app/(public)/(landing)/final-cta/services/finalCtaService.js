@@ -1,7 +1,7 @@
 ﻿const finalCtaContent = {
   headline: "Bring every academic workflow into one trusted platform.",
   supportingText:
-    "Launch scheduling, enrollment, grading, and recognition with policy-ready controls.",
+    "Launch scheduling, advising, grading, and recognition with policy-ready controls.",
   actions: [
     {
       label: "Open Web System",

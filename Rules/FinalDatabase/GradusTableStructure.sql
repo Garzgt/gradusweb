@@ -59,23 +59,6 @@ CREATE TABLE public.admin_profile (
   CONSTRAINT admin_profile_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(user_id),
   CONSTRAINT admin_profile_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id)
 );
-CREATE TABLE public.approval_audit_logs (
-  id uuid NOT NULL DEFAULT gen_random_uuid(),
-  actor_id uuid NOT NULL,
-  actor_role USER-DEFINED NOT NULL,
-  program_id uuid,
-  target_table text NOT NULL,
-  target_id uuid NOT NULL,
-  decision USER-DEFINED NOT NULL,
-  reason text NOT NULL,
-  previous_state jsonb,
-  new_state jsonb,
-  created_at timestamp with time zone NOT NULL DEFAULT now(),
-  updated_at timestamp with time zone NOT NULL DEFAULT now(),
-  CONSTRAINT approval_audit_logs_pkey PRIMARY KEY (id),
-  CONSTRAINT approval_audit_logs_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.profiles(user_id),
-  CONSTRAINT approval_audit_logs_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id)
-);
 CREATE TABLE public.class_offerings (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   term_id uuid NOT NULL,
@@ -104,29 +87,6 @@ CREATE TABLE public.curriculum_versions (
   CONSTRAINT curriculum_versions_pkey PRIMARY KEY (id),
   CONSTRAINT curriculum_versions_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id),
   CONSTRAINT curriculum_versions_effective_from_term_id_fkey FOREIGN KEY (effective_from_term_id) REFERENCES public.academic_terms(id)
-);
-CREATE TABLE public.enrollments (
-  id uuid NOT NULL DEFAULT gen_random_uuid(),
-  student_id uuid NOT NULL,
-  term_id uuid NOT NULL,
-  program_id uuid NOT NULL,
-  section_id uuid,
-  subject_id uuid NOT NULL,
-  schedule_entry_id uuid,
-  enrollment_type USER-DEFINED NOT NULL,
-  status USER-DEFINED NOT NULL DEFAULT 'enrolled'::enrollment_status,
-  enrolled_at timestamp with time zone NOT NULL DEFAULT now(),
-  dropped_at timestamp with time zone,
-  completed_at timestamp with time zone,
-  created_at timestamp with time zone NOT NULL DEFAULT now(),
-  updated_at timestamp with time zone NOT NULL DEFAULT now(),
-  CONSTRAINT enrollments_pkey PRIMARY KEY (id),
-  CONSTRAINT enrollments_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
-  CONSTRAINT enrollments_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
-  CONSTRAINT enrollments_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id),
-  CONSTRAINT enrollments_section_id_fkey FOREIGN KEY (section_id) REFERENCES public.sections(id),
-  CONSTRAINT enrollments_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id),
-  CONSTRAINT enrollments_schedule_entry_id_fkey FOREIGN KEY (schedule_entry_id) REFERENCES public.schedule_entries(id)
 );
 CREATE TABLE public.grade_attendance_entries (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -194,7 +154,7 @@ CREATE TABLE public.grade_components (
 );
 CREATE TABLE public.grade_sheet_settings (
   class_offering_id uuid NOT NULL,
-  semester smallint,
+  semester smallint CHECK (semester = ANY (ARRAY[1, 2])),
   academic_year text,
   subject_code text,
   subject_description text,
@@ -444,7 +404,7 @@ CREATE TABLE public.student_subject_completions (
   subject_id uuid NOT NULL,
   term_taken text NOT NULL,
   school_year text,
-  semester smallint,
+  semester smallint CHECK (semester = ANY (ARRAY[1, 2])),
   grade_text text,
   grade_numeric numeric,
   remarks text,

@@ -187,7 +187,7 @@ export default function LandingPage() {
           <section className={styles.footerCard}>
             <h2>GRADUS</h2>
             <p>
-              Unified academic workflow for schedule governance, enrollment, grade integrity,
+              Unified academic workflow for schedule governance, advising, grade integrity,
               and public recognition.
             </p>
             <p className={styles.domain}>gradus.college</p>

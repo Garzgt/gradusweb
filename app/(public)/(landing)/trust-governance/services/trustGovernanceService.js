@@ -3,7 +3,7 @@
     id: "deterministic",
     title: "Deterministic Policy Engine",
     description:
-      "Scheduling, enrollment, and recognition actions follow approved institutional rules.",
+      "Scheduling, advising, and recognition actions follow approved institutional rules.",
   },
   {
     id: "audit",

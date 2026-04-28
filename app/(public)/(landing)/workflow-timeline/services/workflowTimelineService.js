@@ -6,10 +6,10 @@
       "Build deterministic schedule drafts, validate conflicts, and publish approved timetables.",
   },
   {
-    id: "enrollment-flow",
-    title: "Enrollment Flow By Standing",
+    id: "advising-flow",
+    title: "Advising Plan Review",
     summary:
-      "Guide regular and irregular student enrollment paths with role-scoped approvals.",
+      "Draft advising plans, print advising forms for coordinator review, and enable teacher classlist import.",
   },
   {
     id: "teacher-posting",

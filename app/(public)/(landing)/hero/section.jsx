@@ -98,8 +98,8 @@ export default function HeroSection() {
                 <p>Conflict detection passed for section load and room usage.</p>
               </article>
               <article>
-                <h2>Enrollment</h2>
-                <p>Irregular plans are queued for coordinator validation.</p>
+                <h2>Advising Plan</h2>
+                <p>Advising drafts are prepared and printed for coordinator review.</p>
               </article>
               <article>
                 <h2>Grade Posting</h2>

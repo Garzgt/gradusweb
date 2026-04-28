@@ -17,15 +17,15 @@
     id: "program-coordinator",
     title: "Program Coordinator Admin",
     canDo: [
-      "Oversee class offerings and section readiness",
-      "Manage irregular enrollment paths",
-      "Track teacher and venue assignments",
+      "View published schedules and section readiness for own program",
+      "Guide students in-person using published schedule data",
+      "Track teacher and venue assignments (read-only)",
     ],
     cannotDo: [
+      "Approve enrollment or advising plans inside the system",
       "Change super-admin-only global policies",
-      "Publish recognition outputs without approvals",
     ],
-    dailyFlow: "Coordinate program operations and ensure section-level alignment.",
+    dailyFlow: "Verify published schedules and provide in-person academic guidance to students.",
   },
   {
     id: "teacher",
