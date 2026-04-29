@@ -121,7 +121,6 @@ student-app/
     |   |-- useRealtimeNotifications.js
     |   |-- usePublishedSchedule.js
     |   |-- useSkeletonDelay.js
-    |   |-- useStudentStanding.js
     |   `-- useToast.js
     |
     |-- navigation/
@@ -176,31 +175,18 @@ student-app/
     |   |   |-- components/
     |   |   |   |-- ActionQuickLinks.jsx
     |   |   |   |-- ActionQuickLinks.styles.js
+    |   |   |   |-- AdvisingFeatureCard.jsx
+    |   |   |   |-- AdvisingFeatureCard.styles.js
     |   |   |   |-- DashboardHeader.jsx
     |   |   |   |-- DashboardHeader.styles.js
     |   |   |   |-- EnrollmentStatusCard.jsx
     |   |   |   |-- EnrollmentStatusCard.styles.js
     |   |   |   |-- GradeSnapshotCard.jsx
-    |   |   |   |-- GradeSnapshotCard.styles.js
-    |   |   |   |-- StandingBadge.jsx
-    |   |   |   `-- StandingBadge.styles.js
+    |   |   |   `-- GradeSnapshotCard.styles.js
     |   |   |-- services/
     |   |   |   `-- homeDashboardService.js
     |   |   |-- HomeDashboard.jsx
     |   |   `-- HomeDashboard.styles.js
-    |   |
-    |   |-- Standing/
-    |   |   |-- components/
-    |   |   |   |-- DeficitList.jsx
-    |   |   |   |-- DeficitList.styles.js
-    |   |   |   |-- StandingProgress.jsx
-    |   |   |   |-- StandingProgress.styles.js
-    |   |   |   |-- SubjectEligibilityList.jsx
-    |   |   |   `-- SubjectEligibilityList.styles.js
-    |   |   |-- services/
-    |   |   |   `-- standingService.js
-    |   |   |-- StandingOverview.jsx
-    |   |   `-- StandingOverview.styles.js
     |   |
     |   |-- Schedule/
     |   |   |-- components/
@@ -241,7 +227,7 @@ student-app/
     |   |   |   `-- EnrollmentStatus.styles.js
     |   |   |
     |   |
-    |   |-- IrregularPlan/
+    |   |-- AdvisingPlan/
     |   |   |-- components/
     |   |   |   |-- ConflictAlertBar.jsx
     |   |   |   |-- ConflictAlertBar.styles.js
@@ -252,19 +238,17 @@ student-app/
     |   |   |   |-- PlanBuilderGrid.jsx
     |   |   |   |-- PlanBuilderGrid.styles.js
     |   |   |   |-- SubjectPoolList.jsx
-    |   |   |   |-- SubjectPoolList.styles.js
-    |   |   |   |-- UnitCapMeter.jsx
-    |   |   |   `-- UnitCapMeter.styles.js
+    |   |   |   `-- SubjectPoolList.styles.js
     |   |   |-- services/
     |   |   |   |-- portalAuthService.js
     |   |   |   |-- evaluationViewerService.js
-    |   |   |   |-- irregularPlanService.js
-    |   |   |   |-- irregularValidationService.js
+    |   |   |   |-- advisingPlanService.js
+    |   |   |   |-- advisingValidationService.js
     |   |   |   `-- noAdvanceRuleService.js
     |   |   |-- EvaluationViewer.jsx
     |   |   |-- EvaluationViewer.styles.js
-    |   |   |-- BuildIrregularPlan.jsx
-    |   |   |-- BuildIrregularPlan.styles.js
+    |   |   |-- BuildAdvisingPlan.jsx
+    |   |   |-- BuildAdvisingPlan.styles.js
     |   |   |-- AdvisingFormPreview.jsx
     |   |   `-- AdvisingFormPreview.styles.js
     |   |
@@ -372,8 +356,7 @@ student-app/
     |   |-- enrollmentStore.js
     |   |-- gradeStore.js
     |   |-- notificationStore.js
-    |   |-- scheduleStore.js
-    |   `-- standingStore.js
+    |   `-- scheduleStore.js
     |
     |-- styles/
     |   |-- colors.js
@@ -404,9 +387,9 @@ student-app/
 ## 2. Feature Coverage Included
 
 1. Authentication and profile setup
-2. Fresh, regular, and irregular student flows
-3. PSU evaluation viewer (reference only) and irregular subject eligibility mapping
-4. Irregular planning with no-advance rule and conflict checks
+2. Unified student registration and direct dashboard access
+3. PSU evaluation viewer via WebView inside advising feature
+4. Advising plan building with no-advance rule and conflict checks
 5. Advising form generation and download
 6. Enrollment status and enrolled subjects view
 7. Published schedule views including NSTP notice context

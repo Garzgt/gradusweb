@@ -1,47 +1,46 @@
-# Irregular Student Workflow In GRADUS
+# Advising Feature Workflow In GRADUS
 
-This guide explains in full detail how an Irregular Student works in GRADUS.
+This guide explains how the advising feature works in the GRADUS mobile app dashboard.
 
 Reference documents:
 - [../../gradus_info.txt](../../gradus_info.txt)
-- [../../RulesAndGuidelines.txt](../../RulesAndGuidelines.txt)
 - [../Color-Scheme.md](../Color-Scheme.md)
 
-## 1. Definition
+## 1. Purpose
 
-An Irregular Student is a continuing student with failed or unmet required subjects that break standard curriculum progression.
+The advising feature helps students plan their subject enrollment for the current term.
+It is available to all students in the dashboard but recommended for students who know they are irregular.
 
-## 2. Core Characteristics
+The system does not classify or label students. The student decides themselves if they need this feature.
 
-- Standing status is Irregular after WebView evaluation scan.
-- Has back subjects for retake.
-- Has blocked subjects due to unmet prerequisites.
-- No fixed block section requirement.
-- Subject-by-subject planning across available sections.
-- Time conflict checks are required.
-- Not eligible for honors while status remains Irregular.
+## 2. When To Use
+
+Use this feature if you:
+- Have failed subjects from previous semesters that need to be retaken.
+- Have blocked subjects due to unmet prerequisites.
+- Need help planning a conflict-free schedule across different sections.
+- Need to generate a printable advising form to submit to the program coordinator.
 
 ## 3. Critical Campus Rules
 
-1. Semesters are limited to 1 and 2 only, year level is limited to 1 through 4.
-2. The PSU evaluation page is the source of truth for eligibility.
+1. Semesters are limited to 1 and 2 only. Year levels are limited to 1 through 4.
+2. The PSU evaluation page is the source of truth for subject eligibility.
 3. INC does not block prerequisite progression.
-4. Irregular students cannot take advance subjects.
-5. Advising form is required; the app does not create enrollment records.
+4. No advance subjects are allowed — students cannot take subjects from future year levels.
+5. Advising form is required for irregular enrollment. The app does not create enrollment records directly.
+6. Students with back subjects are not eligible for academic honors regardless of GWA.
 
 ## 4. Entry Flow
 
-1. Student signs in with school account.
-2. Profile is completed or verified.
-3. Student selects registration type: Continuing.
-4. App opens PSU portal evaluation page inside WebView.
-5. Student scans their evaluation — failed or incomplete subjects are detected.
-6. System classifies student as Irregular.
-7. Student is directed to the dashboard with advising features available.
+1. Student signs in with PSU Google account.
+2. If new — completes profile and goes to dashboard.
+3. If existing — goes directly to dashboard.
+4. Student taps the advising feature from the dashboard.
 
-## 5. Evaluation Scan And Eligibility
+## 5. WebView Evaluation Scan
 
-The WebView opens the official PSU portal evaluation page for the student to scan and review.
+1. App opens the PSU portal evaluation page inside a WebView.
+2. Student logs in to the portal and reviews their evaluation results.
 
 Color semantics on the PSU evaluation page (student reads these manually):
 
@@ -52,83 +51,75 @@ Color semantics on the PSU evaluation page (student reads these manually):
 | Black (failed/dropped) | Failed or dropped | Does not satisfy prerequisite |
 | White/default | Not credited | Does not satisfy prerequisite |
 
-After the scan classifies the student as Irregular, the advising section becomes available in the dashboard. The student reopens the WebView evaluation viewer in the advising section to identify which subjects are available for retake.
+3. System reads which subjects are failed, incomplete, or not yet taken.
+4. System builds suggested subject list based on scan result.
 
-GRADUS applies the following rules to the student's selections:
-- Prerequisites are satisfied by Blue or Yellow entries.
-- Same-semester rule: only current-term subjects are eligible.
-- No-advance rule: future-year or future-semester subjects are excluded.
+## 6. Subject Suggestion Priority
 
-GRADUS outputs based on student selections:
-- back subjects (retake)
-- blocked subjects (missing prereqs)
-- eligible subjects for this term
+- Priority A: back subjects from failed semesters (retakes) — listed first.
+- Priority B: current year-level subjects — only if prerequisites are satisfied.
+- No advance subjects from future year levels are allowed.
 
-## 6. Priority Rules
+## 7. Student Subject Selection
 
-- Priority A: back subjects from failed semesters (retakes) scheduled first.
-- Priority B: current-year semester subjects allowed only if prerequisites are satisfied.
-- Conflict-free schedule is required before advising form generation.
+1. Student reviews the suggested subject list.
+2. Student selects which subjects they want to take this term.
+3. Student is not forced to take all suggested subjects.
 
-## 7. Schedule Build And Conflict Check
+## 8. Schedule Conflict Check
 
-1. Student selects subject-section pairs in the advising dashboard.
-2. System validates:
-- prerequisite satisfied
-- no time overlap
-- section capacity (if provided)
-- no-advance rule
-3. If conflicts exist, student must revise selections.
+1. System checks the currently published schedule for all selected subjects.
+2. Since subjects may come from different year levels and sections, time conflicts are checked across all selections.
+3. If conflicts exist — student must revise selections before proceeding.
+4. If no conflicts — student proceeds to generate the advising form.
 
-## 8. Advising Form Generation
+## 9. Advising Form Generation
 
-1. When selections are conflict-free, the app generates the advising form.
-2. Student downloads and prints the form.
-3. Student submits the hard copy to the program coordinator.
-4. Program coordinator forwards the form to main campus for official classlisting.
+1. Student confirms their conflict-free subject selections.
+2. App generates a printable advising form containing:
+   - Student name and number
+   - Selected subjects with schedule and section
+   - Term and program
+3. Student downloads and prints the form.
+4. Student submits the hard copy to the program coordinator.
+5. Student also submits a Letter of Intent (LOI) via the Google Drive link provided by the institution.
+6. Program coordinator forwards the advising form together with the LOI to main campus for official enrollment processing.
 
-## 9. Official Classlist And Teacher Import
+## 10. After Submission
 
-1. Main campus publishes the official classlist.
-2. Teacher downloads the official list from the PSU portal.
-3. Teacher imports the Excel classlist into the Gradus Desktop app.
-4. Student sees enrolled subjects after import.
+1. Main campus processes the enrollment.
+2. Teacher downloads the official classlist from the PSU portal.
+3. Teacher imports the classlist via Excel into GRADUS Desktop (one file per subject per section).
+4. Student sees enrolled subjects in GRADUS after the teacher import is complete.
 
-## 10. During Semester: Grades And Visibility
+## 11. During Semester: Grade Visibility
 
-Teacher grading behavior applies equally:
-- encode components
-- save draft/post
+- Student sees posted grades only.
+- Draft grades are always hidden.
+- Realtime updates appear after teacher sync and posting.
 
-Irregular student visibility:
-- posted grades only
-- draft hidden
-- realtime updates appear after teacher sync and posting
+## 12. Recognition Eligibility
 
-## 11. End-Of-Term Re-Evaluation
+Students who used this advising feature (back subjects enrolled) are NOT eligible for academic honors that term.
 
-At the start of each new term:
-1. App prompts the student to scan the PSU portal evaluation via WebView.
-2. Scan reflects updated grades from the just-completed semester.
-3. If all deficits are cleared and progression is normalized → standing returns to Regular.
-4. If failures remain → standing stays Irregular.
-5. New standing_evaluations record is written for the new term.
+Honor eligibility requires:
+1. No back subjects — all enrolled subjects must be from the current year level and semester only.
+2. Full standard curriculum load.
+3. All subjects passed — no FAILED, DROPPED, or INC.
+4. GWA within threshold: President's List 1.00–1.25, Dean's List 1.26–1.75.
 
-Once status returns to Regular and all honor criteria are met, recognition eligibility resumes.
-
-## 12. Edge Cases
+## 13. Edge Cases
 
 1. Published schedule not available:
-- show eligibility and allow planning, but block advising form download
+   - Show eligibility and allow planning, but block advising form generation.
 2. Subject offering unavailable for required back subject:
-- mark as unresolved requirement
-- carry over to next term planning
-3. Conflict or duplicate subject detected:
-- require correction before advising form generation
+   - Mark as unresolved requirement, carry over to next term planning.
+3. Conflict detected:
+   - Require correction before advising form generation.
 4. Evaluation page not loading in WebView:
-- prompt student to retry or check internet connection
+   - Prompt student to retry or check internet connection.
 
-## 13. Irregular Student Summary
+## 14. Summary
 
-Irregular student journey is:
-- authenticate -> profile -> select Continuing -> WebView scan detects failures -> classified Irregular -> dashboard with advising features -> WebView evaluation viewer for retake identification -> conflict-free subject plan -> advising form download -> submit hard copy to program coordinator -> coordinator forwards to main campus -> teacher Excel classlist import -> posted grade tracking -> end-of-term re-scan -> possible return to Regular standing.
+Advising feature flow:
+- Open advising feature from dashboard → WebView scan → system suggests subjects → student picks → conflict check against published schedule → generate advising form → print and submit to program coordinator → submit LOI via Google Drive → coordinator forwards to main campus → teacher Excel classlist import → posted grade tracking.

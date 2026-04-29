@@ -9,7 +9,7 @@ SYSTEM TYPE:
 Academic Management System (Web + Desktop + Mobile Integration)
 
 PRIMARY PURPOSE:
-GRADUS is designed to centralize and automate academic scheduling, enrollment, grade encoding, academic standing evaluation, and recognition qualification for Pampanga State University Sto. Tomas Campus.
+GRADUS is designed to centralize and automate academic scheduling, enrollment, grade encoding, advising plan generation, and recognition qualification for Pampanga State University Sto. Tomas Campus.
 
 The system operates using rule-based logic and deterministic validation. It does NOT use machine learning.
 
@@ -43,8 +43,6 @@ student_number
 email
 name fields
 program
-academic_history_status
-standing_status
 current_year_level
 ============================================================
 2. CURRICULUM STRUCTURE
@@ -68,18 +66,13 @@ prerequisite relationships
 Subject codes are normalized (e.g., CC 113(A) → CC113A) for grade matching.
 
 ============================================================
-3. WEBVIEW EVALUATION SCAN (ALL CONTINUING STUDENTS)
+3. WEBVIEW EVALUATION SCAN (ADVISING FEATURE ONLY)
 Purpose:
-To scan the PSU portal evaluation page via the mobile app WebView for all continuing students
-during registration and at the start of each new term to determine or re-evaluate their standing.
+To scan the PSU portal evaluation page via the mobile app WebView when a student opens
+the advising feature in their dashboard.
 
-All continuing students (including fresh, regular, irregular, and transferees from their second
-term onward) scan the PSU portal evaluation page before entering the dashboard each term.
-
-Scan result classification:
-- Empty or clean result (no records) → student_type = fresh, standing_status = regular, year_level = 1
-- All subjects passed or credited → standing_status = regular
-- Has failed or incomplete subjects → standing_status = irregular
+The WebView scan happens inside the advising feature only. It is not used during registration
+or as a gate before entering the dashboard.
 
 PSU evaluation page color semantics (student reads these during scan):
 - Blue rows: credited/passed subjects — satisfies prerequisites.
@@ -87,69 +80,37 @@ PSU evaluation page color semantics (student reads these during scan):
 - Yellow rows: INC (Incomplete) — satisfies prerequisites.
 - White/default rows: not credited — does not satisfy prerequisites.
 
-How it works (initial registration):
-1. Student selects Continuing during registration.
+How it works (inside the advising feature):
+1. Student opens the advising feature from the dashboard.
 2. App opens the PSU portal evaluation page inside a WebView.
-3. Student scans their evaluation results.
-4. System classifies as Fresh, Regular, or Irregular based on scan result.
-5. Student is directed to the dashboard.
-
-How it works (each new term — existing students):
-1. System detects no standing_evaluations record for the current active term.
-2. App prompts the student to scan the PSU portal evaluation via WebView.
-3. Scan reflects updated grades from the completed semester.
-4. System re-evaluates standing and writes a new standing_evaluations record.
-5. Student proceeds to their appropriate enrollment path.
-
-For irregular students in the advising dashboard:
-1. Student reopens the WebView evaluation viewer in the advising section.
-2. Student uses the evaluation to identify retakeable subjects.
-3. Student proceeds to select subjects in the GRADUS advising plan interface.
-4. GRADUS applies prerequisite checks and conflict detection.
-5. Student generates and prints the advising form.
+3. Student logs in and scans their evaluation results.
+4. System reads which subjects are failed, incomplete, or not yet taken.
+5. System suggests subjects based on the scan result.
+6. Student selects subjects and proceeds to generate the advising form.
 
 ============================================================
-4. STANDING EVALUATION (REGULAR, IRREGULAR, FRESH, OR TRANSFEREE)
-System derives standing from the WebView evaluation scan result for all continuing students.
+4. ADVISING FEATURE
+Purpose:
+To help students who know they are irregular plan their subject enrollment for the current term.
+The feature is available to all students in the dashboard but recommended for irregular students only.
+The system does not classify or label students — the student decides themselves if they need it.
 
-Classification logic:
-- FRESH: student selects Continuing during registration AND WebView scan returns a clean or
-  empty result — no academic records found. Confirmed as first-year, first-semester student.
-  standing_status = regular, current_year_level = 1.
-  Proceeds via LOI submission through Google Drive link provided by the institution.
-- REGULAR: WebView scan shows all required subjects passed or credited with no failures.
-  standing_status = regular.
-  Proceeds via LOI submission through Google Drive link provided by the institution.
-- IRREGULAR: WebView scan shows at least one failed or unmet required subject.
-  standing_status = irregular.
-  Requires subject-level advising via GRADUS mobile app dashboard.
-- TRANSFEREE: student selects Transferee during registration. Records from their previous
-  institution are not available in the PSU portal at the time of first enrollment.
-  System displays an in-app message directing the student to walk in to the program coordinator.
+How it works:
+1. Student opens the advising feature from the dashboard.
+2. App opens the PSU portal evaluation page via WebView. Student scans their results.
+3. System suggests subjects in priority order:
+   - Priority A: back subjects (failed/retakes) — listed first.
+   - Priority B: current year-level subjects — only if prerequisites are satisfied.
+   - No advance subjects from future year levels are allowed.
+4. Student selects subjects from the suggested list.
+5. System checks the currently published schedule for time conflicts across all selected subjects.
+6. If no conflicts — student generates a printable advising form.
+7. Student prints the form and submits it as a hard copy to the program coordinator.
+8. Student also submits a Letter of Intent (LOI) via the Google Drive link provided by the institution.
+9. Program coordinator forwards the advising form together with the LOI to main campus for official enrollment processing.
+10. After main campus processes the enrollment, teacher imports the classlist via Excel.
 
-TRANSFEREE DETECTION:
-A transferee is a student from another school or program whose academic history
-is not yet available in the PSU evaluation portal.
-
-Detection: student self-selects Transferee during registration.
-
-System action:
-- Set student_type = 'transferee'
-- Display an in-app message directing the student to walk in to the program coordinator
-  for manual subject placement and equivalency evaluation.
-- Direct student to dashboard in waiting state.
-
-Program coordinator action (outside GRADUS):
-- Review subject equivalencies from the student's previous institution.
-- Determine appropriate year level placement.
-- Forward to main campus for official enrollment processing.
-
-Re-evaluation each new term:
-- At the start of each new term, transferees undergo a WebView evaluation scan.
-- If records are now available and all passed → reclassified as Regular.
-- If records show failures → reclassified as Irregular.
-
-Note: GRADUS does not automate equivalency evaluation. Its role is detection and redirect only.
+Note: GRADUS does not automate equivalency evaluation for students from other institutions.
 
 ============================================================
 5. SCHEDULING ENGINE
@@ -179,49 +140,22 @@ Published
 Only PUBLISHED schedules can be used for enrollment.
 
 ============================================================
-6. REGULAR ENROLLMENT FLOW
-Regular students do not use GRADUS for enrollment.
+6. ENROLLMENT FLOW
+GRADUS has no role in enrollment. The LOI system and main campus handle the entire process.
+GRADUS involvement begins only after the teacher imports the classlist.
 
-Steps:
-1. Student classified as regular via WebView evaluation scan.
-2. Student submits their Letter of Intent (LOI) through a Google Drive link provided by the institution outside GRADUS.
-3. Main campus processes the LOI and creates the official classlist.
-4. Teacher downloads the official classlist from the PSU portal.
-5. Teacher imports the classlist via Excel into the GRADUS Desktop app to begin grading.
+All students:
+1. Submit their Letter of Intent (LOI) through a Google Drive link provided by the institution outside GRADUS.
+2. Main campus processes the LOI and creates the official classlist.
+3. Teacher downloads the official classlist from the PSU portal.
+4. Teacher imports the classlist via subject-level Excel file into the GRADUS Desktop app. Each file covers one section and one subject.
+5. After import, teacher begins encoding grades in GRADUS.
 
-Regular students:
-- Assigned to one section.
-- Enrolled in full curriculum load.
-- No cross-section mixing.
+Students who use the advising feature also:
+- Submit the printed advising form as a hard copy to the program coordinator before submitting the LOI.
+- The coordinator forwards the advising form together with the LOI to main campus for official enrollment processing.
 
-Note: GRADUS has no role in regular student enrollment. The LOI system and main campus
-handle the entire process. GRADUS involvement begins only after the teacher imports the classlist.
-============================================================
-7. IRREGULAR ENROLLMENT FLOW
-Irregular students:
-
-Do not require fixed section
-May optionally choose a home section
-System evaluates:
-
-Back subjects eligible for retake
-Current semester subjects with satisfied prerequisites
-No advance subjects allowed (e.g., no early 4th-year subjects while enrolled in 3rd year)
-Time conflicts
-
-Subject selection priority order:
-Priority A: back subjects from failed semesters (retakes) are scheduled first.
-Priority B: current-semester subjects are included only if prerequisites are satisfied.
-Same-semester policy: no advance subjects from future year levels are allowed.
-
-System generates recommended plan based on student subject selections and policy checks.
-Student reviews the plan and prints the advising form.
-Student submits the printed advising form (hard copy) to the program coordinator.
-Program coordinator forwards the form to main campus for official enrollment processing.
-Official enrollment and classlist creation are handled outside GRADUS by main campus.
-Teacher imports the official classlist via Excel to begin grading.
-Note: Enrollment is handled entirely outside GRADUS. The program coordinator is a real-world
-intermediary in the physical submission process and has no GRADUS system account.
+Note: The program coordinator is a real-world intermediary in the physical submission process and has no GRADUS system account.
 
 ============================================================
 8. GRADE ENCODING AND STUDENT GRADE VISIBILITY
@@ -274,19 +208,20 @@ Computed after posted final grade submission.
 
 ============================================================
 10. ACADEMIC RECOGNITION AUTOMATION
-Eligibility Conditions:
+Eligibility Conditions (all four must be met):
 
-Must be regular student
-Must carry full academic load
-Must have no failing grade
-GWA threshold:
-President’s List:
-1.00 – 1.25
+1. No back subjects — all enrolled subjects must belong to the student’s current year level
+   and current semester only. Any subject from a previous year level or semester disqualifies
+   the student immediately.
+2. Full standard curriculum load — enrolled units must match the exact curriculum load defined
+   for the student’s current year level and semester.
+3. All subjects passed — no FAILED, DROPPED, or INC remarks in any enrolled subject for the term.
+4. GWA threshold:
+   President’s List: 1.00 – 1.25
+   Dean’s List: 1.26 – 1.75
+   GWA = Σ(equivalent_grade × credit_units) / Σ(credit_units)
 
-Dean’s List:
-1.26 – 1.75
-
-If eligible:
+If all conditions are met:
 
 Record inserted in academic_honors table
 Digital certificate generated
@@ -294,13 +229,14 @@ Email notification sent
 Published in recognition page
 No manual application required.
 
+If any condition fails — student is not qualified for that term.
+
 ============================================================
 11. DATA INTEGRITY RULES
 Only PSU email accounts allowed.
 Student number auto-extracted from email.
 Grade import validated against curriculum.
 Enrollment allowed only if schedule published.
-Standing evaluation strictly rule-based.
 Honors cannot be manually self-applied.
 Students can view only posted grades.
 Draft component grades are teacher/super-admin-only.
@@ -326,7 +262,7 @@ Handle assigned classes from any program as scheduled
 Student:
 
 Register via Google
-Import academic history
+Access advising feature in dashboard
 View published schedule
 View posted grade components in realtime on mobile/web
 View grades

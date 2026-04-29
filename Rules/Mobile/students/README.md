@@ -4,13 +4,10 @@ This folder contains student workflow guides and the shared student color theme.
 
 ## Student Workflows
 
-1. Fresh Student
-- [Fresh-Student/README.md](./Fresh-Student/README.md)
+1. Student Registration and Dashboard Access
+- [Student-Registration/README.md](./Student-Registration/README.md)
 
-2. Regular Student
-- [Regular-Student/README.md](./Regular-Student/README.md)
-
-3. Irregular Student
+2. Advising Feature
 - [Irregular-Student/README.md](./Irregular-Student/README.md)
 
 ## UI Theme

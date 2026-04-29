@@ -49,6 +49,22 @@ CREATE TABLE public.admin_audit_logs (
   CONSTRAINT admin_audit_logs_pkey PRIMARY KEY (id),
   CONSTRAINT admin_audit_logs_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
 );
+CREATE TABLE public.advising_plans (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  student_id uuid NOT NULL,
+  term_id uuid NOT NULL,
+  selected_offerings jsonb NOT NULL DEFAULT '[]'::jsonb,
+  has_conflicts boolean NOT NULL DEFAULT false,
+  form_generated_at timestamp with time zone,
+  form_url text,
+  status text NOT NULL DEFAULT 'draft'::text CHECK (status = ANY (ARRAY['draft'::text, 'form_generated'::text, 'submitted'::text])),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  conflict_details jsonb NOT NULL DEFAULT '[]'::jsonb,
+  CONSTRAINT advising_plans_pkey PRIMARY KEY (id),
+  CONSTRAINT advising_plans_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
+  CONSTRAINT advising_plans_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id)
+);
 CREATE TABLE public.class_offerings (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   term_id uuid NOT NULL,
@@ -243,22 +259,6 @@ CREATE TABLE public.grades (
   CONSTRAINT grades_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
   CONSTRAINT grades_posted_by_fkey FOREIGN KEY (posted_by) REFERENCES public.profiles(user_id)
 );
-CREATE TABLE public.irregular_advising_plans (
-  id uuid NOT NULL DEFAULT gen_random_uuid(),
-  student_id uuid NOT NULL,
-  term_id uuid NOT NULL,
-  selected_offerings jsonb NOT NULL DEFAULT '[]'::jsonb,
-  has_conflicts boolean NOT NULL DEFAULT false,
-  form_generated_at timestamp with time zone,
-  form_url text,
-  status text NOT NULL DEFAULT 'draft'::text CHECK (status = ANY (ARRAY['draft'::text, 'form_generated'::text, 'submitted'::text])),
-  created_at timestamp with time zone NOT NULL DEFAULT now(),
-  updated_at timestamp with time zone NOT NULL DEFAULT now(),
-  conflict_details jsonb NOT NULL DEFAULT '[]'::jsonb,
-  CONSTRAINT irregular_advising_plans_pkey PRIMARY KEY (id),
-  CONSTRAINT irregular_advising_plans_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
-  CONSTRAINT irregular_advising_plans_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id)
-);
 CREATE TABLE public.media_uploads (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   owner_user_id uuid NOT NULL,
@@ -442,45 +442,6 @@ CREATE TABLE public.sections (
   CONSTRAINT sections_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id),
   CONSTRAINT sections_curriculum_version_id_fkey FOREIGN KEY (curriculum_version_id) REFERENCES public.curriculum_versions(id)
 );
-CREATE TABLE public.standing_evaluations (
-  id uuid NOT NULL DEFAULT gen_random_uuid(),
-  student_id uuid NOT NULL,
-  term_id uuid NOT NULL,
-  previous_standing USER-DEFINED,
-  new_standing USER-DEFINED NOT NULL,
-  current_year_level integer CHECK (current_year_level >= 1 AND current_year_level <= 4),
-  reason text,
-  details jsonb NOT NULL DEFAULT '{}'::jsonb,
-  evaluated_by uuid,
-  created_at timestamp with time zone NOT NULL DEFAULT now(),
-  updated_at timestamp with time zone NOT NULL DEFAULT now(),
-  evaluation_source text NOT NULL DEFAULT 'system_auto'::text CHECK (evaluation_source = ANY (ARRAY['system_auto'::text, 'webview_scan'::text, 'term_reeval'::text, 'manual'::text])),
-  CONSTRAINT standing_evaluations_pkey PRIMARY KEY (id),
-  CONSTRAINT standing_evaluations_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
-  CONSTRAINT standing_evaluations_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
-  CONSTRAINT standing_evaluations_evaluated_by_fkey FOREIGN KEY (evaluated_by) REFERENCES public.profiles(user_id)
-);
-CREATE TABLE public.student_subject_completions (
-  id uuid NOT NULL DEFAULT gen_random_uuid(),
-  student_id uuid NOT NULL,
-  subject_id uuid NOT NULL,
-  term_taken text NOT NULL,
-  school_year text,
-  semester smallint CHECK (semester = ANY (ARRAY[1, 2])),
-  grade_text text,
-  grade_numeric numeric,
-  remarks text,
-  passed boolean NOT NULL,
-  units numeric,
-  recorded_at timestamp with time zone NOT NULL DEFAULT now(),
-  created_at timestamp with time zone NOT NULL DEFAULT now(),
-  updated_at timestamp with time zone NOT NULL DEFAULT now(),
-  term_id uuid,
-  CONSTRAINT student_subject_completions_pkey PRIMARY KEY (id),
-  CONSTRAINT student_subject_completions_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
-  CONSTRAINT student_subject_completions_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
-  CONSTRAINT student_subject_completions_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id)
-);
 CREATE TABLE public.students (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   user_id uuid UNIQUE,
@@ -491,8 +452,6 @@ CREATE TABLE public.students (
   last_name text NOT NULL,
   contact_number text,
   program_id uuid NOT NULL,
-  student_type USER-DEFINED,
-  standing_status USER-DEFINED,
   current_year_level integer CHECK (current_year_level >= 1 AND current_year_level <= 4),
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),

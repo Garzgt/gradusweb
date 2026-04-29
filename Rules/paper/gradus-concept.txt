@@ -17,7 +17,7 @@ GRADUS is proposed to address these gaps through a policy-aligned platform that 
 Project Purpose
 This project aims to design and implement GRADUS as an academic governance platform that supports policy-driven decision-making across core academic workflows. The system is intended to reduce manual workload, improve record consistency, and provide clear operational controls for administrators, teachers, and students.
 
-Specifically, GRADUS is designed to ensure that schedule publication, advising plan generation, grade visibility, and recognition decisions follow explicit institutional rules. Official enrollment finalization is handled outside the system by main campus upon receipt of the student's printed advising form. By centralizing these workflows, the system is expected to provide faster processing, clearer accountability, and more reliable academic outputs.
+Specifically, GRADUS is designed to ensure that schedule publication, advising plan generation, grade visibility, and recognition decisions follow explicit institutional rules. Students submit a Letter of Intent through a Google Drive link provided by the institution for official enrollment. Students who use the advising feature also submit the generated advising form as a hard copy to the program coordinator, who forwards it together with the LOI to main campus for official enrollment processing. By centralizing these workflows, the system is expected to provide faster processing, clearer accountability, and more reliable academic outputs.
 
 Research Objectives
 General Objective:
@@ -26,8 +26,8 @@ To develop and evaluate a rule-based academic governance platform that integrate
 Specific Objectives:
 1. Develop a deterministic scheduling workflow that prevents teacher, section, and venue conflicts before publication.
 2. Implement role-based access and institutional authentication controls for secure academic transactions.
-3. Build a student registration and standing evaluation workflow where students identify as Continuing or Transferee. All continuing students undergo a PSU portal evaluation scan via the mobile WebView before entering the dashboard. A clean or empty evaluation result confirms the student as Fresh (Regular, Year 1). A fully passed evaluation result classifies the student as Regular. An evaluation with failed or incomplete subjects classifies the student as Irregular. Transferee students receive an in-app message to walk in to the program coordinator and are directed to the dashboard in a waiting state. At the start of every new term, all students undergo a WebView evaluation scan and standing is re-evaluated, as a student's classification may change from one semester to the next.
-4. Implement irregular student advising assistance within the mobile app dashboard, including WebView-based retake subject identification, prerequisite checks, conflict detection against published schedules, and printable advising form generation for hard copy submission to the program coordinator, who forwards it to main campus for official enrollment processing. Regular student enrollment is handled outside GRADUS through a Letter of Intent submitted via a provided Google Drive link by the institution.
+3. Build a student registration workflow where new students sign in with their institutional Google account, complete their profile, and are directed to the dashboard. Existing students are directed to the dashboard immediately upon sign-in. No classification or standing evaluation is performed during registration or dashboard entry.
+4. Implement an advising assistance feature within the mobile app dashboard, accessible to all students and recommended for those who know they are irregular. The feature includes a PSU portal WebView scan for retake subject identification, prerequisite checks, conflict detection against published schedules, and printable advising form generation for hard copy submission to the program coordinator, who forwards it to main campus for official enrollment processing.
 5. Provide a grading workflow that supports teacher encoding, status control, and posted-only student visibility.
 6. Integrate progress tracking through centralized academic records and computed grade outcomes.
 7. Automate recognition qualification checking for Dean's List and President's List based on policy criteria.
@@ -47,40 +47,46 @@ Academic policy constraints
 - Program and venue compatibility checks.
 - Draft-to-reviewed-to-published lifecycle control for official schedule release.
 
-2. Student Registration and Standing Evaluation
+2. Student Registration and Dashboard Access
 - Institutional email authentication and profile completion.
-- Registration requires students to identify as Continuing or Transferee.
-- All continuing students undergo a PSU portal evaluation scan via the mobile WebView before entering the dashboard.
-- A clean or empty evaluation result confirms the student as Fresh (Regular, Year 1). A fully passed evaluation classifies the student as Regular. An evaluation with failed or incomplete subjects classifies the student as Irregular.
-- Transferee students are shown an in-app message directing them to walk in to the program coordinator for manual subject placement and equivalency evaluation, then directed to the dashboard in a waiting state.
-- At the start of each new term, all existing students undergo a WebView evaluation scan before entering the dashboard. A fully passed evaluation confirms Regular standing, and an evaluation with failures classifies the student as Irregular. Standing is re-evaluated each term as academic outcomes may change from one semester to the next.
+- New students sign in with their PSU Google account, complete their profile, and are directed to the dashboard.
+- Existing students are directed to the dashboard immediately upon sign-in.
+- No classification or standing evaluation is performed during registration or dashboard entry.
 
 3. Advising And Enrollment Support
-- Regular students submit their Letter of Intent (LOI) through a Google Drive link provided by the institution outside GRADUS. Official enrollment is processed by main campus based on the submitted LOI.
-- Irregular students access advising features within the mobile app dashboard, including WebView-based evaluation review for retake subject identification, prerequisite checks, conflict detection against published schedules, and printable advising form generation. The form is submitted as a hard copy to the program coordinator, who forwards it to main campus for official enrollment processing.
-- Transferee students coordinate directly with the program coordinator for first-enrollment subject placement. From the following term onward, they are re-evaluated via WebView scan and reclassified as Regular or Irregular.
+- An advising assistance feature is available to all students in the mobile app dashboard. The feature is recommended for students who know they are irregular.
+- The advising feature opens the PSU portal evaluation page via WebView. The student scans their evaluation results. The system suggests retakeable back subjects first, followed by current-year subjects with satisfied prerequisites. No advance subjects are allowed.
+- The student selects subjects from the suggestions. The system checks the published schedule for time conflicts across sections.
+- If no conflicts are found, the student generates a printable advising form and submits it as a hard copy to the program coordinator, who forwards it to main campus for official enrollment processing.
 - Official enrollment finalization for all students is handled outside the system by main campus.
 - Teacher classlist import via subject-level Excel files downloaded from the PSU portal, covering all enrolled students.
 - Super Admin retains cross-department authority over scheduling and system governance decisions.
 
 4. Grading and Progress Tracking
-- Teacher grade encoding with synchronization support.
+- Teacher imports the classlist from the PSU portal via Excel. The imported file contains the list of enrolled students with no final grades.
+- Teacher encodes grade components per student inside GRADUS Desktop. Encoded grades remain in draft status and are not visible to students until posted.
+- After encoding, the teacher exports the grade sheet from GRADUS. The exported file now contains the computed final grades.
 - Centralized grade records and GWA computation for enrolled subjects.
 - Posted-only visibility in student-facing views.
 
 5. Recognition Workflow
-- Automated eligibility checks for Dean's List and President's List.
-- Policy-based generation of recognition outputs, including downloadable digital certificates, for qualified students.
+- Automated eligibility checks for Dean's List and President's List after all grades for the term are posted.
+- A student qualifies only if all four conditions are met:
+  1. No back subjects — all enrolled subjects belong to the student's current year level and current semester only. Any retake subject from a previous year level or semester disqualifies the student.
+  2. Full standard curriculum load — enrolled units must match the exact curriculum load defined for the student's current year level and semester.
+  3. All subjects passed — no FAILED, DROPPED, or INC remarks in any enrolled subject for the term.
+  4. GWA threshold met — President's List: 1.00 to 1.25, Dean's List: 1.26 to 1.75. GWA is computed as the sum of (equivalent grade multiplied by credit units) divided by total credit units.
+- If all conditions are satisfied, the system automatically records the honor, generates a downloadable digital certificate, and publishes the result. No manual application is required.
+- If any condition fails, the student is not qualified for that term.
 
 Limitations:
 1. The implementation is intended for PSU Sto. Tomas Campus and is not designed as a multi-campus platform.
 2. Scheduling logic is deterministic and rule-based; AI-based optimization is outside the scope.
-3. Regular student enrollment is handled outside GRADUS through a Letter of Intent submitted via a provided Google Drive link by the institution. Irregular student classification and advising depend on the availability of evaluation records on the PSU portal and the publication of schedules. The mobile WebView scan reads the PSU portal evaluation page to determine standing and identify retakeable subjects but does not import or store historical academic data into GRADUS. Official enrollment finalization for all students is handled outside the system by main campus.
+3. Enrollment finalization for all students is handled outside the system by main campus. The advising feature depends on the availability of evaluation records on the PSU portal and the publication of schedules. The mobile WebView scan reads the PSU portal evaluation page to identify retakeable subjects but does not import or store historical academic data into GRADUS.
 4. Semester values are limited to 1 and 2, and year levels are limited to 1 through 4.
-5. Fresh-student detection depends on the PSU portal evaluation scan returning a clean or empty result during initial registration, confirming no prior academic history at the institution.
-6. Import-dependent data quality is affected by the availability and consistency of source academic records.
-7. Recognition evaluation is term-based and does not compute cumulative multi-term institutional ranking models.
-8. Transferee students have no records on the PSU evaluation portal at the time of first enrollment. GRADUS detects the transferee selection during registration and displays an in-app message directing the student to walk in to the program coordinator for manual subject placement and equivalency evaluation. From the following term onward, transferees are re-evaluated via WebView scan and reclassified as Regular or Irregular based on scan results.
+5. Import-dependent data quality is affected by the availability and consistency of source academic records.
+6. Recognition evaluation is term-based and does not compute cumulative multi-term institutional ranking models.
+7. GRADUS does not automate equivalency evaluation for students from other institutions.
 
 Benefits/Anticipated Outcomes
 - Students: clearer advising pathways, more consistent schedule access, and reliable visibility of official posted grades and outcomes.
@@ -98,13 +104,13 @@ This project follows a mixed-methods and iterative development approach, combini
 - Translate institutional rules into explicit system requirements and decision checkpoints.
 
 2. Process Design and Rule Modeling
-- Define end-to-end flows for student registration and WebView-based standing classification, irregular student advising plan creation, transferee walk-in redirect and re-evaluation pathways, schedule publication, printable form generation, teacher classlist import, and grade visibility control.
+- Define end-to-end flows for student registration and direct dashboard access, advising plan creation via WebView scan and subject selection, schedule publication, printable advising form generation, teacher classlist import, and grade visibility control.
 - Model governance rules such as posted-only grade visibility and published-only advising plan access.
 - Produce process artifacts (flowcharts, role boundaries, and decision matrices) for implementation reference.
 
 3. System Architecture and Data Design
 - Design modular components for web-based administration and student workflows.
-- Define data structures for schedules, advising plans, teacher classlist imports, grading records, standing results, and recognition outputs.
+- Define data structures for schedules, advising plans, teacher classlist imports, grading records, and recognition outputs.
 - Apply role-based access design for super admin, teacher, and student actors.
 
 4. Development and Integration
@@ -115,7 +121,7 @@ This project follows a mixed-methods and iterative development approach, combini
 5. Testing and Validation
 - Perform functional testing for each module and integration testing across workflows.
 - Validate rule compliance for prerequisite checks, conflict detection, publication gating, advising plan generation, and grade visibility.
-- Run scenario-based tests for regular, irregular, fresh, and transferee student pathways.
+- Run scenario-based tests for student registration, advising plan generation, and enrollment support pathways.
 - Collect user feedback on clarity, speed, and reliability of process outputs.
 
 6. Evaluation and Refinement
@@ -150,7 +156,7 @@ Technology Stack Used in Each System
 - Mobile framework: React Native with Expo
 - Programming language: JavaScript
 - Integration tool: React Native WebView
-- Usage scope: automated PSU portal evaluation scan via WebView during student onboarding and each new term to classify standing as Fresh, Regular, or Irregular; irregular student advising plan drafting with retake subject identification, conflict checking, and printable advising form generation; posted grade and recognition viewing for all students
+- Usage scope: advising plan drafting via PSU portal WebView scan for retake subject identification, prerequisite checking, conflict detection against published schedules, and printable advising form generation; posted grade and recognition viewing for all students
 
 4. Backend and Data Services
 - Backend platform: Supabase
@@ -167,7 +173,7 @@ Technology Stack Used in Each System
 
 6. Core Rule and Governance Layer
 - Decision model: deterministic rule-based logic
-- Governed modules: scheduling, standing evaluation, advising eligibility and plan generation, grading status flow, recognition qualification
+- Governed modules: scheduling, advising eligibility and plan generation, grading status flow, recognition qualification
 - Compliance model: publish/post state gates, role-scoped permissions, auditable policy execution
 - AI/ML scope: not used for institutional decision execution
 
