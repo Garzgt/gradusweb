@@ -33,13 +33,16 @@ An Irregular Student is a continuing student with failed or unmet required subje
 
 1. Student signs in with school account.
 2. Profile is completed or verified.
-3. Student taps "Are you irregular?" on the dashboard.
-4. App opens PSU portal sign-in and the Evaluation page.
-5. System scans the Evaluation page and extracts eligibility.
+3. Student taps the irregular advising section on the dashboard.
+4. App opens the PSU portal evaluation page inside a built-in WebView.
+5. Student reviews their evaluation results as a reference to identify retakeable subjects.
 
-## 5. Evaluation Scan And Eligibility
+## 5. Evaluation Viewer And Eligibility Reference
 
-Color semantics from the PSU evaluation page:
+The WebView opens the official PSU portal evaluation page for the student to view.
+No data is extracted or stored in GRADUS from this page. It is a reference tool only.
+
+Color semantics on the PSU evaluation page (student reads these manually):
 
 | Color | Meaning | Eligibility effect |
 | --- | --- | --- |
@@ -48,12 +51,13 @@ Color semantics from the PSU evaluation page:
 | Black (failed/dropped) | Failed or dropped | Does not satisfy prerequisite |
 | White/default | Not credited | Does not satisfy prerequisite |
 
-Eligibility rules:
-- Prerequisites are satisfied by Blue or Yellow entries.
+After reviewing the evaluation page, the student proceeds in GRADUS to select subjects.
+GRADUS applies the following rules to the student's selections:
+- Prerequisites are satisfied by Blue or Yellow entries (student confirms based on what they saw).
 - Same-semester rule: only current-term subjects are eligible.
 - No-advance rule: future-year or future-semester subjects are excluded.
 
-System outputs:
+GRADUS outputs based on student selections:
 - back subjects (retake)
 - blocked subjects (missing prereqs)
 - eligible subjects for this term
@@ -80,7 +84,8 @@ System outputs:
 
 1. When selections are conflict-free, the app generates the advising form.
 2. Student downloads and prints the form.
-3. Student submits the hard copy directly to main campus for official classlisting.
+3. Student submits the hard copy to the program coordinator.
+4. Program coordinator forwards the form to main campus for official classlisting.
 
 ## 9. Official Classlist And Teacher Import
 
@@ -117,10 +122,10 @@ Once status returns to Regular and all honor criteria are met, recognition eligi
 - carry over to next term planning
 3. Conflict or duplicate subject detected:
 - require correction before advising form generation
-4. Evaluation scan incomplete:
-- prompt for rescan or manual verification
+4. Evaluation page not loading in WebView:
+- prompt student to retry or check internet connection
 
 ## 13. Irregular Student Summary
 
 Irregular student journey is:
-- authenticate -> profile -> irregular button -> portal evaluation scan -> eligibility + conflict-free plan -> advising form download -> submit to main campus -> teacher Excel import -> posted grade tracking -> re-evaluation toward regular standing.
+- authenticate -> profile -> advising section -> portal evaluation viewer (reference only) -> student identifies retakeable subjects -> eligibility + conflict-free plan in GRADUS -> advising form download -> submit hard copy to program coordinator -> coordinator forwards to main campus -> teacher Excel classlist import -> posted grade tracking -> re-evaluation toward regular standing.

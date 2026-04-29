@@ -68,70 +68,61 @@ prerequisite relationships
 Subject codes are normalized (e.g., CC 113(A) → CC113A) for grade matching.
 
 ============================================================
-3. ACADEMIC HISTORY MIGRATION
+3. WEBVIEW EVALUATION VIEWER (IRREGULAR STUDENTS ONLY)
 Purpose:
-To migrate existing student academic records when system is newly deployed.
+To provide irregular students a built-in reference tool for viewing their academic evaluation
+results from the official PSU portal without leaving the mobile app.
 
-PSU evaluation page color semantics (used during mobile WebView import):
-- Blue rows: credited/passed subjects.
-- Black rows: failed or dropped subjects.
-- Yellow rows: INC (Incomplete); do not block prerequisites.
-- White/default rows: not credited.
+This is a viewer only. No data is extracted, imported, or stored in GRADUS from the portal.
+The student reads their own evaluation page and uses it as a reference when selecting
+subjects for their advising plan.
 
-Process:
+PSU evaluation page color semantics (for student reference):
+- Blue rows: credited/passed subjects — satisfies prerequisites.
+- Black rows: failed or dropped subjects — does not satisfy prerequisites.
+- Yellow rows: INC (Incomplete) — satisfies prerequisites.
+- White/default rows: not credited — does not satisfy prerequisites.
 
-Student imports semester grades via mobile WebView connected to official university portal.
-Student selects semester (e.g., 2023-2024 1st Semester).
-System extracts:
-Subject Code
-Units
-Grade
-Remarks
-Backend validates:
-Subject code exists in curriculum
-Units match official curriculum
-No duplicate record
-Grade format valid
-Data stored in:
-student_subject_completions table:
-
-student_id
-subject_id
-grade
-passed (boolean)
-term_taken
-After all required semesters are imported:
-academic_history_status = complete
+How it works:
+1. Irregular student opens the mobile app and taps the advising section.
+2. App opens the PSU portal evaluation page inside a WebView.
+3. Student logs in to the portal and reviews their evaluation results.
+4. Student uses what they see to identify which subjects they need to retake.
+5. Student proceeds to select those subjects in the GRADUS advising plan interface.
+6. GRADUS applies prerequisite checks, conflict detection, and the 23-unit cap.
+7. Student generates and prints the advising form.
 
 ============================================================
-4. STANDING EVALUATION (REGULAR OR IRREGULAR OR TRANSFEREE)
-System evaluates:
+4. STANDING EVALUATION (REGULAR, IRREGULAR, FRESH, OR TRANSFEREE)
+System derives standing from the student number year prefix.
 
-IF all required lower-year subjects are passed
-standing_status = regular
-current_year_level = computed year
+Student number format: first 4 digits = enrollment year (e.g., 2023309289 = enrolled 2023).
 
-ELSE
-standing_status = irregular
-
-Regular students follow block section enrollment.
-Irregular students require subject-level enrollment.
+Classification logic:
+- FRESH: student number year matches the current term year AND it is the 1st semester.
+  No prior history exists. Proceeds directly to regular section enrollment via LOI system.
+- REGULAR: student number year matches the expected cohort year for the current term.
+  All required subjects assumed on track. Proceeds via LOI system (outside GRADUS).
+- IRREGULAR: student number year is earlier than the expected cohort year for the current term.
+  Student is behind schedule. Requires subject-level advising via GRADUS mobile app.
+- TRANSFEREE: student cannot be classified by student number year because records from
+  their previous institution or program are not available in the PSU portal.
+  System detects this and redirects the student to main campus.
 
 TRANSFEREE DETECTION:
-A transferee is a student whose academic history cannot be imported via the PSU evaluation portal.
-This includes students from other schools and students transferring from another program/department
-who have no scannable records in the PSU portal.
+A transferee is a student from another school or program whose academic history
+is not available in the PSU evaluation portal.
 
 Detection logic:
-- Student is not classified as Fresh (student number year does not match current term year, or current semester is not 1st).
-- Student attempts academic history import via mobile WebView but the PSU portal returns no evaluation records.
+- Student is not classified as Fresh.
+- Student opens the WebView evaluation viewer but the PSU portal shows no evaluation records.
 - OR student self-identifies as a transferee during profile completion.
 
 System action:
 - Set standing_status = 'transferee'
-- Set academic_history_status = 'not_applicable_transferee'
-- Display a redirect message instructing the student to contact main campus directly for subject equivalency evaluation and year-level placement.
-- Block automated advising plan generation.
+- Display a redirect message instructing the student to contact main campus directly
+  for subject equivalency evaluation and year-level placement.
+- Block advising plan generation.
 
 Main campus action (outside GRADUS):
 - Evaluate subject equivalencies from the student's previous institution or program.
@@ -169,19 +160,22 @@ Only PUBLISHED schedules can be used for enrollment.
 
 ============================================================
 6. REGULAR ENROLLMENT FLOW
+Regular students do not use GRADUS for enrollment.
+
 Steps:
+1. Student classified as regular via student number year prefix.
+2. Student submits their Letter of Intent (LOI) through a separate institutional online system outside GRADUS.
+3. Main campus processes the LOI and creates the official classlist.
+4. Teacher downloads the official classlist from the PSU portal.
+5. Teacher imports the classlist via Excel into the GRADUS Desktop app to begin grading.
 
-Student classified as regular.
-Student selects preferred section from the published schedule and generates a printable advising form.
-Student submits the printed advising form (hard copy) directly to main campus for official enrollment processing.
-Official enrollment and classlist creation are handled outside GRADUS by main campus.
-Teacher imports the official classlist via Excel to begin grading.
 Regular students:
+- Assigned to one section.
+- Enrolled in full curriculum load.
+- No cross-section mixing.
 
-Assigned to one section
-Enrolled in full curriculum load
-No cross-section mixing
-Note: Enrollment is handled entirely outside GRADUS by main campus upon receipt of the printed advising form.
+Note: GRADUS has no role in regular student enrollment. The LOI system and main campus
+handle the entire process. GRADUS involvement begins only after the teacher imports the classlist.
 ============================================================
 7. IRREGULAR ENROLLMENT FLOW
 Irregular students:
@@ -201,12 +195,14 @@ Priority A: back subjects from failed semesters (retakes) are scheduled first.
 Priority B: current-semester subjects are included only if prerequisites are satisfied.
 Same-semester policy: no advance subjects from future year levels are allowed.
 
-System generates recommended plan.
+System generates recommended plan based on student subject selections and policy checks.
 Student reviews the plan and prints the advising form.
-Student submits the printed advising form (hard copy) directly to main campus for official enrollment processing.
+Student submits the printed advising form (hard copy) to the program coordinator.
+Program coordinator forwards the form to main campus for official enrollment processing.
 Official enrollment and classlist creation are handled outside GRADUS by main campus.
 Teacher imports the official classlist via Excel to begin grading.
-Note: Enrollment is handled entirely outside GRADUS by main campus upon receipt of the printed advising form.
+Note: Enrollment is handled entirely outside GRADUS. The program coordinator is a real-world
+intermediary in the physical submission process and has no GRADUS system account.
 
 ============================================================
 8. GRADE ENCODING AND STUDENT GRADE VISIBILITY

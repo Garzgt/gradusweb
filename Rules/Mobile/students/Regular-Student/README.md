@@ -23,24 +23,19 @@ A Regular Student is a continuing student who passed all required prior subjects
 
 1. Student signs in with school account.
 2. Student profile is completed or confirmed.
-3. Student imports academic history from portal integration.
-4. System validates imported records:
-- subject code mapping
-- units match
-- grade format
-- duplicate protection
+3. System reads the first 4 digits of the student number to derive enrollment year.
+4. System compares enrollment year against the current active term year to confirm regular standing.
 
 ## 4. Standing Evaluation For Regular Status
 
-After import, system evaluates pass/fail progression.
+System derives standing from the student number year prefix. No academic history import is required.
 
 Regular result when:
-- all required lower-year subjects are passed
-- no failed required subjects
+- student number enrollment year matches the expected cohort year for the current active term
 
 System sets:
 - standing_status = regular
-- current_year_level = computed progression
+- current_year_level = computed from enrollment year and current term year
 
 ## 5. Regular Enrollment Policy (Campus Rule)
 
@@ -103,10 +98,10 @@ Automation outputs:
 
 1. Teacher import delayed:
 - student remains in waiting state until import completes
-2. Imported history incomplete:
-- standing remains unresolved until complete records are imported
+2. No active term available:
+- standing evaluation is deferred until Super Admin activates a term
 
 ## 12. Regular Student Summary
 
 Regular student journey is:
-- authenticate -> import history -> regular standing confirmed -> wait for official classlist -> teacher Excel import -> posted grade tracking -> possible recognition.
+- authenticate -> profile -> standing confirmed via student number year prefix -> wait for official classlist (LOI submitted via separate system outside GRADUS) -> teacher Excel classlist import -> posted grade tracking -> possible recognition.

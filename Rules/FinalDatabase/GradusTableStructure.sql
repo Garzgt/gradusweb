@@ -66,6 +66,39 @@ CREATE TABLE public.class_offerings (
   CONSTRAINT class_offerings_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id),
   CONSTRAINT class_offerings_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.teachers(id)
 );
+CREATE TABLE public.class_students (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  class_offering_id uuid NOT NULL,
+  student_id uuid NOT NULL,
+  source text NOT NULL DEFAULT 'classlist_import'::text CHECK (source = ANY (ARRAY['classlist_import'::text, 'manual_add'::text])),
+  import_batch_id uuid,
+  is_active boolean NOT NULL DEFAULT true,
+  removed_at timestamp with time zone,
+  remove_reason text,
+  added_at timestamp with time zone NOT NULL DEFAULT now(),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT class_students_pkey PRIMARY KEY (id),
+  CONSTRAINT class_students_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id),
+  CONSTRAINT class_students_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id)
+);
+CREATE TABLE public.classlist_import_logs (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  class_offering_id uuid NOT NULL,
+  imported_by uuid NOT NULL,
+  portal_class_id text,
+  portal_subject_code text,
+  file_name text NOT NULL,
+  student_count integer NOT NULL DEFAULT 0,
+  new_count integer NOT NULL DEFAULT 0,
+  updated_count integer NOT NULL DEFAULT 0,
+  skipped_count integer NOT NULL DEFAULT 0,
+  imported_at timestamp with time zone NOT NULL DEFAULT now(),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT classlist_import_logs_pkey PRIMARY KEY (id),
+  CONSTRAINT classlist_import_logs_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id),
+  CONSTRAINT classlist_import_logs_imported_by_fkey FOREIGN KEY (imported_by) REFERENCES public.profiles(user_id)
+);
 CREATE TABLE public.curriculum_versions (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   program_id uuid NOT NULL,
@@ -88,6 +121,7 @@ CREATE TABLE public.grade_attendance_entries (
   created_by uuid,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  meeting_number integer NOT NULL DEFAULT 1 CHECK (meeting_number >= 1),
   CONSTRAINT grade_attendance_entries_pkey PRIMARY KEY (id),
   CONSTRAINT grade_attendance_entries_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id),
   CONSTRAINT grade_attendance_entries_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
@@ -137,10 +171,25 @@ CREATE TABLE public.grade_components (
   posted_by uuid,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  recitation_transmuted numeric,
+  attendance_computed numeric,
   CONSTRAINT grade_components_pkey PRIMARY KEY (id),
   CONSTRAINT grade_components_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id),
   CONSTRAINT grade_components_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
   CONSTRAINT grade_components_posted_by_fkey FOREIGN KEY (posted_by) REFERENCES public.profiles(user_id)
+);
+CREATE TABLE public.grade_export_logs (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  class_offering_id uuid NOT NULL,
+  export_type text NOT NULL CHECK (export_type = ANY (ARRAY['midterm'::text, 'final'::text])),
+  exported_by uuid NOT NULL,
+  file_name text NOT NULL,
+  student_count integer NOT NULL DEFAULT 0,
+  exported_at timestamp with time zone NOT NULL DEFAULT now(),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT grade_export_logs_pkey PRIMARY KEY (id),
+  CONSTRAINT grade_export_logs_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id),
+  CONSTRAINT grade_export_logs_exported_by_fkey FOREIGN KEY (exported_by) REFERENCES public.profiles(user_id)
 );
 CREATE TABLE public.grade_sheet_settings (
   class_offering_id uuid NOT NULL,
@@ -162,6 +211,12 @@ CREATE TABLE public.grade_sheet_settings (
   locked_by uuid,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  portal_class_id text,
+  portal_subject_code text,
+  exam_date_midterm date,
+  exam_date_final date,
+  total_meetings_midterm integer NOT NULL DEFAULT 0 CHECK (total_meetings_midterm >= 0),
+  total_meetings_final integer NOT NULL DEFAULT 0 CHECK (total_meetings_final >= 0),
   CONSTRAINT grade_sheet_settings_pkey PRIMARY KEY (class_offering_id),
   CONSTRAINT grade_sheet_settings_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id),
   CONSTRAINT grade_sheet_settings_locked_by_fkey FOREIGN KEY (locked_by) REFERENCES public.profiles(user_id)
@@ -177,7 +232,7 @@ CREATE TABLE public.grades (
   incentive_points numeric NOT NULL DEFAULT 0,
   final_points numeric,
   equivalent_grade numeric,
-  remarks text,
+  remarks text CHECK (remarks IS NULL OR (remarks = ANY (ARRAY['PASSED'::text, 'FAILED'::text, 'DROPPED'::text, 'INC'::text]))),
   status USER-DEFINED NOT NULL DEFAULT 'draft'::grade_status,
   posted_at timestamp with time zone,
   posted_by uuid,
@@ -187,6 +242,21 @@ CREATE TABLE public.grades (
   CONSTRAINT grades_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id),
   CONSTRAINT grades_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
   CONSTRAINT grades_posted_by_fkey FOREIGN KEY (posted_by) REFERENCES public.profiles(user_id)
+);
+CREATE TABLE public.irregular_advising_plans (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  student_id uuid NOT NULL,
+  term_id uuid NOT NULL,
+  selected_subjects jsonb NOT NULL DEFAULT '[]'::jsonb,
+  has_conflicts boolean NOT NULL DEFAULT false,
+  form_generated_at timestamp with time zone,
+  form_url text,
+  status text NOT NULL DEFAULT 'draft'::text CHECK (status = ANY (ARRAY['draft'::text, 'form_generated'::text, 'submitted'::text])),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT irregular_advising_plans_pkey PRIMARY KEY (id),
+  CONSTRAINT irregular_advising_plans_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
+  CONSTRAINT irregular_advising_plans_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id)
 );
 CREATE TABLE public.media_uploads (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -400,10 +470,12 @@ CREATE TABLE public.student_subject_completions (
   remarks text,
   passed boolean NOT NULL,
   units numeric,
-  imported_at timestamp with time zone NOT NULL DEFAULT now(),
+  recorded_at timestamp with time zone NOT NULL DEFAULT now(),
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  term_id uuid,
   CONSTRAINT student_subject_completions_pkey PRIMARY KEY (id),
+  CONSTRAINT student_subject_completions_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
   CONSTRAINT student_subject_completions_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
   CONSTRAINT student_subject_completions_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id)
 );
@@ -411,7 +483,7 @@ CREATE TABLE public.students (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   user_id uuid UNIQUE,
   student_number text NOT NULL UNIQUE,
-  email text NOT NULL UNIQUE CHECK (lower(email) ~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$'::text),
+  email text UNIQUE CHECK (lower(email) ~ '^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$'::text),
   first_name text NOT NULL,
   middle_name text,
   last_name text NOT NULL,
@@ -419,11 +491,12 @@ CREATE TABLE public.students (
   program_id uuid NOT NULL,
   student_type USER-DEFINED,
   standing_status USER-DEFINED,
-  academic_history_status USER-DEFINED,
   current_year_level integer CHECK (current_year_level >= 1 AND current_year_level <= 4),
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  sex text CHECK (sex IS NULL OR (sex = ANY (ARRAY['F'::text, 'M'::text]))),
+  import_source text NOT NULL DEFAULT 'self_registered'::text CHECK (import_source = ANY (ARRAY['self_registered'::text, 'classlist_import'::text, 'manual_add'::text])),
   CONSTRAINT students_pkey PRIMARY KEY (id),
   CONSTRAINT students_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(user_id),
   CONSTRAINT students_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id)

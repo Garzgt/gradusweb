@@ -167,7 +167,7 @@ Typical alerts:
 - deadline reminders
 - roster changes
 - posting confirmations
-- correction requests from Program Coordinator
+- correction flags from Super Admin (if applicable)
 
 ### 2.9 Reports and Exports
 
@@ -206,7 +206,7 @@ Expected behavior:
 
 1. Teacher sees only own assigned classes and records.
 2. Teacher cannot access global admin modules (term activation, scheduling publish, role management).
-3. Teacher cannot approve LOI or irregular enrollment plans.
+3. Teacher cannot publish schedules or manage student enrollment.
 4. Student-visible data must come from posted grade status only.
 5. Teacher can edit grade percentages only in Grading Settings, with policy-based lock controls.
 

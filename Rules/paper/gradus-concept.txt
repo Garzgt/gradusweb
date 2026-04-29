@@ -8,7 +8,7 @@ Academic operations at Pampanga State University - Sto. Tomas Campus involve man
 
 In schedule preparation, administrators must manually align teacher assignments, room constraints, section demand, and time-slot availability. This setup can produce overlapping teacher loads, room conflicts, and repeated revisions before final release. When schedule publication is delayed or unstable, advising and class operations are affected immediately.
 
-Advising workflows are also complex, especially for irregular students. Their evaluation requires checking prerequisites, curriculum progression, retake conditions, section availability, and time conflicts across offerings. The student app produces a draft advising plan and a printable advising form that the student submits physically to main campus for official enrollment processing. Without a governed platform, this process becomes repetitive, heavily dependent on manual validation, and vulnerable to inconsistent decisions.
+Advising workflows are also complex, especially for irregular students. Their evaluation requires checking prerequisites, curriculum progression, retake conditions, section availability, and time conflicts across offerings. Without a governed platform, students must submit their advising forms physically to the program coordinator, who then forwards them to main campus for official enrollment processing. This process becomes repetitive, heavily dependent on manual validation, and vulnerable to inconsistent decisions.
 
 On the grading side, teachers may compute grades correctly in spreadsheets, but governance issues remain when grade status transitions, student visibility rules, and compliance checks are not managed in one system. Academic recognition adds another layer of complexity because regular standing, full load, and grade thresholds must be validated consistently and fairly.
 
@@ -26,9 +26,9 @@ To develop and evaluate a rule-based academic governance platform that integrate
 Specific Objectives:
 1. Develop a deterministic scheduling workflow that prevents teacher, section, and venue conflicts before publication.
 2. Implement role-based access and institutional authentication controls for secure academic transactions.
-3. Build a standing evaluation workflow that classifies students as regular, irregular, or fresh based on defined institutional rules.
-4. Implement advising plan generation and printable advising forms using published schedules and policy limits.
-5. Implement irregular advising assistance using prerequisite checks, retake rules, conflict detection, and a 23-unit load cap, producing a printable advising form for physical submission to main campus and supporting teacher classlist import for grading.
+3. Build a standing evaluation workflow that classifies students as regular, irregular, fresh, or transferee based on defined institutional rules, with a system-directed redirect for transferee cases to main campus for manual placement and equivalency evaluation.
+4. Implement irregular student advising plan generation and printable advising form output using published schedules and policy limits. Regular student enrollment is supported through published schedule visibility only, with actual enrollment handled via a separate institutional LOI system.
+5. Implement irregular student advising assistance using a mobile WebView evaluation viewer connected to the PSU portal as reference, prerequisite checks, retake rules, conflict detection against published schedules, and a 23-unit load cap, producing a printable advising form for hard copy submission to the program coordinator, who forwards it to main campus for official enrollment processing. Regular student enrollment is handled through a separate institutional LOI system outside GRADUS.
 6. Provide a grading workflow that supports teacher encoding, status control, and posted-only student visibility.
 7. Integrate progress tracking through centralized academic records and computed grade outcomes.
 8. Automate recognition qualification checking for Dean's List and President's List based on policy criteria.
@@ -50,17 +50,17 @@ Academic policy constraints
 
 2. Student Onboarding and Standing Evaluation
 - Institutional email authentication and profile completion.
-- Academic history migration support for continuing students via mobile WebView connected to the official university portal.
-- Rule-based classification into regular or irregular standing.
+- Mobile WebView evaluation viewer for irregular students, allowing them to access and review their academic evaluation results directly from the official university portal within the app as a reference for identifying subjects available for retake.
+- Rule-based classification into regular, irregular, fresh, or transferee standing.
 - Fresh-student auto-classification for first-year, first-semester cases under defined conditions.
 - Transferee detection for students whose academic history is not available in the PSU evaluation portal, with a system notification directing the student to contact main campus directly for manual placement and equivalency evaluation.
 
 3. Advising And Enrollment Support
-- Student advising plan generation with prerequisite checks, retake rules, conflict detection, and a maximum load of 23 units per semester.
-- Printable advising form generated by the student app and submitted as a hard copy to main campus for official enrollment processing.
-- Official enrollment finalization is handled outside the system by main campus.
-- Teacher classlist import via subject-level Excel files for grading.
-- Cross-section subject assignment for irregular students when allowed by policy.
+- Regular students submit their Letter of Intent (LOI) through a separate institutional online system outside GRADUS. Official enrollment is processed by main campus based on the submitted LOI. GRADUS is not involved in regular student enrollment.
+- Irregular student advising plan generation using the mobile WebView evaluation viewer as reference, with prerequisite checks, retake rules, conflict detection against published schedules, and a maximum load of 23 units per semester.
+- Printable advising form generated by the irregular student app and submitted as a hard copy to the program coordinator, who forwards it to main campus for official enrollment processing.
+- Official enrollment finalization for all students is handled outside the system by main campus.
+- Teacher classlist import via subject-level Excel files downloaded from the PSU portal, covering both regular and irregular enrolled students.
 - Super Admin retains cross-department authority over scheduling and system governance decisions.
 
 4. Grading and Progress Tracking
@@ -75,7 +75,7 @@ Academic policy constraints
 Limitations:
 1. The implementation is intended for PSU Sto. Tomas Campus and is not designed as a multi-campus platform.
 2. Scheduling logic is deterministic and rule-based; AI-based optimization is outside the scope.
-3. Advising plan generation depends on published schedules; official enrollment finalization is handled outside the system by main campus and is not managed inside GRADUS.
+3. Regular student enrollment is handled through a separate institutional LOI system outside GRADUS. Irregular student advising plan generation depends on published schedules and the student's own review of their evaluation results via the built-in WebView viewer. The WebView is a reference tool only and does not import or store data from the portal into GRADUS. Official enrollment finalization for all students is handled outside the system by main campus and is not managed inside GRADUS.
 4. Semester values are limited to 1 and 2, and year levels are limited to 1 through 4.
 5. Fresh-student detection is constrained by defined year-level and term conditions.
 6. Import-dependent data quality is affected by the availability and consistency of source academic records.
@@ -98,7 +98,7 @@ This project follows a mixed-methods and iterative development approach, combini
 - Translate institutional rules into explicit system requirements and decision checkpoints.
 
 2. Process Design and Rule Modeling
-- Define end-to-end flows for advising plan creation (regular and irregular), schedule publication, printable form generation, teacher classlist import, and grade visibility control.
+- Define end-to-end flows for irregular student advising plan creation, fresh and transferee student detection and redirect pathways, schedule publication, printable form generation, teacher classlist import, and grade visibility control.
 - Model governance rules such as posted-only grade visibility and published-only advising plan access.
 - Produce process artifacts (flowcharts, role boundaries, and decision matrices) for implementation reference.
 
@@ -114,8 +114,8 @@ This project follows a mixed-methods and iterative development approach, combini
 
 5. Testing and Validation
 - Perform functional testing for each module and integration testing across workflows.
-- Validate rule compliance for prerequisite checks, conflict detection, publication gating, advising plan review, and grade visibility.
-- Run scenario-based tests for regular, irregular, and fresh-student pathways.
+- Validate rule compliance for prerequisite checks, conflict detection, publication gating, advising plan generation, and grade visibility.
+- Run scenario-based tests for regular, irregular, fresh, and transferee student pathways.
 - Collect user feedback on clarity, speed, and reliability of process outputs.
 
 6. Evaluation and Refinement
@@ -132,7 +132,7 @@ Proponents:
 
 Technology Stack Used in Each System
 1. Web System (Student and Super Admin Portal)
-- Programming languages: JavaScript, SQL
+- Programming languages: TypeScript, JavaScript, SQL
 - Frontend framework: Next.js 16.2.4 (App Router) with React 19.2.4
 - API framework: Next.js Route Handlers (API routes)
 - Styling stack: CSS Modules (primary), Tailwind CSS 4, PostCSS
@@ -144,12 +144,13 @@ Technology Stack Used in Each System
 - Programming language: JavaScript
 - Data behavior: offline-first grade encoding with online sync
 - Integration behavior: student view updates only after sync and posted status
+- Excel processing: xlsx library for PSU portal classlist import and grade sheet export
 
 3. Mobile System (Student App)
 - Mobile framework: React Native with Expo
 - Programming language: JavaScript
 - Integration tool: React Native WebView
-- Usage scope: advising plan draft and printable form, plus academic history import workflows connected to official university portal pages
+- Usage scope: irregular student advising plan draft and printable advising form generation using the built-in WebView evaluation viewer connected to the official university portal as reference; posted grade and recognition viewing for all students
 
 4. Backend and Data Services
 - Backend platform: Supabase

@@ -257,12 +257,12 @@ student-app/
     |   |   |   `-- UnitCapMeter.styles.js
     |   |   |-- services/
     |   |   |   |-- portalAuthService.js
-    |   |   |   |-- evaluationScanService.js
+    |   |   |   |-- evaluationViewerService.js
     |   |   |   |-- irregularPlanService.js
     |   |   |   |-- irregularValidationService.js
     |   |   |   `-- noAdvanceRuleService.js
-    |   |   |-- EvaluationScan.jsx
-    |   |   |-- EvaluationScan.styles.js
+    |   |   |-- EvaluationViewer.jsx
+    |   |   |-- EvaluationViewer.styles.js
     |   |   |-- BuildIrregularPlan.jsx
     |   |   |-- BuildIrregularPlan.styles.js
     |   |   |-- AdvisingFormPreview.jsx
@@ -405,7 +405,7 @@ student-app/
 
 1. Authentication and profile setup
 2. Fresh, regular, and irregular student flows
-3. PSU evaluation scan and subject eligibility mapping
+3. PSU evaluation viewer (reference only) and irregular subject eligibility mapping
 4. Irregular planning with no-advance rule and conflict checks
 5. Advising form generation and download
 6. Enrollment status and enrolled subjects view
