@@ -68,66 +68,86 @@ prerequisite relationships
 Subject codes are normalized (e.g., CC 113(A) → CC113A) for grade matching.
 
 ============================================================
-3. WEBVIEW EVALUATION VIEWER (IRREGULAR STUDENTS ONLY)
+3. WEBVIEW EVALUATION SCAN (ALL CONTINUING STUDENTS)
 Purpose:
-To provide irregular students a built-in reference tool for viewing their academic evaluation
-results from the official PSU portal without leaving the mobile app.
+To scan the PSU portal evaluation page via the mobile app WebView for all continuing students
+during registration and at the start of each new term to determine or re-evaluate their standing.
 
-This is a viewer only. No data is extracted, imported, or stored in GRADUS from the portal.
-The student reads their own evaluation page and uses it as a reference when selecting
-subjects for their advising plan.
+All continuing students (including fresh, regular, irregular, and transferees from their second
+term onward) scan the PSU portal evaluation page before entering the dashboard each term.
 
-PSU evaluation page color semantics (for student reference):
+Scan result classification:
+- Empty or clean result (no records) → student_type = fresh, standing_status = regular, year_level = 1
+- All subjects passed or credited → standing_status = regular
+- Has failed or incomplete subjects → standing_status = irregular
+
+PSU evaluation page color semantics (student reads these during scan):
 - Blue rows: credited/passed subjects — satisfies prerequisites.
 - Black rows: failed or dropped subjects — does not satisfy prerequisites.
 - Yellow rows: INC (Incomplete) — satisfies prerequisites.
 - White/default rows: not credited — does not satisfy prerequisites.
 
-How it works:
-1. Irregular student opens the mobile app and taps the advising section.
+How it works (initial registration):
+1. Student selects Continuing during registration.
 2. App opens the PSU portal evaluation page inside a WebView.
-3. Student logs in to the portal and reviews their evaluation results.
-4. Student uses what they see to identify which subjects they need to retake.
-5. Student proceeds to select those subjects in the GRADUS advising plan interface.
-6. GRADUS applies prerequisite checks, conflict detection, and the 23-unit cap.
-7. Student generates and prints the advising form.
+3. Student scans their evaluation results.
+4. System classifies as Fresh, Regular, or Irregular based on scan result.
+5. Student is directed to the dashboard.
+
+How it works (each new term — existing students):
+1. System detects no standing_evaluations record for the current active term.
+2. App prompts the student to scan the PSU portal evaluation via WebView.
+3. Scan reflects updated grades from the completed semester.
+4. System re-evaluates standing and writes a new standing_evaluations record.
+5. Student proceeds to their appropriate enrollment path.
+
+For irregular students in the advising dashboard:
+1. Student reopens the WebView evaluation viewer in the advising section.
+2. Student uses the evaluation to identify retakeable subjects.
+3. Student proceeds to select subjects in the GRADUS advising plan interface.
+4. GRADUS applies prerequisite checks and conflict detection.
+5. Student generates and prints the advising form.
 
 ============================================================
 4. STANDING EVALUATION (REGULAR, IRREGULAR, FRESH, OR TRANSFEREE)
-System derives standing from the student number year prefix.
-
-Student number format: first 4 digits = enrollment year (e.g., 2023309289 = enrolled 2023).
+System derives standing from the WebView evaluation scan result for all continuing students.
 
 Classification logic:
-- FRESH: student number year matches the current term year AND it is the 1st semester.
-  No prior history exists. Proceeds directly to regular section enrollment via LOI system.
-- REGULAR: student number year matches the expected cohort year for the current term.
-  All required subjects assumed on track. Proceeds via LOI system (outside GRADUS).
-- IRREGULAR: student number year is earlier than the expected cohort year for the current term.
-  Student is behind schedule. Requires subject-level advising via GRADUS mobile app.
-- TRANSFEREE: student cannot be classified by student number year because records from
-  their previous institution or program are not available in the PSU portal.
-  System detects this and redirects the student to main campus.
+- FRESH: student selects Continuing during registration AND WebView scan returns a clean or
+  empty result — no academic records found. Confirmed as first-year, first-semester student.
+  standing_status = regular, current_year_level = 1.
+  Proceeds via LOI submission through Google Drive link provided by the institution.
+- REGULAR: WebView scan shows all required subjects passed or credited with no failures.
+  standing_status = regular.
+  Proceeds via LOI submission through Google Drive link provided by the institution.
+- IRREGULAR: WebView scan shows at least one failed or unmet required subject.
+  standing_status = irregular.
+  Requires subject-level advising via GRADUS mobile app dashboard.
+- TRANSFEREE: student selects Transferee during registration. Records from their previous
+  institution are not available in the PSU portal at the time of first enrollment.
+  System displays an in-app message directing the student to walk in to the program coordinator.
 
 TRANSFEREE DETECTION:
 A transferee is a student from another school or program whose academic history
-is not available in the PSU evaluation portal.
+is not yet available in the PSU evaluation portal.
 
-Detection logic:
-- Student is not classified as Fresh.
-- Student opens the WebView evaluation viewer but the PSU portal shows no evaluation records.
-- OR student self-identifies as a transferee during profile completion.
+Detection: student self-selects Transferee during registration.
 
 System action:
-- Set standing_status = 'transferee'
-- Display a redirect message instructing the student to contact main campus directly
-  for subject equivalency evaluation and year-level placement.
-- Block advising plan generation.
+- Set student_type = 'transferee'
+- Display an in-app message directing the student to walk in to the program coordinator
+  for manual subject placement and equivalency evaluation.
+- Direct student to dashboard in waiting state.
 
-Main campus action (outside GRADUS):
-- Evaluate subject equivalencies from the student's previous institution or program.
+Program coordinator action (outside GRADUS):
+- Review subject equivalencies from the student's previous institution.
 - Determine appropriate year level placement.
-- Process official enrollment.
+- Forward to main campus for official enrollment processing.
+
+Re-evaluation each new term:
+- At the start of each new term, transferees undergo a WebView evaluation scan.
+- If records are now available and all passed → reclassified as Regular.
+- If records show failures → reclassified as Irregular.
 
 Note: GRADUS does not automate equivalency evaluation. Its role is detection and redirect only.
 
@@ -163,8 +183,8 @@ Only PUBLISHED schedules can be used for enrollment.
 Regular students do not use GRADUS for enrollment.
 
 Steps:
-1. Student classified as regular via student number year prefix.
-2. Student submits their Letter of Intent (LOI) through a separate institutional online system outside GRADUS.
+1. Student classified as regular via WebView evaluation scan.
+2. Student submits their Letter of Intent (LOI) through a Google Drive link provided by the institution outside GRADUS.
 3. Main campus processes the LOI and creates the official classlist.
 4. Teacher downloads the official classlist from the PSU portal.
 5. Teacher imports the classlist via Excel into the GRADUS Desktop app to begin grading.
@@ -188,7 +208,6 @@ Back subjects eligible for retake
 Current semester subjects with satisfied prerequisites
 No advance subjects allowed (e.g., no early 4th-year subjects while enrolled in 3rd year)
 Time conflicts
-Maximum unit load: 23 units per semester (enforced cap)
 
 Subject selection priority order:
 Priority A: back subjects from failed semesters (retakes) are scheduled first.

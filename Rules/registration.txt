@@ -1,3 +1,17 @@
+⚠️  LEGACY DOCUMENT — DO NOT USE AS REFERENCE
+This file describes an earlier system design that is no longer valid.
+It references in-system LOI submission, in-system enrollment, program coordinator
+as a GRADUS system user, academic history import via WebView migration, and a
+23-unit cap — all of which have been removed or redesigned.
+
+Refer to the following current documents instead:
+- Rules/gradus_info.txt
+- Rules/paper/gradus-concept.txt
+- Rules/Mobile/students/Fresh-Student/README.md
+- Rules/Mobile/students/Regular-Student/README.md
+- Rules/Mobile/students/Irregular-Student/README.md
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 ╔══════════════════════════════════════════════════════════════════════════════════╗
 ║                                                                                  ║
 ║                         GRADUS STUDENT ENROLLMENT SYSTEM                         ║

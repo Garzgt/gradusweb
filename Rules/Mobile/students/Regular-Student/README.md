@@ -13,7 +13,7 @@ A Regular Student is a continuing student who passed all required prior subjects
 
 ## 2. Core Characteristics
 
-- Standing status is Regular after evaluation.
+- Standing status is Regular after WebView evaluation scan.
 - Uses fixed section enrollment.
 - Enrolled in full curriculum load for chosen section.
 - No subject-by-subject cross-section selection in normal flow.
@@ -23,23 +23,25 @@ A Regular Student is a continuing student who passed all required prior subjects
 
 1. Student signs in with school account.
 2. Student profile is completed or confirmed.
-3. System reads the first 4 digits of the student number to derive enrollment year.
-4. System compares enrollment year against the current active term year to confirm regular standing.
+3. Student selects registration type: Continuing.
+4. App opens PSU portal evaluation page inside WebView.
+5. Student scans their evaluation — all subjects show as passed or credited.
+6. System classifies student as Regular.
 
 ## 4. Standing Evaluation For Regular Status
 
-System derives standing from the student number year prefix. No academic history import is required.
+System determines Regular standing from the WebView evaluation scan result.
 
 Regular result when:
-- student number enrollment year matches the expected cohort year for the current active term
+- PSU portal evaluation scan shows all required subjects passed or credited with no failures.
 
 System sets:
 - standing_status = regular
-- current_year_level = computed from enrollment year and current term year
+- current_year_level = computed from completed curriculum records
 
 ## 5. Regular Enrollment Policy (Campus Rule)
 
-- Regular students do not submit LOI in the app.
+- Regular students submit their Letter of Intent (LOI) through a Google Drive link provided by the institution outside GRADUS.
 - Enrollment appears only after the official classlist is published and a teacher imports the Excel file.
 - The app shows enrolled subjects after the teacher import is complete.
 
@@ -61,13 +63,14 @@ Regular student sees:
 - no draft visibility
 - realtime updates after teacher sync and posting
 
-## 8. End-Of-Term Evaluation
+## 8. End-Of-Term Re-Evaluation
 
-1. Final grades are finalized for enrolled subjects.
-2. GWA is computed from enrolled load.
-3. Standing may be re-evaluated for next term.
-
-If failures occur, next-term classification may become Irregular.
+At the start of each new term:
+1. App prompts the student to scan the PSU portal evaluation via WebView.
+2. Scan reflects grades from the just-completed semester.
+3. If all subjects still passed → standing remains Regular.
+4. If failures exist → standing becomes Irregular.
+5. New standing_evaluations record is written for the new term.
 
 ## 9. Recognition Path For Regular Students
 
@@ -100,8 +103,10 @@ Automation outputs:
 - student remains in waiting state until import completes
 2. No active term available:
 - standing evaluation is deferred until Super Admin activates a term
+3. WebView evaluation page not loading:
+- prompt student to retry or check internet connection
 
 ## 12. Regular Student Summary
 
 Regular student journey is:
-- authenticate -> profile -> standing confirmed via student number year prefix -> wait for official classlist (LOI submitted via separate system outside GRADUS) -> teacher Excel classlist import -> posted grade tracking -> possible recognition.
+- authenticate -> profile -> select Continuing -> WebView scan shows all passed -> Regular standing confirmed -> submit LOI via Google Drive link -> teacher Excel classlist import -> posted grade tracking -> end-of-term re-scan -> possible reclassification -> possible recognition.
