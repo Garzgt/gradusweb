@@ -90,6 +90,8 @@
   background: #f7f9fc;
   white-space: nowrap;
   flex-shrink: 0;
+  cursor: pointer;
+  font-family: inherit;
   transition: background 80ms ease, color 80ms ease;
 }
 

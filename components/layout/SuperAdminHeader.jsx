@@ -53,7 +53,6 @@ export default function SuperAdminHeader({
               alt="GRADUS"
               className={styles.logoImage}
             />
-            <span className={styles.brandName}>Gradus</span>
             <span className={styles.brandDivider} aria-hidden="true" />
             <span className={styles.brandSub}>Super Admin</span>
           </Link>

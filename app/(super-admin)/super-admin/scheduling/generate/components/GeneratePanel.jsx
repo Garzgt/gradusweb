@@ -95,6 +95,7 @@ export default function GeneratePanel({
   notes,
   selectedProgram,
   selectedSection,
+  onBack,
 }) {
   /* Auto-resume if latest log is still in-flight */
   const [activeJob, setActiveJob] = useState(() => {
@@ -225,9 +226,15 @@ export default function GeneratePanel({
             )}
           </div>
         </div>
-        <Link href="/super-admin/scheduling/setup" className={styles.backLink}>
-          ← Back to Setup
-        </Link>
+        {onBack ? (
+          <button type="button" onClick={onBack} className={styles.backLink}>
+            ← Back to Setup
+          </button>
+        ) : (
+          <Link href="/super-admin/scheduling/setup" className={styles.backLink}>
+            ← Back to Setup
+          </Link>
+        )}
       </div>
 
       {/* ── Stepper ── */}

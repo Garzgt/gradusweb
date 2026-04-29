@@ -70,7 +70,7 @@ export const SUPER_ADMIN_NAVIGATION = [
     icon: "scheduling",
     children: [
       { key: "setup", label: "Setup", href: "/super-admin/scheduling/setup" },
-      { key: "generate", label: "Generate", href: "/super-admin/scheduling/generate" },
+      { key: "generate", label: "Generate", href: "/super-admin/scheduling/setup", matchHref: "/super-admin/scheduling/generate" },
       { key: "manage", label: "Manage", href: "/super-admin/scheduling/manage" },
       { key: "conflicts", label: "Conflicts", href: "/super-admin/scheduling/conflicts" },
       { key: "publish", label: "Publish", href: "/super-admin/scheduling/publish" },
@@ -185,7 +185,7 @@ export function isPathActive(pathname, href) {
 
 export function isNavItemActive(pathname, item) {
   if (isPathActive(pathname, item.href)) return true;
-  return (item.children ?? []).some((child) => isPathActive(pathname, child.href));
+  return (item.children ?? []).some((child) => isPathActive(pathname, child.matchHref ?? child.href));
 }
 
 export function getActiveSuperAdminTrail(pathname) {
@@ -193,12 +193,14 @@ export function getActiveSuperAdminTrail(pathname) {
     for (const child of item.children ?? []) {
       // Check submenu links first so child pages render Home > Parent > Child.
       // Skip aliases that point to the same href as the parent item.
-      if (child.href !== item.href && isPathActive(pathname, child.href)) {
+      // Use matchHref for active detection when the nav link redirects elsewhere.
+      const activeHref = child.matchHref ?? child.href;
+      if (activeHref !== item.href && isPathActive(pathname, activeHref)) {
         return {
           section: item.label,
           sectionHref: item.href,
           current: child.label,
-          currentHref: child.href,
+          currentHref: activeHref,
         };
       }
     }

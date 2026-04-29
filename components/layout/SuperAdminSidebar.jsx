@@ -280,7 +280,7 @@ export default function SuperAdminSidebar({
                 {hasChildren && isExpanded ? (
                   <ul className={styles.subList} role="list">
                     {item.children.map((child) => {
-                      const childActive = isPathActive(pathname, child.href);
+                      const childActive = isPathActive(pathname, child.matchHref ?? child.href);
                       return (
                         <li key={child.key}>
                           <Link
