@@ -26,6 +26,56 @@ function formatSeverity(severity) {
   return `S${value} Low`;
 }
 
+function formatTeacherBlockReasons(counts) {
+  const reasons = counts?.teacher_block_reasons ?? null;
+  if (!reasons) return null;
+
+  const entries = Object.entries(reasons).filter(([, value]) => Number(value) > 0);
+  if (entries.length === 0) return null;
+
+  return entries.map(([key, value]) => `${key}=${value}`).join(', ');
+}
+
+function formatSlotCounts(counts) {
+  if (!counts) return null;
+  const base = `slots section=${counts.section_slots}, teacher=${counts.teacher_slots}, venue=${counts.venue_slots}; days section=${counts.section_days}, teacher=${counts.teacher_days}, venue=${counts.venue_days}`;
+  const teacherMetaParts = [];
+  if (Number.isFinite(counts.assigned_teachers)) teacherMetaParts.push(`assigned=${counts.assigned_teachers}`);
+  if (Number.isFinite(counts.qualified_teachers)) teacherMetaParts.push(`active=${counts.qualified_teachers}`);
+  const teacherMeta = teacherMetaParts.length > 0 ? `; teachers ${teacherMetaParts.join(', ')}` : '';
+  const blockers = formatTeacherBlockReasons(counts);
+  const blockerText = blockers ? `; blockers ${blockers}` : '';
+  return `${base}${teacherMeta}${blockerText}`;
+}
+
+function formatSlotDiagnosticsLines(diagnostics) {
+  if (!diagnostics) return [];
+
+  if (diagnostics.pattern === 'flexible') {
+    return [
+      `     Diagnostics (3h): ${formatSlotCounts(diagnostics.slot_counts_3h)}`,
+      `     Diagnostics (1.5h): ${formatSlotCounts(diagnostics.slot_counts_1_5h)}`,
+    ];
+  }
+
+  const duration = diagnostics.duration_hours ? `${diagnostics.duration_hours}h` : diagnostics.pattern;
+  return [`     Diagnostics (${duration}): ${formatSlotCounts(diagnostics.slot_counts)}`];
+}
+
+function formatSlotDiagnosticsSummary(diagnostics) {
+  if (!diagnostics) return null;
+
+  if (diagnostics.pattern === 'flexible') {
+    const three = formatSlotCounts(diagnostics.slot_counts_3h);
+    const split = formatSlotCounts(diagnostics.slot_counts_1_5h);
+    return `3h { ${three} } | 1.5h { ${split} }`;
+  }
+
+  const duration = diagnostics.duration_hours ? `${diagnostics.duration_hours}h` : diagnostics.pattern;
+  const single = formatSlotCounts(diagnostics.slot_counts);
+  return `${duration} { ${single} }`;
+}
+
 const SCOPE_LABEL = { full: 'Full Schedule', per_program: 'By Program', per_section: 'By Section', whole_term: 'Whole Term', program: 'By Program', single_section: 'By Section' };
 const MODE_LABEL  = { full: 'Full Regeneration', scoped: 'Scoped Run', targeted: 'Targeted Correction', full_regeneration: 'Full Regeneration', replace_section: 'Replace Section', generate_unscheduled: 'Generate Unscheduled' };
 
@@ -173,6 +223,8 @@ function buildAIDiagnosticReport(job) {
         const yl = item.year_level != null ? ` (Yr${item.year_level} Sem${item.semester ?? '?'})` : '';
         s(`  ${i + 1}. ${prog}${item.section_code} | ${item.subject_code}${title}${yl}`);
         s(`     Reason: ${item.reason}`);
+        const diagLines = formatSlotDiagnosticsLines(item.diagnostics);
+        diagLines.forEach((line) => s(line));
       });
       if ((unschNotes.details_truncated ?? 0) > 0) {
         s(`  ... +${unschNotes.details_truncated} more not shown`);
@@ -414,6 +466,11 @@ export default function GenerationSummary({ job }) {
                           {item.subject_title ? ` (${item.subject_title})` : ""}
                         </p>
                         <p className={styles.notesDetailReason}>{item.reason}</p>
+                        {formatSlotDiagnosticsSummary(item.diagnostics) ? (
+                          <p className={styles.notesDetailReason}>
+                            Diagnostics: {formatSlotDiagnosticsSummary(item.diagnostics)}
+                          </p>
+                        ) : null}
                       </div>
                     ))}
                     {unscheduledNotes.details_truncated > 0 ? (
