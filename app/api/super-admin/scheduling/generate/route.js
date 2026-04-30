@@ -2,6 +2,20 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { runScheduleGeneration } from "../../../../../lib/scheduling/engine";
 
+const ALLOWED_STRATEGIES = new Set([
+  "auto_best",
+  "day_cap_tightest_first",
+  "session_density_first",
+  "bottleneck_rescue",
+  "venue_pressure_constraints",
+  "year_desc_constraints",
+  "constraints_only",
+  "constraints_reverse_subjects",
+  "year_asc_constraints",
+  "year_asc_reverse_subjects",
+  "year_desc_reverse_subjects",
+]);
+
 export async function GET() {
   return NextResponse.json({ message: "Use POST to run generation" }, { status: 405 });
 }
@@ -48,9 +62,13 @@ export async function POST(request) {
       preCheck.scope === "single_section"
         ? payloadSectionId || null
         : null;
-    const strategy =
+    const strategyCandidate =
       typeof payloadStrategy === "string" && payloadStrategy.trim().length > 0
         ? payloadStrategy.trim()
+        : null;
+    const strategy =
+      strategyCandidate && ALLOWED_STRATEGIES.has(strategyCandidate)
+        ? strategyCandidate
         : "auto_best";
 
     if (preCheck.scope === "single_section" && !sectionId) {
@@ -95,6 +113,7 @@ export async function POST(request) {
         status      : "completed",
         finished_at : new Date().toISOString(),
         summary,
+        strategy,
       })
       .eq("id", logId);
 

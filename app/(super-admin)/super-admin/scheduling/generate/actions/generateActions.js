@@ -78,7 +78,7 @@ export async function startGeneration({ scope, mode, programId, sectionId, notes
 export async function getJobStatus(logId) {
   const { data, error } = await supabaseAdmin
     .from("schedule_generation_logs")
-    .select("id, scope, regeneration_mode, status, started_at, finished_at, summary, notes, created_at")
+    .select("id, scope, regeneration_mode, status, strategy, started_at, finished_at, summary, notes, created_at")
     .eq("id", logId)
     .maybeSingle();
 

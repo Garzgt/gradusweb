@@ -952,6 +952,44 @@
   word-break: break-word;
 }
 
+.configSummaryControl {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  width: 100%;
+}
+
+.configSummarySelect {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d0dcea;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1e2f45;
+  font-size: 0.825rem;
+  font-weight: 500;
+  padding: 7px 10px;
+  outline: none;
+}
+
+.configSummarySelect:focus {
+  border-color: #4a87d0;
+  box-shadow: 0 0 0 2px rgba(74, 135, 208, 0.15);
+}
+
+.configSummarySelect:disabled {
+  background: #f7f9fc;
+  color: #9aabbc;
+  cursor: not-allowed;
+}
+
+.configSummarySelectHint {
+  font-size: 0.74rem;
+  color: #6b7d94;
+  line-height: 1.35;
+}
+
 .configSummaryNotes {
   font-size: 0.82rem;
   color: #6b7d94;
@@ -1025,6 +1063,101 @@
   color: #9aabbc;
   text-align: center;
   margin: 0;
+}
+
+/* ── AI Diagnostic Report ── */
+.aiDiagWrap {
+  border-top: 1px solid #eef1f7;
+  background: #f7f9fc;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.aiDiagHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px 10px;
+  flex-wrap: wrap;
+}
+
+.aiDiagHeaderLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.aiDiagLabel {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #3d5a78;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.aiDiagSub {
+  font-size: 0.75rem;
+  color: #9aabbc;
+  line-height: 1.4;
+}
+
+.aiDiagPre {
+  margin: 0;
+  padding: 12px 20px 16px;
+  font-family: ui-monospace, "Cascadia Code", "Fira Code", monospace;
+  font-size: 0.72rem;
+  line-height: 1.65;
+  color: #2d3f55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+  max-height: 340px;
+  overflow-y: auto;
+  border-top: 1px dashed #dce4ef;
+  background: #f0f4f9;
+  border-radius: 0 0 10px 10px;
+}
+
+.btnCopyDiag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #1c3356;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: opacity 100ms ease;
+  font-family: inherit;
+}
+
+.btnCopyDiag:hover {
+  opacity: 0.88;
+}
+
+.btnCopyDiagDone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #15803d;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: default;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-family: inherit;
 }
 
 /* ── Animations ── */

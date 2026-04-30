@@ -1,4 +1,5 @@
 "use client";
+import { useState, useCallback } from "react";
 import styles from "../page.module.css";
 
 function IconCheck() {
@@ -25,9 +26,222 @@ function formatSeverity(severity) {
   return `S${value} Low`;
 }
 
+const SCOPE_LABEL = { full: 'Full Schedule', per_program: 'By Program', per_section: 'By Section', whole_term: 'Whole Term', program: 'By Program', single_section: 'By Section' };
+const MODE_LABEL  = { full: 'Full Regeneration', scoped: 'Scoped Run', targeted: 'Targeted Correction', full_regeneration: 'Full Regeneration', replace_section: 'Replace Section', generate_unscheduled: 'Generate Unscheduled' };
+
+const STRATEGY_LABEL = {
+  auto_best                   : 'Auto Best (Run All Strategies)',
+  day_cap_tightest_first      : 'Day Cap Tightest First',
+  session_density_first       : 'Session Density First (1.5h + Gap Smoothing)',
+  bottleneck_rescue           : 'Bottleneck Rescue (Long Block + Split)',
+  venue_pressure_constraints  : 'Venue Pressure First',
+  year_desc_constraints       : 'Year 4 → 1 (Constrained)',
+  constraints_only            : 'Most Constrained First',
+  constraints_reverse_subjects: 'Most Constrained First (Reverse Subjects)',
+  year_asc_constraints        : 'Year 1 → 4 (Constrained)',
+  year_asc_reverse_subjects   : 'Year 1 → 4 (Reverse Subjects)',
+  year_desc_reverse_subjects  : 'Year 4 → 1 (Reverse Subjects)',
+};
+
+function readSetupCache() {
+  try { return JSON.parse(localStorage.getItem('gradus_scheduling_setup') || '{}'); }
+  catch { return {}; }
+}
+
+function buildAIDiagnosticReport(job) {
+  const { status, summary = {}, scope, regeneration_mode, strategy, started_at, finished_at } = job;
+
+  const durationMs = summary.duration_ms ?? (
+    started_at && finished_at ? new Date(finished_at) - new Date(started_at) : null
+  );
+  const durationStr = durationMs != null
+    ? durationMs >= 60000 ? `${(durationMs / 60000).toFixed(1)}m` : `${(durationMs / 1000).toFixed(1)}s`
+    : '—';
+
+  const scheduled   = summary.entries_created ?? summary.scheduled_count ?? 0;
+  const unscheduled = summary.unscheduled_count ?? 0;
+  const conflicts   = summary.conflicts_found ?? summary.conflict_count ?? 0;
+  const covered     = summary.sections_covered ?? 0;
+  const total       = summary.sections_total ?? 0;
+  const notes       = summary.generation_notes ?? null;
+  const stratMeta   = notes?.strategy ?? null;
+  const unschNotes  = notes?.unscheduled ?? null;
+  const confNotes   = notes?.conflicts ?? null;
+  const recs        = Array.isArray(notes?.recommendations) ? notes.recommendations : [];
+
+  // Resolve strategy label — job.strategy is now populated from DB
+  const configuredStrategy = strategy ?? '—';
+  const configuredStrategyLabel = STRATEGY_LABEL[configuredStrategy] ?? configuredStrategy;
+  const selectedStrategyId    = stratMeta?.selected?.id ?? null;
+  const selectedStrategyLabel = stratMeta?.selected?.label ?? STRATEGY_LABEL[selectedStrategyId] ?? null;
+
+  // Weekly class day caps — prefer summary (what was actually sent to engine), fall back to localStorage
+  const capRules = Array.isArray(summary.section_day_cap_rules) ? summary.section_day_cap_rules : [];
+  let weeklyDayLines = [];
+  if (capRules.length > 0) {
+    const byProgram = new Map();
+    for (const rule of capRules) {
+      if (!rule.program_id) continue;
+      if (!byProgram.has(rule.program_id)) byProgram.set(rule.program_id, {});
+      byProgram.get(rule.program_id)[rule.year_level] = rule.max_days_per_week;
+    }
+    for (const [pid, yearMap] of byProgram) {
+      const short = pid.slice(0, 8);
+      const years = [1, 2, 3, 4].map((y) => `Yr${y}: ${yearMap[y] ?? '—'}`).join(' | ');
+      weeklyDayLines.push(`  [${short}…] ${years}`);
+    }
+  } else {
+    const setupCache = readSetupCache();
+    const wd = setupCache.weeklyDays ?? {};
+    for (const [pid, yearMap] of Object.entries(wd)) {
+      const short = pid.slice(0, 8);
+      const years = [1, 2, 3, 4].map((y) => `Yr${y}: ${yearMap?.[y] ?? '—'}`).join(' | ');
+      weeklyDayLines.push(`  [${short}…] ${years}`);
+    }
+  }
+
+  const lines = [];
+  const h = (t) => lines.push(t, '');
+  const s = (t) => lines.push(t);
+
+  h('## GRADUS SCHEDULE GENERATION — AI DIAGNOSTIC REPORT');
+  h(`Generated: ${new Date().toLocaleString()}`);
+
+  h('### RUN PARAMETERS');
+  s(`- Status   : ${status?.toUpperCase() ?? '—'}`);
+  s(`- Scope    : ${SCOPE_LABEL[scope] ?? scope ?? '—'}`);
+  s(`- Mode     : ${MODE_LABEL[regeneration_mode] ?? regeneration_mode ?? '—'}`);
+  s(`- Strategy : ${configuredStrategy} — ${configuredStrategyLabel}`);
+  if (selectedStrategyId && selectedStrategyId !== configuredStrategy) {
+    s(`  → Auto-selected: ${selectedStrategyId} — ${selectedStrategyLabel ?? selectedStrategyId}`);
+  }
+  h(`- Duration : ${durationStr}`);
+
+  if (weeklyDayLines.length > 0) {
+    h('### WEEKLY CLASS DAYS CAP (per program · per year level)');
+    const source = capRules.length > 0 ? '(from this run)' : '(from setup cache — may differ from run)';
+    s(`${source}`);
+    for (const line of weeklyDayLines) s(line);
+    s('');
+  }
+
+  h('### RESULTS');
+  s(`- Scheduled entries : ${scheduled}`);
+  s(`- Unscheduled       : ${unscheduled}`);
+  s(`- Conflicts         : ${conflicts}`);
+  h(`- Sections covered  : ${covered} / ${total}`);
+
+  if (stratMeta) {
+    h('### STRATEGY META');
+    s(`- Attempts tried          : ${stratMeta.attempts_considered ?? '—'}`);
+    s(`- Strategy selected       : ${stratMeta.selected?.label ?? stratMeta.selected?.id ?? '—'}`);
+    s(`- Section sort            : ${stratMeta.selected?.section_sort ?? '—'}`);
+    s(`- Subject order           : ${stratMeta.selected?.subject_order ?? '—'}`);
+    s(`- Projected conflict delta: ${stratMeta.selected?.projected_conflicts_delta ?? '—'}`);
+    h(`- Zero unscheduled + zero conflicts: ${stratMeta.zero_unassigned_zero_projected_conflicts ?? false}`);
+
+    const rebal = stratMeta.scoped_rebalance;
+    if (rebal?.attempted) {
+      h('### SCOPED REBALANCE');
+      s(`- Applied: ${rebal.applied}`);
+      if (rebal.in_scope?.attempted) {
+        s(`- In-scope: applied=${rebal.in_scope.applied}, tier=${rebal.in_scope.search_tier ?? '—'}, attempts=${rebal.in_scope.attempts_tried ?? 0}`);
+      }
+      if (rebal.neighbor?.attempted) {
+        const nn = rebal.neighbor.rebalance_neighbors ?? [];
+        s(`- Neighbor rescue: applied=${rebal.neighbor.applied}, neighbors=[${nn.join(', ')}]`);
+      }
+      s('');
+    }
+  }
+
+  if (unscheduled > 0) {
+    h(`### UNSCHEDULED SUBJECTS [${unscheduled} total]`);
+    if (unschNotes?.by_reason?.length > 0) {
+      s('GROUPED BY REASON:');
+      for (const item of unschNotes.by_reason) {
+        s(`  ${item.count}x — ${item.reason}`);
+        s(`       → Adjust: ${item.adjustment}`);
+      }
+      s('');
+    }
+    if (unschNotes?.details?.length > 0) {
+      s('ITEM DETAILS:');
+      unschNotes.details.forEach((item, i) => {
+        const prog = item.program_code ? `[${item.program_code}] ` : '';
+        const title = item.subject_title ? ` — ${item.subject_title}` : '';
+        const yl = item.year_level != null ? ` (Yr${item.year_level} Sem${item.semester ?? '?'})` : '';
+        s(`  ${i + 1}. ${prog}${item.section_code} | ${item.subject_code}${title}${yl}`);
+        s(`     Reason: ${item.reason}`);
+      });
+      if ((unschNotes.details_truncated ?? 0) > 0) {
+        s(`  ... +${unschNotes.details_truncated} more not shown`);
+      }
+      s('');
+    }
+  }
+
+  if (conflicts > 0) {
+    h(`### CONFLICTS [${conflicts} total]`);
+    if (confNotes?.by_type?.length > 0) {
+      s('GROUPED BY TYPE:');
+      for (const item of confNotes.by_type) {
+        s(`  ${item.count}x — ${item.type_label}`);
+        s(`       → Adjust: ${item.adjustment}`);
+      }
+      s('');
+    }
+    if (confNotes?.details?.length > 0) {
+      s('CONFLICT DETAILS:');
+      confNotes.details.forEach((item, i) => {
+        s(`  ${i + 1}. ${item.type_label} [${formatSeverity(item.severity)}] — ${item.description}`);
+      });
+      if ((confNotes.details_truncated ?? 0) > 0) {
+        s(`  ... +${confNotes.details_truncated} more not shown`);
+      }
+      s('');
+    }
+  }
+
+  if (unscheduled === 0 && conflicts === 0) {
+    h('### RESULT: CLEAN');
+    h('No unscheduled subjects and no conflicts. Schedule is ready to publish.');
+  }
+
+  if (recs.length > 0) {
+    h('### RECOMMENDATIONS');
+    for (const r of recs) s(`  • ${r}`);
+    s('');
+  }
+
+  const conflictBySev = summary.conflict_by_severity ?? {};
+  const sevKeys = Object.keys(conflictBySev).filter((k) => Number(conflictBySev[k]) > 0);
+  if (sevKeys.length > 0) {
+    h('### CONFLICT SEVERITY BREAKDOWN');
+    for (const k of sevKeys.sort()) {
+      s(`  S${k}: ${conflictBySev[k]} conflict(s)`);
+    }
+    s('');
+  }
+
+  h('---');
+  s('Paste this report to Claude and describe what you want fixed (e.g. "fix the unscheduled" or "why are there room overlaps").');
+
+  return lines.join('\n');
+}
+
 export default function GenerationSummary({ job }) {
   const { status, summary = {}, started_at, finished_at } = job;
   const isFailed = status === "failed";
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyDiag = useCallback(() => {
+    const report = buildAIDiagnosticReport(job);
+    navigator.clipboard.writeText(report).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    }).catch(() => {});
+  }, [job]);
 
   const durationMs = summary.duration_ms ?? (
     started_at && finished_at
@@ -276,6 +490,41 @@ export default function GenerationSummary({ job }) {
               This run summary does not include detailed notes. Run generation again to capture full diagnostics.
             </p>
           ) : null}
+        </div>
+
+        {/* ── AI Diagnostic Report ── */}
+        <div className={styles.aiDiagWrap}>
+          <div className={styles.aiDiagHeader}>
+            <div className={styles.aiDiagHeaderLeft}>
+              <span className={styles.aiDiagLabel}>AI Diagnostic Report</span>
+              <span className={styles.aiDiagSub}>
+                Copy this and paste to Claude — describes exactly what went wrong and what to fix.
+              </span>
+            </div>
+            <button
+              type="button"
+              className={copied ? styles.btnCopyDiagDone : styles.btnCopyDiag}
+              onClick={handleCopyDiag}
+            >
+              {copied ? (
+                <>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  Copied!
+                </>
+              ) : (
+                <>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                  Copy for Claude
+                </>
+              )}
+            </button>
+          </div>
+          <pre className={styles.aiDiagPre}>{buildAIDiagnosticReport(job)}</pre>
         </div>
         </>
       )}
