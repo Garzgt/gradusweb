@@ -4,6 +4,7 @@ import { runScheduleGeneration } from "../../../../../lib/scheduling/engine";
 
 const ALLOWED_STRATEGIES = new Set([
   "auto_best",
+  "auto_best_priority",
   "day_cap_tightest_first",
   "session_density_first",
   "bottleneck_rescue",
@@ -14,6 +15,10 @@ const ALLOWED_STRATEGIES = new Set([
   "year_asc_constraints",
   "year_asc_reverse_subjects",
   "year_desc_reverse_subjects",
+  "long_block_priority",
+  "long_block_rescue",
+  "venue_pressure_blocks",
+  "day_cap_blocks",
 ]);
 
 export async function GET() {
@@ -28,6 +33,7 @@ export async function POST(request) {
     const payloadTermId = body.termId;
     const payloadSectionId = body.sectionId;
     const payloadStrategy = body.strategy;
+    const payloadBigRocksAbTest = Boolean(body.bigRocksAbTest);
     const payloadSectionDayCapRules = Array.isArray(body.sectionDayCapRules)
       ? body.sectionDayCapRules
       : [];
@@ -93,6 +99,7 @@ export async function POST(request) {
       programId        : preCheck.program_id  || null,
       sectionId,
       strategy,
+      bigRocksAbTest: payloadBigRocksAbTest,
       sectionDayCapRules: payloadSectionDayCapRules,
     });
 

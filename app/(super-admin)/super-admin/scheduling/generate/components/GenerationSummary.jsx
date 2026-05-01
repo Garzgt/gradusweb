@@ -80,7 +80,12 @@ const SCOPE_LABEL = { full: 'Full Schedule', per_program: 'By Program', per_sect
 const MODE_LABEL  = { full: 'Full Regeneration', scoped: 'Scoped Run', targeted: 'Targeted Correction', full_regeneration: 'Full Regeneration', replace_section: 'Replace Section', generate_unscheduled: 'Generate Unscheduled' };
 
 const STRATEGY_LABEL = {
-  auto_best                   : 'Auto Best (Run All Strategies)',
+  auto_best                   : 'Auto Best (Top Strategies)',
+  auto_best_priority           : 'Auto Best + Priority Blocks',
+  long_block_priority         : 'Long Block Priority (Combined > Split > Single > Flexible > Split Lec)',
+  long_block_rescue           : 'Long Block Rescue (Bottleneck + Priority Blocks)',
+  venue_pressure_blocks       : 'Venue Pressure + Priority Blocks',
+  day_cap_blocks              : 'Day Cap + Priority Blocks',
   day_cap_tightest_first      : 'Day Cap Tightest First',
   session_density_first       : 'Session Density First (1.5h + Gap Smoothing)',
   bottleneck_rescue           : 'Bottleneck Rescue (Long Block + Split)',
@@ -115,6 +120,7 @@ function buildAIDiagnosticReport(job) {
   const total       = summary.sections_total ?? 0;
   const notes       = summary.generation_notes ?? null;
   const stratMeta   = notes?.strategy ?? null;
+  const bigRocksAb  = stratMeta?.big_rocks_ab ?? null;
   const unschNotes  = notes?.unscheduled ?? null;
   const confNotes   = notes?.conflicts ?? null;
   const recs        = Array.isArray(notes?.recommendations) ? notes.recommendations : [];
@@ -203,6 +209,14 @@ function buildAIDiagnosticReport(job) {
       }
       s('');
     }
+  }
+
+  if (bigRocksAb?.enabled) {
+    h('### BIG ROCKS A/B');
+    s(`- Big Rocks (on)  : unscheduled=${bigRocksAb.big_rocks?.unscheduled_count ?? '—'}, conflicts=${bigRocksAb.big_rocks?.projected_conflicts ?? '—'}, entries=${bigRocksAb.big_rocks?.entries_created ?? '—'}`);
+    s(`- Big Rocks (off) : unscheduled=${bigRocksAb.baseline?.unscheduled_count ?? '—'}, conflicts=${bigRocksAb.baseline?.projected_conflicts ?? '—'}, entries=${bigRocksAb.baseline?.entries_created ?? '—'}`);
+    s(`- Delta (on-off)  : unscheduled=${bigRocksAb.delta?.unscheduled ?? '—'}, conflicts=${bigRocksAb.delta?.projected_conflicts ?? '—'}, entries=${bigRocksAb.delta?.entries_created ?? '—'}`);
+    s('');
   }
 
   if (unscheduled > 0) {

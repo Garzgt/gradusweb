@@ -12,6 +12,11 @@ const YEAR_LEVELS = [1, 2, 3, 4];
 const DEFAULT_WEEKLY_CLASS_DAYS = 6;
 const STRATEGY_OPTIONS = [
   { value: "auto_best", label: "Auto Best (Top Strategies)" },
+  { value: "auto_best_priority", label: "Auto Best + Priority Blocks" },
+  { value: "long_block_priority", label: "Long Block Priority (Combined > Split > Single > Flexible > Split Lec)" },
+  { value: "long_block_rescue", label: "Long Block Rescue (Bottleneck + Priority Blocks)" },
+  { value: "venue_pressure_blocks", label: "Venue Pressure + Priority Blocks" },
+  { value: "day_cap_blocks", label: "Day Cap + Priority Blocks" },
   { value: "day_cap_tightest_first", label: "Day Cap Tightest First" },
   { value: "session_density_first", label: "Session Density First (1.5h + Gap Smoothing)" },
   { value: "bottleneck_rescue", label: "Bottleneck Rescue (Long Block + Split)" },

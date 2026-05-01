@@ -990,6 +990,23 @@
   line-height: 1.35;
 }
 
+.configSummaryToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: #1e2f45;
+}
+
+.configSummaryToggle input {
+  accent-color: #4a87d0;
+}
+
+.configSummaryToggleText {
+  font-size: 0.82rem;
+  color: #1e2f45;
+}
+
 .configSummaryNotes {
   font-size: 0.82rem;
   color: #6b7d94;

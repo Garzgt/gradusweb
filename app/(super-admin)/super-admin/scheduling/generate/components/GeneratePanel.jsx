@@ -46,7 +46,12 @@ const STATUS_LABEL = {
 const SETUP_CACHE_KEY = "gradus_scheduling_setup";
 const YEAR_LEVELS = [1, 2, 3, 4];
 const STRATEGY_OPTIONS = [
-  { value: "auto_best", label: "Auto Best (Run All Strategies)" },
+  { value: "auto_best", label: "Auto Best (Top Strategies)" },
+  { value: "auto_best_priority", label: "Auto Best + Priority Blocks" },
+  { value: "long_block_priority", label: "Long Block Priority (Combined > Split > Single > Flexible > Split Lec)" },
+  { value: "long_block_rescue", label: "Long Block Rescue (Bottleneck + Priority Blocks)" },
+  { value: "venue_pressure_blocks", label: "Venue Pressure + Priority Blocks" },
+  { value: "day_cap_blocks", label: "Day Cap + Priority Blocks" },
   { value: "day_cap_tightest_first", label: "Day Cap Tightest First" },
   { value: "session_density_first", label: "Session Density First (1.5h + Gap Smoothing)" },
   { value: "bottleneck_rescue", label: "Bottleneck Rescue (Long Block + Split)" },
@@ -133,6 +138,7 @@ export default function GeneratePanel({
   const [startError,    setStartError]    = useState(null);
   const [recentRuns,    setRecentRuns]    = useState(recentLogs ?? []);
   const [selectedStrategy, setSelectedStrategy] = useState(() => normalizeStrategy(strategy));
+  const [bigRocksAbTest, setBigRocksAbTest] = useState(false);
 
   useEffect(() => {
     setSelectedStrategy(normalizeStrategy(strategy));
@@ -199,6 +205,7 @@ export default function GeneratePanel({
           sectionId: scope === "per_section" ? sectionId : undefined,
           strategy: selectedStrategy,
           sectionDayCapRules,
+          bigRocksAbTest,
         }),
       }).catch(() => {});
     } catch (e) {
@@ -453,6 +460,20 @@ export default function GeneratePanel({
                     {STRATEGY_LABEL[selectedStrategy] ?? STRATEGY_LABEL[DEFAULT_STRATEGY]}
                   </span>
                 </div>
+              </div>
+              <div className={styles.configSummaryItem}>
+                <span className={styles.configSummaryLabel}>Big Rocks A/B</span>
+                <label className={styles.configSummaryToggle}>
+                  <input
+                    type="checkbox"
+                    checked={bigRocksAbTest}
+                    onChange={(event) => setBigRocksAbTest(event.target.checked)}
+                    disabled={isActive || isStarting}
+                  />
+                  <span className={styles.configSummaryToggleText}>
+                    Compare with Big Rocks off
+                  </span>
+                </label>
               </div>
               {scope === "per_program" && (
                 <div className={styles.configSummaryItem}>
