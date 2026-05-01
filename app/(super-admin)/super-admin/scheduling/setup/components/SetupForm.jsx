@@ -11,7 +11,7 @@ const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 const YEAR_LEVELS = [1, 2, 3, 4];
 const DEFAULT_WEEKLY_CLASS_DAYS = 6;
 const STRATEGY_OPTIONS = [
-  { value: "auto_best", label: "Auto Best (Run All Strategies)" },
+  { value: "auto_best", label: "Auto Best (Top Strategies)" },
   { value: "day_cap_tightest_first", label: "Day Cap Tightest First" },
   { value: "session_density_first", label: "Session Density First (1.5h + Gap Smoothing)" },
   { value: "bottleneck_rescue", label: "Bottleneck Rescue (Long Block + Split)" },
