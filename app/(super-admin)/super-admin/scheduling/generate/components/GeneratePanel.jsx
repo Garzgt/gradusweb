@@ -139,6 +139,7 @@ export default function GeneratePanel({
   const [recentRuns,    setRecentRuns]    = useState(recentLogs ?? []);
   const [selectedStrategy, setSelectedStrategy] = useState(() => normalizeStrategy(strategy));
   const [bigRocksAbTest, setBigRocksAbTest] = useState(false);
+  const [forceLectureOnlyFlexible, setForceLectureOnlyFlexible] = useState(false);
 
   useEffect(() => {
     setSelectedStrategy(normalizeStrategy(strategy));
@@ -206,6 +207,7 @@ export default function GeneratePanel({
           strategy: selectedStrategy,
           sectionDayCapRules,
           bigRocksAbTest,
+          forceLectureOnlyFlexible,
         }),
       }).catch(() => {});
     } catch (e) {
@@ -472,6 +474,20 @@ export default function GeneratePanel({
                   />
                   <span className={styles.configSummaryToggleText}>
                     Compare with Big Rocks off
+                  </span>
+                </label>
+              </div>
+              <div className={styles.configSummaryItem}>
+                <span className={styles.configSummaryLabel}>Lecture-only Flex</span>
+                <label className={styles.configSummaryToggle}>
+                  <input
+                    type="checkbox"
+                    checked={forceLectureOnlyFlexible}
+                    onChange={(event) => setForceLectureOnlyFlexible(event.target.checked)}
+                    disabled={isActive || isStarting}
+                  />
+                  <span className={styles.configSummaryToggleText}>
+                    Treat lecture-only as flexible
                   </span>
                 </label>
               </div>

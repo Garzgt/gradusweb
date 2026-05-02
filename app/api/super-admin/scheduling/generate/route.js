@@ -34,6 +34,7 @@ export async function POST(request) {
     const payloadSectionId = body.sectionId;
     const payloadStrategy = body.strategy;
     const payloadBigRocksAbTest = Boolean(body.bigRocksAbTest);
+    const payloadForceLectureOnlyFlexible = Boolean(body.forceLectureOnlyFlexible);
     const payloadSectionDayCapRules = Array.isArray(body.sectionDayCapRules)
       ? body.sectionDayCapRules
       : [];
@@ -101,6 +102,7 @@ export async function POST(request) {
       strategy,
       bigRocksAbTest: payloadBigRocksAbTest,
       sectionDayCapRules: payloadSectionDayCapRules,
+      forceLectureOnlyFlexible: payloadForceLectureOnlyFlexible,
     });
 
     // Check if cancelled during generation
