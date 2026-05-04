@@ -82,6 +82,9 @@ const MODE_LABEL  = { full: 'Full Regeneration', scoped: 'Scoped Run', targeted:
 const STRATEGY_LABEL = {
   auto_best                   : 'Auto Best (Top Strategies)',
   auto_best_priority           : 'Auto Best + Priority Blocks',
+  accuracy_first              : 'Max Accuracy (Exhaustive Rebalance)',
+  scarcity_accuracy           : 'Scarcity Max Accuracy (Exhaustive Rebalance)',
+  multi_signal_accuracy        : 'Multi-Signal Max Accuracy (Exhaustive Rebalance)',
   long_block_priority         : 'Long Block Priority (Combined > Split > Single > Flexible > Split Lec)',
   long_block_rescue           : 'Long Block Rescue (Bottleneck + Priority Blocks)',
   venue_pressure_blocks       : 'Venue Pressure + Priority Blocks',

@@ -48,6 +48,9 @@ const YEAR_LEVELS = [1, 2, 3, 4];
 const STRATEGY_OPTIONS = [
   { value: "auto_best", label: "Auto Best (Top Strategies)" },
   { value: "auto_best_priority", label: "Auto Best + Priority Blocks" },
+  { value: "accuracy_first", label: "Max Accuracy (Exhaustive Rebalance)" },
+  { value: "scarcity_accuracy", label: "Scarcity Max Accuracy (Exhaustive Rebalance)" },
+  { value: "multi_signal_accuracy", label: "Multi-Signal Max Accuracy (Exhaustive Rebalance)" },
   { value: "long_block_priority", label: "Long Block Priority (Combined > Split > Single > Flexible > Split Lec)" },
   { value: "long_block_rescue", label: "Long Block Rescue (Bottleneck + Priority Blocks)" },
   { value: "venue_pressure_blocks", label: "Venue Pressure + Priority Blocks" },
@@ -139,7 +142,6 @@ export default function GeneratePanel({
   const [recentRuns,    setRecentRuns]    = useState(recentLogs ?? []);
   const [selectedStrategy, setSelectedStrategy] = useState(() => normalizeStrategy(strategy));
   const [bigRocksAbTest, setBigRocksAbTest] = useState(false);
-  const [forceLectureOnlyFlexible, setForceLectureOnlyFlexible] = useState(false);
 
   useEffect(() => {
     setSelectedStrategy(normalizeStrategy(strategy));
@@ -207,7 +209,6 @@ export default function GeneratePanel({
           strategy: selectedStrategy,
           sectionDayCapRules,
           bigRocksAbTest,
-          forceLectureOnlyFlexible,
         }),
       }).catch(() => {});
     } catch (e) {
@@ -474,20 +475,6 @@ export default function GeneratePanel({
                   />
                   <span className={styles.configSummaryToggleText}>
                     Compare with Big Rocks off
-                  </span>
-                </label>
-              </div>
-              <div className={styles.configSummaryItem}>
-                <span className={styles.configSummaryLabel}>Lecture-only Flex</span>
-                <label className={styles.configSummaryToggle}>
-                  <input
-                    type="checkbox"
-                    checked={forceLectureOnlyFlexible}
-                    onChange={(event) => setForceLectureOnlyFlexible(event.target.checked)}
-                    disabled={isActive || isStarting}
-                  />
-                  <span className={styles.configSummaryToggleText}>
-                    Treat lecture-only as flexible
                   </span>
                 </label>
               </div>

@@ -5,6 +5,9 @@ import { runScheduleGeneration } from "../../../../../lib/scheduling/engine";
 const ALLOWED_STRATEGIES = new Set([
   "auto_best",
   "auto_best_priority",
+  "accuracy_first",
+  "scarcity_accuracy",
+  "multi_signal_accuracy",
   "day_cap_tightest_first",
   "session_density_first",
   "bottleneck_rescue",
@@ -34,7 +37,6 @@ export async function POST(request) {
     const payloadSectionId = body.sectionId;
     const payloadStrategy = body.strategy;
     const payloadBigRocksAbTest = Boolean(body.bigRocksAbTest);
-    const payloadForceLectureOnlyFlexible = Boolean(body.forceLectureOnlyFlexible);
     const payloadSectionDayCapRules = Array.isArray(body.sectionDayCapRules)
       ? body.sectionDayCapRules
       : [];
@@ -102,7 +104,6 @@ export async function POST(request) {
       strategy,
       bigRocksAbTest: payloadBigRocksAbTest,
       sectionDayCapRules: payloadSectionDayCapRules,
-      forceLectureOnlyFlexible: payloadForceLectureOnlyFlexible,
     });
 
     // Check if cancelled during generation
