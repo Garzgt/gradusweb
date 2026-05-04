@@ -76,6 +76,136 @@ function formatSlotDiagnosticsSummary(diagnostics) {
   return `${duration} { ${single} }`;
 }
 
+function truncateText(value, maxLen = 120) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  if (text.length <= maxLen) return text;
+  return `${text.slice(0, Math.max(maxLen - 3, 0)).trim()}...`;
+}
+
+function formatHighlightList(items, emptyLabel = '—') {
+  const list = (items || []).filter(Boolean);
+  if (list.length === 0) return emptyLabel;
+  return list.join(' | ');
+}
+
+function pickDominantSlotCounts(diagnostics) {
+  if (!diagnostics) return null;
+  const candidates = [];
+  if (diagnostics.slot_counts) candidates.push(diagnostics.slot_counts);
+  if (diagnostics.slot_counts_3h) candidates.push(diagnostics.slot_counts_3h);
+  if (diagnostics.slot_counts_1_5h) candidates.push(diagnostics.slot_counts_1_5h);
+  if (candidates.length === 0) return null;
+
+  return candidates.reduce((best, current) => {
+    const bestScore = (best?.section_slots || 0) + (best?.teacher_slots || 0) + (best?.venue_slots || 0);
+    const currentScore = (current?.section_slots || 0) + (current?.teacher_slots || 0) + (current?.venue_slots || 0);
+    return currentScore > bestScore ? current : best;
+  }, candidates[0]);
+}
+
+function buildBlockerSummary(details = []) {
+  const summary = { section: 0, teacher: 0, venue: 0, other: 0 };
+
+  for (const item of details) {
+    const counts = pickDominantSlotCounts(item?.diagnostics);
+    if (!counts) {
+      summary.other += 1;
+      continue;
+    }
+
+    if (Number(counts.section_slots || 0) === 0) {
+      summary.section += 1;
+      continue;
+    }
+
+    if (Number(counts.teacher_slots || 0) === 0) {
+      summary.teacher += 1;
+      continue;
+    }
+
+    if (Number(counts.venue_slots || 0) === 0) {
+      summary.venue += 1;
+      continue;
+    }
+
+    summary.other += 1;
+  }
+
+  const parts = [];
+  if (summary.teacher > 0) parts.push(`Teacher availability (${summary.teacher})`);
+  if (summary.section > 0) parts.push(`Section slots (${summary.section})`);
+  if (summary.venue > 0) parts.push(`Venue availability (${summary.venue})`);
+  if (summary.other > 0) parts.push(`Other (${summary.other})`);
+  return parts.length > 0 ? parts.join(' | ') : null;
+}
+
+function buildProgramYearHotspots(details = [], limit = 3) {
+  const map = new Map();
+  for (const item of details) {
+    const program = item?.program_code ? String(item.program_code) : null;
+    const year = Number.isFinite(item?.year_level) ? `Yr${item.year_level}` : null;
+    const sem = Number.isFinite(item?.semester) ? `Sem${item.semester}` : null;
+    const parts = [program, year, sem].filter(Boolean);
+    if (parts.length === 0) continue;
+    const label = parts.join(' ');
+    map.set(label, (map.get(label) || 0) + 1);
+  }
+
+  return [...map.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([label, count]) => `${label} (${count})`);
+}
+
+function buildTopReasonList(unscheduledNotes, limit = 3) {
+  const list = Array.isArray(unscheduledNotes?.by_reason) ? unscheduledNotes.by_reason : [];
+  return list.slice(0, limit).map((item) => `${item.reason} (${item.count})`);
+}
+
+function buildTopConflictList(conflictNotes, limit = 3) {
+  const list = Array.isArray(conflictNotes?.by_type) ? conflictNotes.by_type : [];
+  return list.slice(0, limit).map((item) => `${item.type_label} (${item.count})`);
+}
+
+function buildTopAdjustments(unscheduledNotes, conflictNotes, options = {}) {
+  const { limit = 3, maxLen = 110, withCounts = false } = options;
+  const counts = new Map();
+  const add = (adjustment, count) => {
+    if (!adjustment) return;
+    counts.set(adjustment, (counts.get(adjustment) || 0) + Number(count || 0));
+  };
+
+  (unscheduledNotes?.by_reason || []).forEach((item) => add(item.adjustment, item.count));
+  (conflictNotes?.by_type || []).forEach((item) => add(item.adjustment, item.count));
+
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([adjustment, count]) => (withCounts ? `${adjustment} (${count})` : truncateText(adjustment, maxLen)));
+}
+
+function buildDiagnosisHighlights(unscheduledNotes, conflictNotes, options = {}) {
+  const { limit = 3, adjustmentMaxLen = 110, includeAdjustmentCounts = false } = options;
+  const details = Array.isArray(unscheduledNotes?.details) ? unscheduledNotes.details : [];
+  const detailsTruncated = Number(unscheduledNotes?.details_truncated || 0);
+
+  return {
+    topReasons: buildTopReasonList(unscheduledNotes, limit),
+    topConflicts: buildTopConflictList(conflictNotes, limit),
+    blockerSummary: buildBlockerSummary(details),
+    hotspots: buildProgramYearHotspots(details, limit),
+    topAdjustments: buildTopAdjustments(unscheduledNotes, conflictNotes, {
+      limit,
+      maxLen: adjustmentMaxLen,
+      withCounts: includeAdjustmentCounts,
+    }),
+    detailsCoverageNote: detailsTruncated > 0
+      ? `Based on first ${details.length} item(s); +${detailsTruncated} more not shown.`
+      : null,
+  };
+}
+
 const SCOPE_LABEL = { full: 'Full Schedule', per_program: 'By Program', per_section: 'By Section', whole_term: 'Whole Term', program: 'By Program', single_section: 'By Section' };
 const MODE_LABEL  = { full: 'Full Regeneration', scoped: 'Scoped Run', targeted: 'Targeted Correction', full_regeneration: 'Full Regeneration', replace_section: 'Replace Section', generate_unscheduled: 'Generate Unscheduled' };
 
@@ -128,6 +258,11 @@ function buildAIDiagnosticReport(job) {
   const unschNotes  = notes?.unscheduled ?? null;
   const confNotes   = notes?.conflicts ?? null;
   const recs        = Array.isArray(notes?.recommendations) ? notes.recommendations : [];
+  const highlights  = buildDiagnosisHighlights(unschNotes, confNotes, {
+    limit: 3,
+    adjustmentMaxLen: 160,
+    includeAdjustmentCounts: true,
+  });
 
   // Resolve strategy label — job.strategy is now populated from DB
   const configuredStrategy = strategy ?? '—';
@@ -190,6 +325,31 @@ function buildAIDiagnosticReport(job) {
   s(`- Unscheduled       : ${unscheduled}`);
   s(`- Conflicts         : ${conflicts}`);
   h(`- Sections covered  : ${covered} / ${total}`);
+
+  if (unscheduled > 0 || conflicts > 0) {
+    h('### KEY FINDINGS');
+    if (!notes) {
+      s('- Detailed notes were not recorded for this run. Re-run generation to capture diagnostics.');
+    } else {
+      if (unscheduled > 0) {
+        s(`- Top unscheduled reasons: ${formatHighlightList(highlights.topReasons)}`);
+        s(`- Primary blockers        : ${highlights.blockerSummary || '—'}`);
+        if (highlights.hotspots.length > 0) {
+          s(`- Hotspots (program/year) : ${formatHighlightList(highlights.hotspots)}`);
+        }
+      }
+      if (conflicts > 0) {
+        s(`- Top conflict types      : ${formatHighlightList(highlights.topConflicts)}`);
+      }
+      if (highlights.topAdjustments.length > 0) {
+        s(`- Top adjustments         : ${formatHighlightList(highlights.topAdjustments)}`);
+      }
+      if (highlights.detailsCoverageNote) {
+        s(`- Note                    : ${highlights.detailsCoverageNote}`);
+      }
+    }
+    s('');
+  }
 
   if (stratMeta) {
     h('### STRATEGY META');
@@ -337,6 +497,11 @@ export default function GenerationSummary({ job }) {
   const recommendations = Array.isArray(generationNotes?.recommendations)
     ? generationNotes.recommendations
     : [];
+  const highlights = buildDiagnosisHighlights(unscheduledNotes, conflictNotes, {
+    limit: 3,
+    adjustmentMaxLen: 110,
+  });
+  const showHighlights = Boolean(generationNotes) && (unscheduled > 0 || conflicts > 0);
   const noOutputLikelyNoMatchingSubjects = !isFailed && scheduled === 0 && unscheduled === 0 && covered === 0 && total > 0;
 
   return (
@@ -455,6 +620,49 @@ export default function GenerationSummary({ job }) {
             </div>
           ) : null}
 
+          {showHighlights ? (
+            <div className={styles.notesHighlights}>
+              <div className={styles.notesHighlightsHeader}>
+                <p className={styles.notesHighlightsTitle}>AI Diagnostic Highlights</p>
+                {highlights.detailsCoverageNote ? (
+                  <p className={styles.notesHighlightsSub}>{highlights.detailsCoverageNote}</p>
+                ) : null}
+              </div>
+              <div className={styles.notesHighlightsGrid}>
+                {unscheduled > 0 ? (
+                  <div className={styles.notesHighlightItem}>
+                    <p className={styles.notesHighlightLabel}>Top unscheduled reasons</p>
+                    <p className={styles.notesHighlightValue}>{formatHighlightList(highlights.topReasons)}</p>
+                  </div>
+                ) : null}
+                {unscheduled > 0 ? (
+                  <div className={styles.notesHighlightItem}>
+                    <p className={styles.notesHighlightLabel}>Primary blockers</p>
+                    <p className={styles.notesHighlightValue}>{highlights.blockerSummary || '—'}</p>
+                  </div>
+                ) : null}
+                {unscheduled > 0 ? (
+                  <div className={styles.notesHighlightItem}>
+                    <p className={styles.notesHighlightLabel}>Most affected program/year</p>
+                    <p className={styles.notesHighlightValue}>{formatHighlightList(highlights.hotspots)}</p>
+                  </div>
+                ) : null}
+                {conflicts > 0 ? (
+                  <div className={styles.notesHighlightItem}>
+                    <p className={styles.notesHighlightLabel}>Top conflict types</p>
+                    <p className={styles.notesHighlightValue}>{formatHighlightList(highlights.topConflicts)}</p>
+                  </div>
+                ) : null}
+                {highlights.topAdjustments.length > 0 ? (
+                  <div className={styles.notesHighlightItem}>
+                    <p className={styles.notesHighlightLabel}>Top adjustments</p>
+                    <p className={styles.notesHighlightValue}>{formatHighlightList(highlights.topAdjustments)}</p>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
           {unscheduled > 0 ? (
             <div className={styles.notesSection}>
               <p className={styles.notesSectionTitle}>Why subjects were unscheduled</p>
@@ -477,20 +685,32 @@ export default function GenerationSummary({ job }) {
 
                 {unscheduledNotes?.details?.length > 0 ? (
                   <div className={styles.notesDetailList}>
-                    {unscheduledNotes.details.map((item, idx) => (
-                      <div key={`${item.section_code}-${item.subject_code}-${idx}`} className={styles.notesDetailItem}>
-                        <p className={styles.notesDetailTitle}>
-                          {item.section_code} - {item.subject_code}
-                          {item.subject_title ? ` (${item.subject_title})` : ""}
-                        </p>
-                        <p className={styles.notesDetailReason}>{item.reason}</p>
-                        {formatSlotDiagnosticsSummary(item.diagnostics) ? (
-                          <p className={styles.notesDetailReason}>
-                            Diagnostics: {formatSlotDiagnosticsSummary(item.diagnostics)}
+                    {unscheduledNotes.details.map((item, idx) => {
+                      const metaParts = [];
+                      if (item.program_code) metaParts.push(item.program_code);
+                      if (item.year_level != null) metaParts.push(`Yr${item.year_level}`);
+                      if (item.semester != null) metaParts.push(`Sem${item.semester}`);
+                      const metaText = metaParts.join(' ');
+
+                      return (
+                        <div key={`${item.section_code}-${item.subject_code}-${idx}`} className={styles.notesDetailItem}>
+                          <p className={styles.notesDetailTitle}>
+                            {item.section_code} - {item.subject_code}
+                            {item.subject_title ? ` (${item.subject_title})` : ""}
                           </p>
-                        ) : null}
-                      </div>
-                    ))}
+                          {metaText ? <p className={styles.notesDetailMeta}>{metaText}</p> : null}
+                          <p className={styles.notesDetailReason}>{item.reason}</p>
+                          {item.adjustment ? (
+                            <p className={styles.notesDetailAdjust}>Adjust: {item.adjustment}</p>
+                          ) : null}
+                          {formatSlotDiagnosticsSummary(item.diagnostics) ? (
+                            <p className={styles.notesDetailReason}>
+                              Diagnostics: {formatSlotDiagnosticsSummary(item.diagnostics)}
+                            </p>
+                          ) : null}
+                        </div>
+                      );
+                    })}
                     {unscheduledNotes.details_truncated > 0 ? (
                       <p className={styles.notesMore}>
                         +{unscheduledNotes.details_truncated} more unscheduled items not shown.
@@ -530,6 +750,9 @@ export default function GenerationSummary({ job }) {
                           {item.type_label} - {formatSeverity(item.severity)}
                         </p>
                         <p className={styles.notesDetailReason}>{item.description}</p>
+                        {item.adjustment ? (
+                          <p className={styles.notesDetailAdjust}>Adjust: {item.adjustment}</p>
+                        ) : null}
                       </div>
                     ))}
                     {conflictNotes.details_truncated > 0 ? (

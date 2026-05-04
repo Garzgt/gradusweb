@@ -750,6 +750,69 @@
   color: #6b7d94;
 }
 
+.notesHighlights {
+  border: 1px solid #d0e4f7;
+  background: #f0f7ff;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notesHighlightsHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.notesHighlightsTitle {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #2b6fa0;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.notesHighlightsSub {
+  margin: 0;
+  font-size: 0.74rem;
+  color: #6b7d94;
+}
+
+.notesHighlightsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.notesHighlightItem {
+  background: #ffffff;
+  border: 1px solid #e4eaf2;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.notesHighlightLabel {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #3d5a78;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.notesHighlightValue {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #1e2f45;
+  line-height: 1.4;
+}
+
 .notesSectionTitle {
   margin: 0;
   padding: 9px 14px;
@@ -848,6 +911,19 @@
   margin: 1px 0 0;
   font-size: 0.76rem;
   color: #6b7d94;
+}
+
+.notesDetailMeta {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  color: #8aa0b7;
+}
+
+.notesDetailAdjust {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: #3d5a78;
+  font-weight: 600;
 }
 
 .notesMore {
