@@ -16,6 +16,7 @@ const STRATEGY_OPTIONS = [
   { value: "accuracy_first", label: "Max Accuracy (Exhaustive Rebalance)" },
   { value: "scarcity_accuracy", label: "Scarcity Max Accuracy (Exhaustive Rebalance)" },
   { value: "multi_signal_accuracy", label: "Multi-Signal Max Accuracy (Exhaustive Rebalance)" },
+  { value: "flex_rescue", label: "Flex Rescue (Strict)" },
   { value: "long_block_priority", label: "Long Block Priority (Combined > Split > Single > Flexible > Split Lec)" },
   { value: "long_block_rescue", label: "Long Block Rescue (Bottleneck + Priority Blocks)" },
   { value: "venue_pressure_blocks", label: "Venue Pressure + Priority Blocks" },

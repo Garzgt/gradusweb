@@ -8,6 +8,7 @@ const ALLOWED_STRATEGIES = new Set([
   "accuracy_first",
   "scarcity_accuracy",
   "multi_signal_accuracy",
+  "flex_rescue",
   "day_cap_tightest_first",
   "session_density_first",
   "bottleneck_rescue",
