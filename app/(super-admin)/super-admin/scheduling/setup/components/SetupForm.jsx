@@ -17,7 +17,7 @@ const STEPS = [
   { id: "manage", label: "Manage" },
   { id: "conflicts", label: "Conflicts" },
   { id: "publish", label: "Publish" },
-  { id: "history", label: "History" },
+  { id: "history", label: "Gen. History" },
 ];
 
 const CHECKLIST = [

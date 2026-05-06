@@ -12,7 +12,7 @@ const STEPS = [
   { label: "Manage",    num: 3, state: "done" },
   { label: "Conflicts", num: 4, state: "done" },
   { label: "Publish",   num: 5, state: "active" },
-  { label: "History",   num: 6, state: "pending" },
+  { label: "Gen. History", num: 6, state: "pending" },
 ];
 
 function Stepper() {

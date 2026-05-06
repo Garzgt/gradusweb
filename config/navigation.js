@@ -76,31 +76,8 @@ export const SUPER_ADMIN_NAVIGATION = [
       { key: "publish", label: "Publish", href: "/super-admin/scheduling/publish" },
       {
         key: "history",
-        label: "Publication History",
+        label: "Generation History",
         href: "/super-admin/scheduling/history",
-      },
-    ],
-  },
-  {
-    key: "grade-oversight",
-    label: "Grade Oversight",
-    href: "/super-admin/grade-oversight/posting-compliance",
-    icon: "grades",
-    children: [
-      {
-        key: "posting-compliance",
-        label: "Posting Compliance",
-        href: "/super-admin/grade-oversight/posting-compliance",
-      },
-      {
-        key: "grade-status",
-        label: "Grade Status Monitor",
-        href: "/super-admin/grade-oversight/grade-status",
-      },
-      {
-        key: "sync-health",
-        label: "Grade Sync Health",
-        href: "/super-admin/grade-oversight/sync-health",
       },
     ],
   },
@@ -129,6 +106,29 @@ export const SUPER_ADMIN_NAVIGATION = [
         key: "print-export",
         label: "Print and Export",
         href: "/super-admin/reports/print-export",
+      },
+    ],
+  },
+  {
+    key: "grade-oversight",
+    label: "Grade Oversight",
+    href: "/super-admin/grade-oversight/posting-compliance",
+    icon: "grades",
+    children: [
+      {
+        key: "posting-compliance",
+        label: "Posting Compliance",
+        href: "/super-admin/grade-oversight/posting-compliance",
+      },
+      {
+        key: "grade-status",
+        label: "Grade Status Monitor",
+        href: "/super-admin/grade-oversight/grade-status",
+      },
+      {
+        key: "sync-health",
+        label: "Grade Sync Health",
+        href: "/super-admin/grade-oversight/sync-health",
       },
     ],
   },

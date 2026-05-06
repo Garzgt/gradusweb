@@ -12,7 +12,7 @@ const STEPS = [
   { label: "Manage",    num: 3, state: "done" },
   { label: "Conflicts", num: 4, state: "done" },
   { label: "Publish",   num: 5, state: "done" },
-  { label: "History",   num: 6, state: "active" },
+  { label: "Gen. History", num: 6, state: "active" },
 ];
 
 function Stepper() {
@@ -72,7 +72,7 @@ export default function HistoryPanel({ activeTerm, generationLogs, isLocked: ini
       <div className={styles.pageHeader}>
         <div className={styles.pageHeaderLeft}>
           <span className={styles.pageEyebrow}>Scheduling</span>
-          <h1 className={styles.pageTitle}>Scheduling History</h1>
+          <h1 className={styles.pageTitle}>Generation History</h1>
           <p className={styles.pageSubtitle}>
             Review past generation runs and manage the published schedule.
           </p>
@@ -150,7 +150,7 @@ export default function HistoryPanel({ activeTerm, generationLogs, isLocked: ini
           </div>
 
           {/* Generation log list */}
-          <PublicationHistoryList logs={generationLogs} />
+          <PublicationHistoryList logs={generationLogs} termId={activeTerm?.id} />
         </>
       )}
 

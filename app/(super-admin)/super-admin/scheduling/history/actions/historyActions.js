@@ -9,3 +9,12 @@ export async function rollbackSchedule(termId) {
 
   if (error) throw error;
 }
+
+export async function deleteAllGenerationLogs(termId) {
+  const { error } = await supabaseAdmin
+    .from("schedule_generation_logs")
+    .delete()
+    .eq("term_id", termId);
+
+  if (error) throw error;
+}

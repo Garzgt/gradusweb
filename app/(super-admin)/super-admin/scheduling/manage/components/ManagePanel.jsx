@@ -17,7 +17,7 @@ const STEPS = [
   { label: "Manage",    num: 3, state: "active" },
   { label: "Conflicts", num: 4, state: "pending" },
   { label: "Publish",   num: 5, state: "pending" },
-  { label: "History",   num: 6, state: "pending" },
+  { label: "Gen. History", num: 6, state: "pending" },
 ];
 
 function Stepper() {

@@ -1,5 +1,8 @@
 "use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import styles from "../page.module.css";
+import { deleteAllGenerationLogs } from "../actions/historyActions";
 
 const SCOPE_LABELS = {
   whole_term:        "Full Term",
@@ -66,7 +69,25 @@ function SummaryChips({ summary }) {
   );
 }
 
-export default function PublicationHistoryList({ logs }) {
+export default function PublicationHistoryList({ logs, termId }) {
+  const router = useRouter();
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [isDeleting,  setIsDeleting]  = useState(false);
+
+  async function handleDeleteAll() {
+    if (!termId) return;
+    setIsDeleting(true);
+    try {
+      await deleteAllGenerationLogs(termId);
+      router.refresh();
+    } catch {
+      // silently continue — UI will reflect unchanged state on next load
+    } finally {
+      setIsDeleting(false);
+      setShowConfirm(false);
+    }
+  }
+
   if (!logs || logs.length === 0) {
     return (
       <div className={styles.emptyCard}>
@@ -86,31 +107,89 @@ export default function PublicationHistoryList({ logs }) {
   }
 
   return (
-    <div className={styles.logCard}>
-      <div className={styles.logCardHeader}>
-        <span className={styles.logCardTitle}>Generation Runs</span>
-        <span className={styles.logCardCount}>{logs.length} run{logs.length !== 1 ? "s" : ""}</span>
-      </div>
-      {logs.map((log) => {
-        const duration = formatDuration(log.started_at, log.finished_at);
-        return (
-          <div key={log.id} className={styles.logRow}>
-            <div className={styles.logRowLeft}>
-              <div className={styles.logRowTags}>
-                <span className={styles.scopePill}>{SCOPE_LABELS[log.scope] ?? log.scope}</span>
-                <span className={styles.modePill}>{MODE_LABELS[log.regeneration_mode] ?? log.regeneration_mode}</span>
+    <>
+      <div className={styles.logCard}>
+        <div className={styles.logCardHeader}>
+          <div className={styles.logCardHeaderLeft}>
+            <span className={styles.logCardTitle}>Generation Runs</span>
+            <span className={styles.logCardCount}>{logs.length} run{logs.length !== 1 ? "s" : ""}</span>
+          </div>
+          <button
+            type="button"
+            className={styles.btnDeleteAll}
+            onClick={() => setShowConfirm(true)}
+            disabled={isDeleting}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <path d="M10 11v6M14 11v6"/>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+            </svg>
+            Delete All
+          </button>
+        </div>
+        <div className={styles.logCardBody}>
+          {logs.map((log) => {
+            const duration = formatDuration(log.started_at, log.finished_at);
+            return (
+              <div key={log.id} className={styles.logRow}>
+                <div className={styles.logRowLeft}>
+                  <div className={styles.logRowTags}>
+                    <span className={styles.scopePill}>{SCOPE_LABELS[log.scope] ?? log.scope}</span>
+                    <span className={styles.modePill}>{MODE_LABELS[log.regeneration_mode] ?? log.regeneration_mode}</span>
+                  </div>
+                  <SummaryChips summary={log.summary} />
+                  {log.notes && <p className={styles.logNotes}>{log.notes}</p>}
+                </div>
+                <div className={styles.logRowRight}>
+                  <StatusBadge status={log.status} />
+                  <span className={styles.logRowDate}>{formatDateTime(log.created_at)}</span>
+                  {duration && <span className={styles.logRowDuration}>{duration}</span>}
+                </div>
               </div>
-              <SummaryChips summary={log.summary} />
-              {log.notes && <p className={styles.logNotes}>{log.notes}</p>}
+            );
+          })}
+        </div>
+      </div>
+
+      {showConfirm && (
+        <div className={styles.dialogOverlay} onClick={() => !isDeleting && setShowConfirm(false)}>
+          <div className={styles.dialog} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.dialogIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="3 6 5 6 21 6"/>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                <path d="M10 11v6M14 11v6"/>
+                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+              </svg>
             </div>
-            <div className={styles.logRowRight}>
-              <StatusBadge status={log.status} />
-              <span className={styles.logRowDate}>{formatDateTime(log.created_at)}</span>
-              {duration && <span className={styles.logRowDuration}>{duration}</span>}
+            <p className={styles.dialogTitle}>Delete all generation history?</p>
+            <p className={styles.dialogBody}>
+              This will permanently remove all {logs.length} generation run{logs.length !== 1 ? "s" : ""} from the history. This action cannot be undone.
+            </p>
+            <div className={styles.dialogActions}>
+              <button
+                type="button"
+                className={styles.btnDialogCancel}
+                onClick={() => setShowConfirm(false)}
+                disabled={isDeleting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.btnDialogConfirm}
+                onClick={handleDeleteAll}
+                disabled={isDeleting}
+              >
+                {isDeleting && <span className={styles.dialogSpinner} />}
+                {isDeleting ? "Deleting…" : "Delete All"}
+              </button>
             </div>
           </div>
-        );
-      })}
-    </div>
+        </div>
+      )}
+    </>
   );
 }
