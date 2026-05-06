@@ -45,40 +45,6 @@ const STATUS_LABEL = {
 
 const SETUP_CACHE_KEY = "gradus_scheduling_setup";
 const YEAR_LEVELS = [1, 2, 3, 4];
-const STRATEGY_OPTIONS = [
-  { value: "auto_best", label: "Auto Best (Top Strategies)" },
-  { value: "auto_best_priority", label: "Auto Best + Priority Blocks" },
-  { value: "accuracy_first", label: "Max Accuracy (Exhaustive Rebalance)" },
-  { value: "scarcity_accuracy", label: "Scarcity Max Accuracy (Exhaustive Rebalance)" },
-  { value: "multi_signal_accuracy", label: "Multi-Signal Max Accuracy (Exhaustive Rebalance)" },
-  { value: "flex_rescue", label: "Flex Rescue (Strict)" },
-  { value: "long_block_priority", label: "Long Block Priority (Combined > Split > Single > Flexible > Split Lec)" },
-  { value: "long_block_rescue", label: "Long Block Rescue (Bottleneck + Priority Blocks)" },
-  { value: "venue_pressure_blocks", label: "Venue Pressure + Priority Blocks" },
-  { value: "day_cap_blocks", label: "Day Cap + Priority Blocks" },
-  { value: "day_cap_tightest_first", label: "Day Cap Tightest First" },
-  { value: "session_density_first", label: "Session Density First (1.5h + Gap Smoothing)" },
-  { value: "bottleneck_rescue", label: "Bottleneck Rescue (Long Block + Split)" },
-  { value: "venue_pressure_constraints", label: "Venue Pressure First" },
-  { value: "year_desc_constraints", label: "Year 4 -> 1 (Constrained)" },
-  { value: "constraints_only", label: "Most Constrained First" },
-  { value: "constraints_reverse_subjects", label: "Most Constrained First (Reverse Subjects)" },
-  { value: "year_asc_constraints", label: "Year 1 -> 4 (Constrained)" },
-  { value: "year_asc_reverse_subjects", label: "Year 1 -> 4 (Reverse Subjects)" },
-  { value: "year_desc_reverse_subjects", label: "Year 4 -> 1 (Reverse Subjects)" },
-];
-const DEFAULT_STRATEGY = "auto_best";
-const STRATEGY_LABEL = STRATEGY_OPTIONS.reduce((acc, option) => {
-  acc[option.value] = option.label;
-  return acc;
-}, {});
-const STRATEGY_VALUES = new Set(STRATEGY_OPTIONS.map((option) => option.value));
-
-function normalizeStrategy(value) {
-  const normalized = String(value || "").trim();
-  return STRATEGY_VALUES.has(normalized) ? normalized : DEFAULT_STRATEGY;
-}
-
 function normalizeWeeklyDaysToRules(weeklyDays) {
   const byProgramYear = new Map();
 
@@ -123,7 +89,6 @@ export default function GeneratePanel({
   recentLogs,
   scope,
   mode,
-  strategy,
   programId,
   sectionId,
   notes,
@@ -141,13 +106,6 @@ export default function GeneratePanel({
   const [isCancelling,  setIsCancelling]  = useState(false);
   const [startError,    setStartError]    = useState(null);
   const [recentRuns,    setRecentRuns]    = useState(recentLogs ?? []);
-  const [selectedStrategy, setSelectedStrategy] = useState(() => normalizeStrategy(strategy));
-  const [bigRocksAbTest, setBigRocksAbTest] = useState(false);
-
-  useEffect(() => {
-    setSelectedStrategy(normalizeStrategy(strategy));
-  }, [strategy]);
-
   /* Poll while a job is active — setInterval callback is lint-safe */
   useEffect(() => {
     if (!activeJob) return;
@@ -191,7 +149,7 @@ export default function GeneratePanel({
         status: "pending",
         scope,
         regeneration_mode: mode,
-        strategy: selectedStrategy,
+        strategy: "flex_rescue",
         started_at: null,
         finished_at: null,
         summary: {},
@@ -207,9 +165,7 @@ export default function GeneratePanel({
           logId: result.logId,
           termId: result.termId,
           sectionId: scope === "per_section" ? sectionId : undefined,
-          strategy: selectedStrategy,
           sectionDayCapRules,
-          bigRocksAbTest,
         }),
       }).catch(() => {});
     } catch (e) {
@@ -444,40 +400,6 @@ export default function GeneratePanel({
               <div className={styles.configSummaryItem}>
                 <span className={styles.configSummaryLabel}>Mode</span>
                 <span className={styles.configSummaryBadge}>{MODE_LABEL[mode] ?? mode}</span>
-              </div>
-              <div className={styles.configSummaryItem}>
-                <span className={styles.configSummaryLabel}>Strategy</span>
-                <div className={styles.configSummaryControl}>
-                  <select
-                    className={styles.configSummarySelect}
-                    value={selectedStrategy}
-                    onChange={(event) => setSelectedStrategy(event.target.value)}
-                    disabled={isActive || isStarting}
-                  >
-                    {STRATEGY_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <span className={styles.configSummarySelectHint}>
-                    {STRATEGY_LABEL[selectedStrategy] ?? STRATEGY_LABEL[DEFAULT_STRATEGY]}
-                  </span>
-                </div>
-              </div>
-              <div className={styles.configSummaryItem}>
-                <span className={styles.configSummaryLabel}>Big Rocks A/B</span>
-                <label className={styles.configSummaryToggle}>
-                  <input
-                    type="checkbox"
-                    checked={bigRocksAbTest}
-                    onChange={(event) => setBigRocksAbTest(event.target.checked)}
-                    disabled={isActive || isStarting}
-                  />
-                  <span className={styles.configSummaryToggleText}>
-                    Compare with Big Rocks off
-                  </span>
-                </label>
               </div>
               {scope === "per_program" && (
                 <div className={styles.configSummaryItem}>

@@ -2,7 +2,7 @@ import { getGeneratePageData } from "./services/generateService";
 import GeneratePanelWrapper from "./components/GeneratePanelWrapper";
 
 export default async function GeneratePage({ searchParams }) {
-  const { scope, mode, strategy, programId, sectionId, notes } = await searchParams;
+  const { scope, mode, programId, sectionId, notes } = await searchParams;
 
   const { activeTerm, recentLogs, selectedProgram, selectedSection } =
     await getGeneratePageData({ programId, sectionId });
@@ -13,7 +13,6 @@ export default async function GeneratePage({ searchParams }) {
       recentLogs={recentLogs}
       scope={scope ?? "full"}
       mode={mode ?? "full"}
-      strategy={strategy ?? null}
       programId={programId ?? null}
       sectionId={sectionId ?? null}
       notes={notes ?? ""}

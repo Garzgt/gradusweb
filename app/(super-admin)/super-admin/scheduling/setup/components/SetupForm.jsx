@@ -10,30 +10,6 @@ import WeeklyClassDays from "./WeeklyClassDays";
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 const YEAR_LEVELS = [1, 2, 3, 4];
 const DEFAULT_WEEKLY_CLASS_DAYS = 6;
-const STRATEGY_OPTIONS = [
-  { value: "auto_best", label: "Auto Best (Top Strategies)" },
-  { value: "auto_best_priority", label: "Auto Best + Priority Blocks" },
-  { value: "accuracy_first", label: "Max Accuracy (Exhaustive Rebalance)" },
-  { value: "scarcity_accuracy", label: "Scarcity Max Accuracy (Exhaustive Rebalance)" },
-  { value: "multi_signal_accuracy", label: "Multi-Signal Max Accuracy (Exhaustive Rebalance)" },
-  { value: "flex_rescue", label: "Flex Rescue (Strict)" },
-  { value: "long_block_priority", label: "Long Block Priority (Combined > Split > Single > Flexible > Split Lec)" },
-  { value: "long_block_rescue", label: "Long Block Rescue (Bottleneck + Priority Blocks)" },
-  { value: "venue_pressure_blocks", label: "Venue Pressure + Priority Blocks" },
-  { value: "day_cap_blocks", label: "Day Cap + Priority Blocks" },
-  { value: "day_cap_tightest_first", label: "Day Cap Tightest First" },
-  { value: "session_density_first", label: "Session Density First (1.5h + Gap Smoothing)" },
-  { value: "bottleneck_rescue", label: "Bottleneck Rescue (Long Block + Split)" },
-  { value: "venue_pressure_constraints", label: "Venue Pressure First" },
-  { value: "year_desc_constraints", label: "Year 4 -> 1 (Constrained)" },
-  { value: "constraints_only", label: "Most Constrained First" },
-  { value: "constraints_reverse_subjects", label: "Most Constrained First (Reverse Subjects)" },
-  { value: "year_asc_constraints", label: "Year 1 -> 4 (Constrained)" },
-  { value: "year_asc_reverse_subjects", label: "Year 1 -> 4 (Reverse Subjects)" },
-  { value: "year_desc_reverse_subjects", label: "Year 4 -> 1 (Reverse Subjects)" },
-];
-const DEFAULT_STRATEGY = "auto_best";
-const STRATEGY_VALUES = new Set(STRATEGY_OPTIONS.map((item) => item.value));
 
 const STEPS = [
   { id: "setup", label: "Setup" },
@@ -69,11 +45,6 @@ function boot() {
 function writeCache(data) {
   _boot = data;
   try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch {}
-}
-
-function normalizeStrategy(value) {
-  const normalized = String(value || "").trim();
-  return STRATEGY_VALUES.has(normalized) ? normalized : DEFAULT_STRATEGY;
 }
 
 function buildDefaultWeeklyDays(programs = []) {
@@ -130,7 +101,6 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
   /* All state reads from localStorage on first mount via lazy initializers */
   const [scope,             setScope]             = useState(() => boot().scope             ?? "full");
   const [mode,              setMode]              = useState(() => boot().mode              ?? "full");
-  const [strategy,          setStrategy]          = useState(() => normalizeStrategy(boot().strategy));
   const [selectedProgramId, setSelectedProgramId] = useState(() => boot().selectedProgramId ?? "");
   const [selectedSectionId, setSelectedSectionId] = useState(() => boot().selectedSectionId ?? "");
   const [notes,             setNotes]             = useState(() => boot().notes             ?? "");
@@ -143,7 +113,6 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
     writeCache({
       scope,
       mode,
-      strategy,
       selectedProgramId,
       selectedSectionId,
       notes,
@@ -151,7 +120,7 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
       filterProgram,
       filterYear,
     });
-  }, [scope, mode, strategy, selectedProgramId, selectedSectionId, notes, weeklyDays, filterProgram, filterYear]);
+  }, [scope, mode, selectedProgramId, selectedSectionId, notes, weeklyDays, filterProgram, filterYear]);
 
   const termId = activeTerm?.id ?? null;
 
@@ -182,7 +151,6 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
     writeCache({
       scope,
       mode,
-      strategy,
       selectedProgramId,
       selectedSectionId,
       notes,
@@ -191,7 +159,7 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
       filterYear,
     });
 
-    const p = new URLSearchParams({ scope, mode, strategy });
+    const p = new URLSearchParams({ scope, mode });
     if (scope === "per_program" && selectedProgramId) p.set("programId", selectedProgramId);
     if (scope === "per_section" && selectedSectionId) p.set("sectionId", selectedSectionId);
     if (notes.trim()) p.set("notes", notes.trim());
@@ -201,7 +169,6 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
   function handleReset() {
     setScope("full");
     setMode("full");
-    setStrategy(DEFAULT_STRATEGY);
     setSelectedProgramId("");
     setSelectedSectionId("");
     setNotes("");
@@ -405,36 +372,6 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
               Regeneration Mode
             </div>
             <RegenerationModeSelector value={mode} onChange={setMode} disabled={!termId} />
-          </div>
-
-          {/* Strategy */}
-          <div className={styles.configSection}>
-            <div className={styles.configSectionLabel}>
-              <span className={styles.configSectionIcon}>
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 2v4M6.4 4.4l2.8 2.8M2 12h4M4.4 17.6l2.8-2.8M12 18v4M17.6 19.6l-2.8-2.8M18 12h4M19.6 6.4l-2.8 2.8" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              </span>
-              Generation Strategy
-            </div>
-            <div className={styles.subSelectGroup}>
-              <span className={styles.subSelectLabel}>Select Strategy</span>
-              <div className={styles.subSelectWrap}>
-                <select
-                  className={styles.subSelect}
-                  value={strategy}
-                  onChange={(event) => setStrategy(event.target.value)}
-                  disabled={!termId}
-                >
-                  {STRATEGY_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
           </div>
 
           {/* Weekly Class Days */}

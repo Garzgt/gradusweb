@@ -209,29 +209,6 @@ function buildDiagnosisHighlights(unscheduledNotes, conflictNotes, options = {})
 const SCOPE_LABEL = { full: 'Full Schedule', per_program: 'By Program', per_section: 'By Section', whole_term: 'Whole Term', program: 'By Program', single_section: 'By Section' };
 const MODE_LABEL  = { full: 'Full Regeneration', scoped: 'Scoped Run', targeted: 'Targeted Correction', full_regeneration: 'Full Regeneration', replace_section: 'Replace Section', generate_unscheduled: 'Generate Unscheduled' };
 
-const STRATEGY_LABEL = {
-  auto_best                   : 'Auto Best (Top Strategies)',
-  auto_best_priority           : 'Auto Best + Priority Blocks',
-  accuracy_first              : 'Max Accuracy (Exhaustive Rebalance)',
-  scarcity_accuracy           : 'Scarcity Max Accuracy (Exhaustive Rebalance)',
-  multi_signal_accuracy        : 'Multi-Signal Max Accuracy (Exhaustive Rebalance)',
-  flex_rescue                  : 'Flex Rescue (Strict)',
-  long_block_priority         : 'Long Block Priority (Combined > Split > Single > Flexible > Split Lec)',
-  long_block_rescue           : 'Long Block Rescue (Bottleneck + Priority Blocks)',
-  venue_pressure_blocks       : 'Venue Pressure + Priority Blocks',
-  day_cap_blocks              : 'Day Cap + Priority Blocks',
-  day_cap_tightest_first      : 'Day Cap Tightest First',
-  session_density_first       : 'Session Density First (1.5h + Gap Smoothing)',
-  bottleneck_rescue           : 'Bottleneck Rescue (Long Block + Split)',
-  venue_pressure_constraints  : 'Venue Pressure First',
-  year_desc_constraints       : 'Year 4 → 1 (Constrained)',
-  constraints_only            : 'Most Constrained First',
-  constraints_reverse_subjects: 'Most Constrained First (Reverse Subjects)',
-  year_asc_constraints        : 'Year 1 → 4 (Constrained)',
-  year_asc_reverse_subjects   : 'Year 1 → 4 (Reverse Subjects)',
-  year_desc_reverse_subjects  : 'Year 4 → 1 (Reverse Subjects)',
-};
-
 function readSetupCache() {
   try { return JSON.parse(localStorage.getItem('gradus_scheduling_setup') || '{}'); }
   catch { return {}; }
@@ -254,7 +231,6 @@ function buildAIDiagnosticReport(job) {
   const total       = summary.sections_total ?? 0;
   const notes       = summary.generation_notes ?? null;
   const stratMeta   = notes?.strategy ?? null;
-  const bigRocksAb  = stratMeta?.big_rocks_ab ?? null;
   const unschNotes  = notes?.unscheduled ?? null;
   const confNotes   = notes?.conflicts ?? null;
   const recs        = Array.isArray(notes?.recommendations) ? notes.recommendations : [];
@@ -264,11 +240,8 @@ function buildAIDiagnosticReport(job) {
     includeAdjustmentCounts: true,
   });
 
-  // Resolve strategy label — job.strategy is now populated from DB
-  const configuredStrategy = strategy ?? '—';
-  const configuredStrategyLabel = STRATEGY_LABEL[configuredStrategy] ?? configuredStrategy;
   const selectedStrategyId    = stratMeta?.selected?.id ?? null;
-  const selectedStrategyLabel = stratMeta?.selected?.label ?? STRATEGY_LABEL[selectedStrategyId] ?? null;
+  const selectedStrategyLabel = stratMeta?.selected?.label ?? selectedStrategyId ?? null;
 
   // Weekly class day caps — prefer summary (what was actually sent to engine), fall back to localStorage
   const capRules = Array.isArray(summary.section_day_cap_rules) ? summary.section_day_cap_rules : [];
@@ -306,8 +279,8 @@ function buildAIDiagnosticReport(job) {
   s(`- Status   : ${status?.toUpperCase() ?? '—'}`);
   s(`- Scope    : ${SCOPE_LABEL[scope] ?? scope ?? '—'}`);
   s(`- Mode     : ${MODE_LABEL[regeneration_mode] ?? regeneration_mode ?? '—'}`);
-  s(`- Strategy : ${configuredStrategy} — ${configuredStrategyLabel}`);
-  if (selectedStrategyId && selectedStrategyId !== configuredStrategy) {
+  s(`- Strategy : flex_rescue — Flex Rescue (Strict)`);
+  if (selectedStrategyId) {
     s(`  → Auto-selected: ${selectedStrategyId} — ${selectedStrategyLabel ?? selectedStrategyId}`);
   }
   h(`- Duration : ${durationStr}`);
@@ -373,14 +346,6 @@ function buildAIDiagnosticReport(job) {
       }
       s('');
     }
-  }
-
-  if (bigRocksAb?.enabled) {
-    h('### BIG ROCKS A/B');
-    s(`- Big Rocks (on)  : unscheduled=${bigRocksAb.big_rocks?.unscheduled_count ?? '—'}, conflicts=${bigRocksAb.big_rocks?.projected_conflicts ?? '—'}, entries=${bigRocksAb.big_rocks?.entries_created ?? '—'}`);
-    s(`- Big Rocks (off) : unscheduled=${bigRocksAb.baseline?.unscheduled_count ?? '—'}, conflicts=${bigRocksAb.baseline?.projected_conflicts ?? '—'}, entries=${bigRocksAb.baseline?.entries_created ?? '—'}`);
-    s(`- Delta (on-off)  : unscheduled=${bigRocksAb.delta?.unscheduled ?? '—'}, conflicts=${bigRocksAb.delta?.projected_conflicts ?? '—'}, entries=${bigRocksAb.delta?.entries_created ?? '—'}`);
-    s('');
   }
 
   if (unscheduled > 0) {
