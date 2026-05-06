@@ -1,2 +1,101 @@
-﻿/* Placeholder styles */
+/* ── Page layout ── */
+.page { display: flex; flex-direction: column; gap: 12px; }
 
+/* ── Page header ── */
+.pageHeader {
+  background: #ffffff; border: 1px solid #e4eaf2; border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05); padding: 16px 20px;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap;
+}
+.pageHeaderLeft  { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pageEyebrow     { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #9aabbc; }
+.pageTitle       { font-size: 1.1rem; font-weight: 800; color: #1e2f45; margin: 0; line-height: 1.2; }
+.pageSubtitle    { font-size: 0.845rem; color: #6b7d94; margin: 2px 0 0; line-height: 1.5; }
+.metaRow         { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.metaPill        { display: inline-flex; align-items: center; gap: 5px; border-radius: 100px; border: 1px solid #d0e4f7; background: #eff6ff; color: #4a87d0; padding: 4px 10px; font-size: 11px; font-weight: 600; }
+.metaPillActive  { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.metaPillWarn    { background: #fff7ed; border-color: #fed7aa; color: #c2410c; }
+
+/* ── No-term banner ── */
+.noTermBanner {
+  display: flex; align-items: center; gap: 10px;
+  background: #fff7ed; border: 1px solid #fed7aa; border-radius: 9px;
+  padding: 13px 16px; font-size: 0.855rem; font-weight: 600; color: #c2410c;
+}
+
+/* ── Export card grid ── */
+.exportGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+/* ── Export card ── */
+.exportCard {
+  background: #fff; border: 1px solid #e4eaf2; border-radius: 12px;
+  box-shadow: 0 1px 5px rgba(0,0,0,0.05); padding: 20px;
+  display: flex; flex-direction: column; gap: 16px;
+  transition: box-shadow 120ms ease, border-color 120ms ease;
+}
+.exportCard:hover { box-shadow: 0 3px 14px rgba(0,0,0,0.09); border-color: #c8d8ec; }
+
+/* ── Card head (icon + title) ── */
+.exportCardHead { display: flex; align-items: flex-start; gap: 14px; }
+.exportCardIcon {
+  width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0;
+  display: grid; place-items: center;
+}
+.exportCardIcon[data-color="blue"]   { background: #eff6ff; color: #2563eb; }
+.exportCardIcon[data-color="green"]  { background: #f0fdf4; color: #16a34a; }
+.exportCardIcon[data-color="purple"] { background: #f5f3ff; color: #7c3aed; }
+
+.exportCardTitle { font-size: 0.97rem; font-weight: 800; color: #1e2f45; margin: 0 0 3px; line-height: 1.2; }
+.exportCardDesc  { font-size: 0.825rem; color: #7b8fa4; line-height: 1.45; margin: 0; }
+
+/* ── Field ── */
+.exportField  { display: flex; flex-direction: column; gap: 6px; }
+.exportLabel  { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #9aabbc; }
+.exportSelect {
+  width: 100%; padding: 8px 10px; border-radius: 8px;
+  border: 1.5px solid #d7deea; background: #fff;
+  font-size: 0.855rem; color: #1e2f45; cursor: pointer;
+  transition: border-color 80ms ease;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aabbc' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 30px;
+}
+.exportSelect:focus { outline: none; border-color: #4a87d0; box-shadow: 0 0 0 3px rgba(74,135,208,0.14); }
+.exportSelect:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Action buttons ── */
+.exportActions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+
+.btnExcel {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 16px; border-radius: 8px; font-size: 0.845rem; font-weight: 700;
+  background: #1c3356; color: #fff; border: none; cursor: pointer;
+  transition: background 80ms ease; white-space: nowrap; flex: 1; justify-content: center;
+}
+.btnExcel:hover:not(:disabled) { background: #253f66; }
+.btnExcel:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btnPdf {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 16px; border-radius: 8px; font-size: 0.845rem; font-weight: 700;
+  background: #f7f9fc; border: 1.5px solid #d7deea; color: #3a4d62;
+  cursor: pointer; transition: background 80ms ease, border-color 80ms ease;
+  white-space: nowrap; flex: 1; justify-content: center;
+}
+.btnPdf:hover:not(:disabled) { background: #eef2fa; border-color: #b0c0d8; color: #1e2f45; }
+.btnPdf:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ── Spinner ── */
+.spinner {
+  display: inline-block; width: 13px; height: 13px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.35); border-top-color: #fff;
+  animation: spin 0.6s linear infinite; flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
