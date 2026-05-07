@@ -54,7 +54,7 @@
 .exportCardDesc  { font-size: 0.825rem; color: #7b8fa4; line-height: 1.45; margin: 0; }
 
 /* ── Field ── */
-.exportField  { display: flex; flex-direction: column; gap: 6px; }
+.exportField  { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
 .exportLabel  { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #9aabbc; }
 .exportSelect {
   width: 100%; padding: 8px 10px; border-radius: 8px;
@@ -71,7 +71,7 @@
 .exportSelect:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ── Action buttons ── */
-.exportActions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.exportActions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
 
 .btnExcel {
   display: inline-flex; align-items: center; gap: 6px;
