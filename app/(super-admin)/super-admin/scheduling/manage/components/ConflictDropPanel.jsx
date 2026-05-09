@@ -9,6 +9,7 @@ const TYPE_LABELS = {
   saturday_violation:        "Saturday Blocked",
   venue_mismatch:            "Venue Type Mismatch",
   venue_program_restriction: "Venue Restriction",
+  subject_day_repeat:        "Same Subject Same Day",
 };
 
 const AUTO_CLOSE_MS = 2500;
@@ -65,6 +66,16 @@ export default function ConflictDropPanel({ dialog, onConfirm, onCancel }) {
           </p>
         </div>
       </div>
+
+      {/* Pre-existing conflict note */}
+      {dialog.originalHadConflict && (
+        <div className={styles.conflictPreexistNote}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <span>This block already had a conflict at its <strong>original position</strong> — not caused by this move.</span>
+        </div>
+      )}
 
       {/* Conflict list */}
       <div className={styles.conflictPanelBody}>

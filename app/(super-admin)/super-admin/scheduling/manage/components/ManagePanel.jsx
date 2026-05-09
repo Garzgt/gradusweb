@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import styles from "../page.module.css";
 import ScheduleFilterBar       from "./ScheduleFilterBar";
@@ -204,10 +204,14 @@ export default function ManagePanel({
   }, [selectedSectionId, activeTerm?.id]);
 
   // ── Drag & drop handler ─────────────────────────────────────────────────────
-  const handleDrop = useCallback(async ({ entry, newDayOfWeek, newStartTime, newEndTime }) => {
+  async function handleDrop({ entry, newDayOfWeek, newStartTime, newEndTime }) {
     if (!activeTerm?.id) return;
 
-    const newDurMins = toMins(newEndTime) - toMins(newStartTime);
+    const newDurMins          = toMins(newEndTime) - toMins(newStartTime);
+    const originalHadConflict = entry.conflict_flag === true;
+    // Snapshot the pending change that already exists for this entry (if any),
+    // so "Move Back" can restore it instead of wiping it.
+    const existingPending = pendingChanges.find(p => p.entryId === entry.id) ?? null;
 
     // Optimistic update
     const updatedEntry = {
@@ -234,21 +238,25 @@ export default function ManagePanel({
         : 999;
 
       if (conflicts.length === 0) {
-        // Clean drop → add to pending immediately
-        addPendingChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime });
+        // Clean drop → pending change clears conflict_flag on save
+        addPendingChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime, hasConflict: false });
       } else if (maxSeverity <= 2) {
-        // Critical conflict → show dialog, wait for user confirm/cancel
-        setConflictDialog({ entryId: entry.id, originalEntry: entry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose: false });
+        // Critical → show dialog, require explicit confirm; store existing pending for cancel restore
+        setConflictDialog({ entryId: entry.id, originalEntry: entry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose: false, originalHadConflict, existingPending });
       } else {
-        // Warn-level → add to pending + show auto-closing panel
-        addPendingChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime, conflicts });
-        setConflictDialog({ entryId: entry.id, originalEntry: entry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose: true });
+        // Warn-level → add to pending immediately + show auto-closing panel
+        setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, conflict_flag: true } : e));
+        addPendingChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime, conflicts, hasConflict: true });
+        setConflictDialog({ entryId: entry.id, originalEntry: entry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose: true, originalHadConflict, existingPending });
       }
     } catch {
-      // On server error: revert
+      // On server error: revert optimistic update and restore pending
       setEntries(prev => prev.map(e => e.id === entry.id ? entry : e));
+      if (existingPending) {
+        addPendingChange(existingPending);
+      }
     }
-  }, [activeTerm?.id]);
+  }
 
   function addPendingChange(change) {
     setPendingChanges(prev => {
@@ -276,10 +284,19 @@ export default function ManagePanel({
     const d = conflictDialog;
     setConflictDialog(null);
     if (!d) return;
-    // Revert the optimistic update
+    // Revert the optimistic update to the entry's state before this drag
     setEntries(prev => prev.map(e => e.id === d.entryId ? d.originalEntry : e));
-    // Also remove from pending (covers the warn-level case where it was already added)
-    setPendingChanges(prev => prev.filter(p => p.entryId !== d.entryId));
+    // Restore or remove the pending change:
+    // - If a clean pending change existed BEFORE this drag, put it back
+    // - Otherwise remove entirely (this drag was the only thing pending)
+    if (d.existingPending) {
+      setPendingChanges(prev => [
+        ...prev.filter(p => p.entryId !== d.entryId),
+        d.existingPending,
+      ]);
+    } else {
+      setPendingChanges(prev => prev.filter(p => p.entryId !== d.entryId));
+    }
   }
 
   // ── Venue edit handlers ─────────────────────────────────────────────────────
@@ -323,6 +340,7 @@ export default function ManagePanel({
         startTime:   p.startTime,
         endTime:     p.endTime,
         hasConflict: p.hasConflict ?? false,
+        conflicts:   p.conflicts ?? [],
         ...(p.venueId !== undefined ? { venueId: p.venueId } : {}),
       }));
       await batchSaveEntryMoves({ termId: activeTerm.id, moves });

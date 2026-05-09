@@ -203,6 +203,18 @@ export default function DraggableScheduleTable({
       break;
     }
 
+    // Same subject already on this day (soft warning, doesn't override a time-overlap conflict)
+    if (state === "valid" && activeEntry.subject_id) {
+      for (const e of entries) {
+        if (e.id === activeEntry.id) continue;
+        if (e.day_of_week !== overDay) continue;
+        if (e.subject_id === activeEntry.subject_id) {
+          state = "warn";
+          break;
+        }
+      }
+    }
+
     for (let r = overRow; r < overRow + rowSpan; r++) {
       map.set(`cell-${overDay}-${r}`, state);
     }

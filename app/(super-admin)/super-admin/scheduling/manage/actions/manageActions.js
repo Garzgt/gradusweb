@@ -242,7 +242,7 @@ export async function checkDropConflicts({ entryId, termId, newDayOfWeek, newSta
   // Load the moved entry's teacher, venue, section
   const { data: movedEntry, error: meErr } = await supabaseAdmin
     .from("schedule_entries")
-    .select("id, teacher_id, venue_id, section_id, subjects!subject_id(subject_type)")
+    .select("id, teacher_id, venue_id, section_id, subject_id, subjects!subject_id(subject_type)")
     .eq("id", entryId)
     .single();
   if (meErr) throw meErr;
@@ -292,29 +292,77 @@ export async function checkDropConflicts({ entryId, termId, newDayOfWeek, newSta
     }
   }
 
+  // Same subject already on this day for this section (soft warning)
+  if (movedEntry.subjects?.subject_type !== "ojt" && movedEntry.subject_id) {
+    const { data: sameDayRows, error: sdErr } = await supabaseAdmin
+      .from("schedule_entries")
+      .select("id")
+      .eq("term_id", termId)
+      .eq("section_id", movedEntry.section_id)
+      .eq("subject_id", movedEntry.subject_id)
+      .eq("day_of_week", newDayOfWeek)
+      .neq("id", entryId);
+    if (sdErr) throw sdErr;
+    if ((sameDayRows ?? []).length > 0) {
+      conflicts.push({
+        type:        "subject_day_repeat",
+        severity:    3,
+        description: "This subject is already scheduled on this day for this section",
+      });
+    }
+  }
+
   // Deduplicate by type
   return conflicts.filter((c, i, arr) => arr.findIndex(x => x.type === c.type) === i);
 }
 
 export async function batchSaveEntryMoves({ termId, moves }) {
-  // moves = [{ entryId, dayOfWeek, startTime, endTime, venueId? }]
+  // moves = [{ entryId, dayOfWeek, startTime, endTime, hasConflict, conflicts[], venueId? }]
   for (const move of moves) {
+    // 1. Update entry position
     const upd = {
       day_of_week:   move.dayOfWeek,
       start_time:    move.startTime,
       end_time:      move.endTime,
       is_manual:     true,
-      conflict_flag: move.hasConflict === true ? true : false,
+      conflict_flag: move.hasConflict === true,
       updated_at:    new Date().toISOString(),
     };
     if (move.venueId !== undefined) upd.venue_id = move.venueId;
 
-    const { error } = await supabaseAdmin
+    const { error: updErr } = await supabaseAdmin
       .from("schedule_entries")
       .update(upd)
       .eq("id", move.entryId)
       .eq("term_id", termId);
-    if (error) throw error;
+    if (updErr) throw updErr;
+
+    // 2. Delete old schedule_conflicts rows tied to this entry
+    //    (position changed — previous conflicts no longer apply)
+    const { error: delErr } = await supabaseAdmin
+      .from("schedule_conflicts")
+      .delete()
+      .eq("term_id", termId)
+      .eq("schedule_entry_id", move.entryId);
+    if (delErr) throw delErr;
+
+    // 3. If admin overrode a conflict, insert fresh rows so the
+    //    Conflicts page shows them and admin can mark them resolved
+    if (move.hasConflict && move.conflicts?.length > 0) {
+      const rows = move.conflicts.map(c => ({
+        term_id:           termId,
+        schedule_entry_id: move.entryId,
+        conflict_type:     c.type,
+        severity:          c.severity,
+        description:       c.description,
+        is_resolved:       false,
+        metadata:          { source: "manual_drag_override" },
+      }));
+      const { error: insErr } = await supabaseAdmin
+        .from("schedule_conflicts")
+        .insert(rows);
+      if (insErr) throw insErr;
+    }
   }
   return { saved: moves.length };
 }
