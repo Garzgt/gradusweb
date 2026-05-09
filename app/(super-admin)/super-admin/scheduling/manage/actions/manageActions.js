@@ -1,13 +1,29 @@
 "use server";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 
+function toMins(t) {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function timeOverlap(s1, e1, s2, e2) {
+  return toMins(s1) < toMins(e2) && toMins(s2) < toMins(e1);
+}
+
+function addMins(timeStr, mins) {
+  const total = toMins(timeStr) + mins;
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
 export async function getEntriesForSection(sectionId, termId) {
   const { data, error } = await supabaseAdmin
     .from("schedule_entries")
     .select(`
       id, day_of_week, start_time, end_time, duration_minutes,
       section_id, subject_id, teacher_id, venue_id,
-      schedule_status, is_manual, conflict_flag,
+      schedule_status, is_manual, conflict_flag, session_type,
       subjects!subject_id(id, subject_code, title, color_hex, subject_type, lec_units, lab_units, credit_units),
       teachers!teacher_id(id, first_name, last_name),
       venues!venue_id(id, name, venue_type)
@@ -218,4 +234,179 @@ export async function deleteSchedulesByScope({ termId, scope, programId, section
   if (!sectionRow) throw new Error("Selected section is not active in this term.");
 
   return deleteBySectionIds(termId, [sectionRow.id]);
+}
+
+// ── Drag & Drop server actions ────────────────────────────────────────────────
+
+export async function checkDropConflicts({ entryId, termId, newDayOfWeek, newStartTime, newEndTime }) {
+  // Load the moved entry's teacher, venue, section
+  const { data: movedEntry, error: meErr } = await supabaseAdmin
+    .from("schedule_entries")
+    .select("id, teacher_id, venue_id, section_id, subjects!subject_id(subject_type)")
+    .eq("id", entryId)
+    .single();
+  if (meErr) throw meErr;
+
+  // Build OR filter: candidates sharing teacher, venue, or section
+  const orParts = [`section_id.eq.${movedEntry.section_id}`];
+  if (movedEntry.teacher_id) orParts.push(`teacher_id.eq.${movedEntry.teacher_id}`);
+  if (movedEntry.venue_id)   orParts.push(`venue_id.eq.${movedEntry.venue_id}`);
+
+  const { data: candidates, error: cErr } = await supabaseAdmin
+    .from("schedule_entries")
+    .select("id, day_of_week, start_time, end_time, teacher_id, venue_id, section_id, subjects!subject_id(subject_type, title)")
+    .eq("term_id", termId)
+    .neq("id", entryId)
+    .or(orParts.join(","));
+  if (cErr) throw cErr;
+
+  const conflicts = [];
+  for (const c of candidates ?? []) {
+    if (c.day_of_week !== newDayOfWeek) continue;
+    if (!timeOverlap(newStartTime, newEndTime, c.start_time, c.end_time)) continue;
+
+    if (movedEntry.teacher_id && c.teacher_id === movedEntry.teacher_id) {
+      conflicts.push({ type: "teacher_overlap", severity: 1, description: "Teacher already has a class at this time slot" });
+    }
+    if (
+      movedEntry.venue_id &&
+      c.venue_id === movedEntry.venue_id &&
+      movedEntry.subjects?.subject_type !== "ojt"
+    ) {
+      conflicts.push({ type: "room_overlap", severity: 2, description: "Room is already booked at this time slot" });
+    }
+    if (c.section_id === movedEntry.section_id) {
+      conflicts.push({ type: "section_overlap", severity: 1, description: "Section already has a class at this time slot" });
+    }
+  }
+
+  // Saturday violation
+  if (newDayOfWeek === 6) {
+    const { data: sec } = await supabaseAdmin
+      .from("sections")
+      .select("saturday_blocked, year_level")
+      .eq("id", movedEntry.section_id)
+      .single();
+    if (sec && (Number(sec.year_level) === 1 || sec.saturday_blocked)) {
+      conflicts.push({ type: "saturday_violation", severity: 2, description: "Saturday is blocked for this section" });
+    }
+  }
+
+  // Deduplicate by type
+  return conflicts.filter((c, i, arr) => arr.findIndex(x => x.type === c.type) === i);
+}
+
+export async function batchSaveEntryMoves({ termId, moves }) {
+  // moves = [{ entryId, dayOfWeek, startTime, endTime, venueId? }]
+  for (const move of moves) {
+    const upd = {
+      day_of_week:   move.dayOfWeek,
+      start_time:    move.startTime,
+      end_time:      move.endTime,
+      is_manual:     true,
+      conflict_flag: move.hasConflict === true ? true : false,
+      updated_at:    new Date().toISOString(),
+    };
+    if (move.venueId !== undefined) upd.venue_id = move.venueId;
+
+    const { error } = await supabaseAdmin
+      .from("schedule_entries")
+      .update(upd)
+      .eq("id", move.entryId)
+      .eq("term_id", termId);
+    if (error) throw error;
+  }
+  return { saved: moves.length };
+}
+
+// ── Venue filtering helpers ───────────────────────────────────────────────────
+const BSIT_COMLAB_NAMES = new Set([
+  "COMLAB 1", "COMLAB 2", "COM LAB 1", "COM LAB 2", "CL 1", "CL 2", "CL1", "CL2",
+]);
+const BSHM_LAB_NAMES = new Set(["KITCHEN", "FUNCTION HALL"]);
+
+function normVenueName(n) {
+  return String(n || "").trim().toUpperCase().replace(/\s+/g, " ");
+}
+
+function filterVenuesByContext(venues, subjectType, sessionType, programCode) {
+  const prog   = normVenueName(programCode);
+  const sType  = String(sessionType  || "").toLowerCase();
+  const subjT  = String(subjectType  || "").toLowerCase();
+
+  // OJT never needs a venue
+  if (subjT === "ojt") return [];
+
+  // PE → open_area only
+  if (subjT === "pe") return venues.filter(v => v.venue_type === "open_area");
+
+  const isLabSession = sType === "lab" || sType === "combined";
+
+  if (isLabSession) {
+    if (prog === "BSIT") {
+      return venues.filter(v => BSIT_COMLAB_NAMES.has(normVenueName(v.name)));
+    }
+    if (prog === "BSHM") {
+      return venues.filter(v => BSHM_LAB_NAMES.has(normVenueName(v.name)));
+    }
+    // Other programs → all lab venues (excluding BSIT/BSHM-restricted ones)
+    return venues.filter(v =>
+      v.venue_type === "lab" &&
+      !BSIT_COMLAB_NAMES.has(normVenueName(v.name)) &&
+      !BSHM_LAB_NAMES.has(normVenueName(v.name))
+    );
+  }
+
+  // Lecture (default) → lecture rooms only, excluding program-restricted ones
+  return venues.filter(v => {
+    if (v.venue_type !== "lecture") return false;
+    // exclude restricted venues that belong to other programs
+    const key  = normVenueName(v.name);
+    const rule = BSIT_COMLAB_NAMES.has(key) || BSHM_LAB_NAMES.has(key);
+    return !rule;
+  });
+}
+
+export async function getAvailableVenues({
+  termId,
+  dayOfWeek,
+  startTime,
+  endTime,
+  excludeEntryId,
+  subjectType,
+  sessionType,
+  programCode,
+}) {
+  const [venuesRes, busyRes] = await Promise.all([
+    supabaseAdmin
+      .from("venues")
+      .select("id, name, venue_type, venue_subtype, capacity")
+      .eq("is_active", true)
+      .order("name"),
+    supabaseAdmin
+      .from("schedule_entries")
+      .select("venue_id, start_time, end_time")
+      .eq("term_id", termId)
+      .eq("day_of_week", dayOfWeek)
+      .neq("id", excludeEntryId),
+  ]);
+  if (venuesRes.error) throw venuesRes.error;
+  if (busyRes.error)   throw busyRes.error;
+
+  const busyIds = new Set(
+    (busyRes.data ?? [])
+      .filter(e => timeOverlap(startTime, endTime, e.start_time, e.end_time))
+      .map(e => e.venue_id)
+      .filter(Boolean)
+  );
+
+  // Apply venue context filtering (lab/lecture/pe/ojt × program)
+  const filtered = filterVenuesByContext(
+    venuesRes.data ?? [],
+    subjectType,
+    sessionType,
+    programCode
+  );
+
+  return filtered.map(v => ({ ...v, isAvailable: !busyIds.has(v.id) }));
 }
