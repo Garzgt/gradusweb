@@ -121,13 +121,16 @@ export default function VenueEditPopover({ state, termId, onSelect, onClose }) {
           <div className={styles.venuePopEmpty}>No venues match "{query}"</div>
         )}
         {!loading && !error && filtered.map(venue => {
-          const isCurrent = venue.id === state.entry.venue_id;
+          const isCurrent  = venue.id === state.entry.venue_id;
+          const isDisabled = !isCurrent && !venue.isAvailable;
           return (
             <button
               key={venue.id}
               type="button"
-              className={`${styles.venuePopItem} ${isCurrent ? styles.venuePopItemActive : ""}`}
-              onClick={() => onSelect(state.entry, venue)}
+              className={`${styles.venuePopItem} ${isCurrent ? styles.venuePopItemActive : ""} ${isDisabled ? styles.venuePopItemDisabled : ""}`}
+              onClick={() => !isDisabled && onSelect(state.entry, venue)}
+              disabled={isDisabled}
+              title={isDisabled ? "Room is already booked at this time slot" : undefined}
             >
               <div>
                 <div className={styles.venuePopItemName}>{venue.name}</div>
@@ -137,7 +140,7 @@ export default function VenueEditPopover({ state, termId, onSelect, onClose }) {
                 </div>
               </div>
               <span className={`${styles.venuePopItemBadge} ${
-                isCurrent       ? styles.venuePopItemBadgeCurrent :
+                isCurrent         ? styles.venuePopItemBadgeCurrent :
                 venue.isAvailable ? styles.venuePopItemBadgeAvail :
                                     styles.venuePopItemBadgeBusy
               }`}>

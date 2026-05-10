@@ -1083,7 +1083,8 @@
   transition: background 60ms ease;
 }
 .venuePopItem:last-child { border-bottom: none; }
-.venuePopItem:hover { background: #f0f7ff; }
+.venuePopItem:hover:not(:disabled) { background: #f0f7ff; }
+.venuePopItemDisabled { opacity: 0.45; cursor: not-allowed !important; }
 .venuePopItemActive { background: #eff6ff !important; }
 .venuePopItemName { font-size: 0.82rem; font-weight: 600; color: #1e2f45; line-height: 1.2; }
 .venuePopItemType { font-size: 0.70rem; font-weight: 600; color: #9aabbc; margin-top: 1px; }

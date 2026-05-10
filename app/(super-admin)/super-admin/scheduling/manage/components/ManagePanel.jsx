@@ -306,15 +306,28 @@ export default function ManagePanel({
   }
 
   function handleVenueSelect(entry, venue) {
-    // Optimistic update
+    // Venue is always free here (busy rooms are disabled in the popover).
+    // Strip any stale room_overlap conflict from the pending change.
+    const existing = pendingChanges.find(p => p.entryId === entry.id);
+    const newConflicts = (existing?.conflicts ?? []).filter(c => c.type !== "room_overlap");
+    const hasConflict = newConflicts.length > 0;
+
+    // Optimistic update — also clear conflict_flag if no conflicts remain
     setEntries(prev => prev.map(e =>
-      e.id === entry.id ? { ...e, venue_id: venue.id, venues: { id: venue.id, name: venue.name, venue_type: venue.venue_type } } : e
+      e.id === entry.id
+        ? { ...e, venue_id: venue.id, venues: { id: venue.id, name: venue.name, venue_type: venue.venue_type }, conflict_flag: hasConflict }
+        : e
     ));
+
     // Merge into pending changes
     setPendingChanges(prev => {
-      const existing = prev.find(p => p.entryId === entry.id);
-      if (existing) {
-        return prev.map(p => p.entryId === entry.id ? { ...p, venueId: venue.id } : p);
+      const ex = prev.find(p => p.entryId === entry.id);
+      if (ex) {
+        return prev.map(p =>
+          p.entryId === entry.id
+            ? { ...p, venueId: venue.id, conflicts: newConflicts, hasConflict }
+            : p
+        );
       }
       return [...prev, {
         entryId:       entry.id,
