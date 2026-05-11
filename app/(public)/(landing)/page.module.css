@@ -527,16 +527,11 @@
 }
 
 .brandMark {
-	inline-size: 2.45rem;
-	block-size: 2.45rem;
-	border-radius: 999px;
+	inline-size: 2.9rem;
+	block-size: 2.9rem;
 	display: grid;
 	place-items: center;
-	background: #ffffff;
-	color: var(--text-on-brand);
-	font-weight: 800;
-	padding: 0.16rem;
-	box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+	align-self: center;
 	transition: transform 320ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
@@ -1139,10 +1134,9 @@
 		gap: 0.62rem;
 	}
 
-	.brandMark,
-	.brandSeal {
-		inline-size: 2.25rem;
-		block-size: 2.25rem;
+	.brandMark {
+		inline-size: 2.6rem;
+		block-size: 2.6rem;
 	}
 
 	.navDesktop {

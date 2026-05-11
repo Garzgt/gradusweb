@@ -98,18 +98,15 @@ export default function LandingPage() {
               <Image
                 alt="GRADUS logo"
                 className={styles.brandMarkImage}
-                height={42}
+                height={48}
                 loading="eager"
                 src="/images/gradus-logo-new.png"
-                width={42}
+                width={48}
               />
             </span>
             <span className={styles.brandText}>
               <strong>GRADUS</strong>
               <small>Academic Platform</small>
-            </span>
-            <span className={styles.brandSeal}>
-              <Image alt="PSU seal" height={42} src="/images/psu-logo.png" width={42} />
             </span>
           </a>
 
