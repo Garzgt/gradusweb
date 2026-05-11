@@ -1,8 +1,12 @@
-﻿export default function Page() {
+import { getStudentAccounts } from "./services/studentAccountService";
+import StudentAccountList from "./components/StudentAccountList";
+import styles from "./page.module.css";
+
+export default async function StudentAccountsPage() {
+  const students = await getStudentAccounts();
   return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /user-role-management/students</p>
-    </main>
+    <div className={styles.page}>
+      <StudentAccountList initialStudents={students} />
+    </div>
   );
 }
