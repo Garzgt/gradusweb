@@ -90,6 +90,16 @@
 	position: relative;
 }
 
+.eyebrowSuffix {
+	display: none;
+}
+
+@media (min-width: 640px) {
+	.eyebrowSuffix {
+		display: inline;
+	}
+}
+
 .eyebrow::before {
 	content: "";
 	inline-size: 0.42rem;
@@ -282,6 +292,13 @@
 
 .trustProofBlock {
 	display: none;
+}
+
+.featureList {
+	display: none;
+	list-style: none;
+	margin: 0;
+	padding: 0;
 }
 
 .trustProofChips,
@@ -805,6 +822,41 @@
 
 	.copyColumn {
 		padding-top: 0.45rem;
+	}
+
+	.featureList {
+		display: grid;
+		gap: 0.55rem;
+		margin-top: 1.4rem;
+	}
+
+	.featureList li {
+		display: flex;
+		align-items: center;
+		gap: 0.7rem;
+		padding: 0.7rem 0.9rem;
+		border-radius: var(--radius-md);
+		border: 1px solid var(--border-default);
+		background: #ffffff;
+		font-size: 0.82rem;
+		font-weight: 600;
+		color: var(--text-primary);
+		transition: border-color 200ms ease, box-shadow 200ms ease;
+	}
+
+	.featureList li:hover {
+		border-color: rgba(128, 0, 0, 0.3);
+		box-shadow: 0 4px 12px rgba(128, 0, 0, 0.08);
+	}
+
+	.featureList li::before {
+		content: "";
+		flex-shrink: 0;
+		width: 0.52rem;
+		height: 0.52rem;
+		border-radius: 999px;
+		background: var(--brand-primary);
+		box-shadow: 0 0 0 3px rgba(128, 0, 0, 0.12);
 	}
 
 	.previewColumn {

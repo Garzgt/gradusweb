@@ -469,10 +469,10 @@
 }
 
 .skipLink {
-	position: absolute;
-	top: -4rem;
+	position: fixed;
+	top: -100%;
 	left: 1rem;
-	z-index: 100;
+	z-index: 9999;
 	background: var(--accent-primary);
 	color: var(--text-on-accent);
 	padding: 0.65rem 1rem;

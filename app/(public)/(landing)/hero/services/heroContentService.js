@@ -1,5 +1,5 @@
 ﻿const heroContent = {
-  eyebrow: "GRADUS Academic Platform",
+  eyebrow: "PSU Sto. Tomas Campus · Academic Platform",
   title: "Academic operations, finally in sync.",
   description:
     "Plan schedules, draft advising plans, post grades, and publish recognition in one trusted system built for institutional control.",

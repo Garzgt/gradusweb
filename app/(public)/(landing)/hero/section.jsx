@@ -28,7 +28,10 @@ export default function HeroSection() {
 
       <div className={styles.container}>
         <div className={styles.copyColumn}>
-          <p className={`${styles.eyebrow} gradus-reveal`}>{content.eyebrow}</p>
+          <p className={`${styles.eyebrow} gradus-reveal`}>
+            {content.eyebrow.split("·")[0].trim()}
+            <span className={styles.eyebrowSuffix}>&nbsp;· {content.eyebrow.split("·")[1]?.trim()}</span>
+          </p>
           <h1 className="gradus-reveal" id="hero-title" style={{ "--gradus-delay": "80ms" }}>
             {content.title}
           </h1>
@@ -48,6 +51,12 @@ export default function HeroSection() {
               </a>
             ))}
           </div>
+
+          <ul className={`${styles.featureList} gradus-reveal`} style={{ "--gradus-delay": "275ms" }}>
+            {content.highlightTags.map((tag) => (
+              <li key={tag}>{tag}</li>
+            ))}
+          </ul>
 
           <div className={`${styles.trustProofBlock} gradus-reveal`} style={{ "--gradus-delay": "300ms" }}>
             <ul className={styles.trustProofChips}>
