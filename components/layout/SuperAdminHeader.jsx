@@ -58,7 +58,7 @@ export default function SuperAdminHeader({
           </Link>
         </div>
 
-        {/* ── Right: user chip + sign out ── */}
+        {/* ── Right: user chip ── */}
         <div className={styles.actions}>
           {adminEmail ? (
             <div className={styles.userChip}>
@@ -66,22 +66,6 @@ export default function SuperAdminHeader({
               <span className={styles.email}>{adminEmail}</span>
             </div>
           ) : null}
-
-          <div className={styles.actionsSep} aria-hidden="true" />
-
-          <button
-            className={styles.signOutButton}
-            disabled={isLoggingOut}
-            onClick={onLogout}
-            type="button"
-          >
-            {isLoggingOut ? (
-              <span className={styles.signOutSpinner} aria-hidden="true" />
-            ) : (
-              <SignOutIcon />
-            )}
-            <span>{isLoggingOut ? "Signing out…" : "Sign Out"}</span>
-          </button>
         </div>
 
       </div>

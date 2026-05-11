@@ -32,31 +32,42 @@ export default function GlobalKpiCards({
   activeSections,
   unresolvedConflicts,
   gradePostingPct,
+  hasActiveTerm,
 }) {
-  const noTerm = activeSections === 0 && unresolvedConflicts === 0 && gradePostingPct === null;
-
   const cards = [
     {
       key: "sections",
       label: "Active Sections",
-      value: noTerm ? "—" : String(activeSections),
-      sub: noTerm ? "No active term" : `${activeSections} section${activeSections !== 1 ? "s" : ""} this term`,
+      value: hasActiveTerm ? String(activeSections) : "—",
+      sub: hasActiveTerm
+        ? `${activeSections} section${activeSections !== 1 ? "s" : ""} this term`
+        : "No active term",
       icon: <GridIcon />,
       accent: "blue",
     },
     {
       key: "conflicts",
       label: "Schedule Conflicts",
-      value: noTerm ? "—" : String(unresolvedConflicts),
-      sub: noTerm ? "No active term" : unresolvedConflicts === 0 ? "No conflicts detected" : `${unresolvedConflicts} unresolved`,
+      value: hasActiveTerm ? String(unresolvedConflicts) : "—",
+      sub: hasActiveTerm
+        ? unresolvedConflicts === 0
+          ? "No conflicts detected"
+          : `${unresolvedConflicts} unresolved`
+        : "No active term",
       icon: <AlertTriangleIcon />,
       accent: unresolvedConflicts > 0 ? "red" : "redMuted",
     },
     {
       key: "grades",
       label: "Grade Posting",
-      value: gradePostingPct === null ? "—" : `${gradePostingPct}%`,
-      sub: gradePostingPct === null ? "No active term" : gradePostingPct === 100 ? "All grades posted" : `${gradePostingPct}% of grades posted`,
+      value: !hasActiveTerm || gradePostingPct === null ? "—" : `${gradePostingPct}%`,
+      sub: !hasActiveTerm
+        ? "No active term"
+        : gradePostingPct === null
+        ? "No grades recorded yet"
+        : gradePostingPct === 100
+        ? "All grades posted"
+        : `${gradePostingPct}% of grades posted`,
       icon: <BarChartIcon />,
       accent: gradePostingPct === 100 ? "green" : gradePostingPct !== null ? "greenPartial" : "greenMuted",
     },

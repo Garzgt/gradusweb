@@ -15,6 +15,7 @@ export default async function DashboardPage() {
         activeSections={data.activeSections}
         unresolvedConflicts={data.unresolvedConflicts}
         gradePostingPct={data.gradePostingPct}
+        hasActiveTerm={!!data.activeTerm}
       />
       <div className={styles.lowerGrid}>
         <QuickActions />
