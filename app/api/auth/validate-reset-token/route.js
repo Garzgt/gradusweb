@@ -30,7 +30,7 @@ export async function POST(request) {
 
   const { data: tokenRow } = await supabase
     .from("password_reset_tokens")
-    .select("id")
+    .select("id, user_id")
     .eq("token_hash", tokenHash)
     .is("used_at", null)
     .gt("expires_at", now)
@@ -40,5 +40,11 @@ export async function POST(request) {
     return NextResponse.json({ error: "Reset link is invalid or has expired." }, { status: 400 });
   }
 
-  return NextResponse.json({ ok: true });
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("app_role")
+    .eq("user_id", tokenRow.user_id)
+    .maybeSingle();
+
+  return NextResponse.json({ ok: true, app_role: profile?.app_role ?? null });
 }

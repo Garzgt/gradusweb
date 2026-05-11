@@ -150,9 +150,9 @@ export const SUPER_ADMIN_NAVIGATION = [
         href: "/super-admin/user-role-management/teachers",
       },
       {
-        key: "access-policies",
-        label: "Access Policies",
-        href: "/super-admin/user-role-management/access-policies",
+        key: "student-accounts",
+        label: "Student Accounts",
+        href: "/super-admin/user-role-management/students",
       },
     ],
   },

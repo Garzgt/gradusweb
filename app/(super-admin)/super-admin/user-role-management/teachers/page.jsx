@@ -1,8 +1,12 @@
-﻿export default function Page() {
+import { getTeacherAccounts } from "./services/teacherAccountService";
+import TeacherAccountList from "./components/TeacherAccountList";
+import styles from "./page.module.css";
+
+export default async function TeacherAccountsPage() {
+  const teachers = await getTeacherAccounts();
   return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /user-role-management/teachers</p>
-    </main>
+    <div className={styles.page}>
+      <TeacherAccountList initialTeachers={teachers} />
+    </div>
   );
 }
