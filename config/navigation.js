@@ -125,11 +125,6 @@ export const SUPER_ADMIN_NAVIGATION = [
         label: "Grade Status Monitor",
         href: "/super-admin/grade-oversight/grade-status",
       },
-      {
-        key: "sync-health",
-        label: "Grade Sync Health",
-        href: "/super-admin/grade-oversight/sync-health",
-      },
     ],
   },
   {

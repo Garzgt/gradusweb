@@ -1,8 +1,16 @@
-﻿export default function Page() {
+import { fetchAllTerms, fetchPostedOfferings } from './services/postingComplianceService'
+import PostingComplianceBoard from './components/PostingComplianceBoard'
+import styles from './page.module.css'
+
+export default async function PostingCompliancePage() {
+  const [terms, offerings] = await Promise.all([
+    fetchAllTerms(),
+    fetchPostedOfferings(),
+  ])
+
   return (
-    <main>
-      <h1>GRADUS Placeholder</h1>
-      <p>Route: /grade-oversight/posting-compliance</p>
-    </main>
-  );
+    <div className={styles.page}>
+      <PostingComplianceBoard terms={terms} offerings={offerings} />
+    </div>
+  )
 }
