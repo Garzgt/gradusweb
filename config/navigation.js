@@ -128,12 +128,6 @@ export const SUPER_ADMIN_NAVIGATION = [
     ],
   },
   {
-    key: "audit-logs",
-    label: "Audit Logs",
-    href: "/super-admin/audit-logs",
-    icon: "audit",
-  },
-  {
     key: "user-role-management",
     label: "Account Management",
     href: "/super-admin/user-role-management",
