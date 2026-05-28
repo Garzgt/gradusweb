@@ -299,6 +299,7 @@ export default function VersionList({
               <div className={styles.cardMain}>
                 <DepartmentLogo
                   code={version.program?.code}
+                  logoUrl={version.program?.logo_url}
                   label={version.program?.name ?? version.program?.code ?? "Department"}
                 />
                 <div className={styles.cardInfo}>
@@ -477,9 +478,11 @@ function ToastCloseIcon() {
   );
 }
 
-function DepartmentLogo({ code, label }) {
+function DepartmentLogo({ code, logoUrl, label }) {
   const [hasImageError, setHasImageError] = useState(false);
-  const logoSrc = getDepartmentLogoSrc(code);
+  const logoSrc = getDepartmentLogoSrc(code, logoUrl);
+
+  useEffect(() => { setHasImageError(false); }, [logoSrc]);
 
   return (
     <span className={styles.departmentLogoWrap}>
@@ -491,6 +494,7 @@ function DepartmentLogo({ code, label }) {
           height={72}
           className={styles.departmentLogo}
           onError={() => setHasImageError(true)}
+          unoptimized={logoSrc.startsWith("http")}
         />
       ) : (
         <span className={styles.departmentLogoFallback} aria-hidden="true">

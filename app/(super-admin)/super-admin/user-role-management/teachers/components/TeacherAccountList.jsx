@@ -3,7 +3,6 @@
 import { useState, useMemo, useEffect } from "react";
 import styles from "../page.module.css";
 
-const DEPARTMENTS = ["BSIT", "BSBA", "BEED", "BSHM"];
 const EMPLOYMENT_LABEL = { full_time: "Full Time", part_time: "Part Time" };
 const PAGE_SIZE = 10;
 const EMAIL_REGEX = /^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$/i;
@@ -94,7 +93,7 @@ function LinkForm({ teacher, onCancel, onSuccess, onError }) {
 }
 
 // ── Main list component ────────────────────────────────────────────────────
-export default function TeacherAccountList({ initialTeachers }) {
+export default function TeacherAccountList({ initialTeachers, programs = [] }) {
   const [teachers, setTeachers] = useState(initialTeachers);
   const [toast, setToast] = useState(null);
   const [search, setSearch] = useState("");
@@ -132,6 +131,12 @@ export default function TeacherAccountList({ initialTeachers }) {
     for (const t of teachers) for (const d of (t.department_tags ?? [])) counts[d] = (counts[d] ?? 0) + 1;
     return counts;
   }, [teachers]);
+
+  const departments = useMemo(() => {
+    const codes = new Set(programs.map((p) => p.code));
+    for (const t of teachers) for (const d of (t.department_tags ?? [])) codes.add(d);
+    return [...codes].sort();
+  }, [programs, teachers]);
 
   const linkedCount = teachers.filter((t) => t.user_id).length;
   const hasFilters = search !== "" || filters.employment_type !== "" || filters.department !== "" || filters.account !== "all";
@@ -250,7 +255,7 @@ export default function TeacherAccountList({ initialTeachers }) {
             <span className={styles.filterChipLabel}>Dept</span>
             <div className={styles.filterChips}>
               <button type="button" className={`${styles.filterChip} ${filters.department === "" ? styles.filterChipActive : ""}`} onClick={() => { setFilters((f) => ({ ...f, department: "" })); setPage(1); }}>All</button>
-              {DEPARTMENTS.map((d) => (
+              {departments.map((d) => (
                 <button key={d} type="button" className={`${styles.filterChip} ${filters.department === d ? styles.filterChipActive : ""}`} onClick={() => { setFilters((f) => ({ ...f, department: d })); setPage(1); }}>
                   {d}{deptCounts[d] ? <span className={`${styles.deptChipCount} ${filters.department === d ? styles.deptChipCountActive : ""}`}>{deptCounts[d]}</span> : null}
                 </button>

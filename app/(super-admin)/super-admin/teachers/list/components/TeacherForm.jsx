@@ -4,13 +4,6 @@ import { useState } from "react";
 import { createTeacherAction, updateTeacherAction } from "../actions/teacherActions";
 import styles from "../page.module.css";
 
-const DEPARTMENT_OPTIONS = [
-  { code: "BSIT", name: "Bachelor of Science in Information Technology" },
-  { code: "BSBA", name: "Bachelor of Science in Business Administration" },
-  { code: "BEED", name: "Bachelor of Elementary Education" },
-  { code: "BSHM", name: "Bachelor of Science in Hospitality Management" },
-];
-
 function getInitials(first, last) {
   const f = (first ?? "").trim();
   const l = (last ?? "").trim();
@@ -18,7 +11,7 @@ function getInitials(first, last) {
   return `${f[0] ?? ""}${l[0] ?? ""}`.toUpperCase();
 }
 
-export default function TeacherForm({ teacher, onCancel, onSuccess, onError }) {
+export default function TeacherForm({ teacher, programs = [], onCancel, onSuccess, onError }) {
   const isEdit = !!teacher;
 
   const [fields, setFields] = useState({
@@ -226,8 +219,8 @@ export default function TeacherForm({ teacher, onCancel, onSuccess, onError }) {
                 disabled={submitting}
               >
                 <option value="">— No department —</option>
-                {DEPARTMENT_OPTIONS.map((d) => (
-                  <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
+                {programs.map((p) => (
+                  <option key={p.code} value={p.code}>{p.code} — {p.name}</option>
                 ))}
               </select>
             </div>

@@ -11,7 +11,6 @@ const EMPLOYMENT_LABEL = {
   part_time: "Part Time",
 };
 
-const DEPARTMENTS = ["BSIT", "BSBA", "BEED", "BSHM"];
 const PAGE_SIZE = 10;
 
 function buildPageNums(current, total) {
@@ -27,7 +26,7 @@ function buildPageNums(current, total) {
   return pages;
 }
 
-export default function TeacherList({ teachers }) {
+export default function TeacherList({ teachers, programs = [] }) {
   const [toast, setToast] = useState(null);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ employment_type: "", status: "all", department: "" });
@@ -59,6 +58,17 @@ export default function TeacherList({ teachers }) {
       return true;
     });
   }, [teachers, filters, search]);
+
+  // All department codes: DB programs + any orphaned tags in teacher data
+  const departments = useMemo(() => {
+    const fromPrograms = new Set(programs.map((p) => p.code));
+    for (const t of teachers) {
+      for (const d of (t.department_tags ?? [])) {
+        fromPrograms.add(d);
+      }
+    }
+    return [...fromPrograms].sort();
+  }, [programs, teachers]);
 
   // Teacher count per department (unfiltered, for chip badges)
   const deptCounts = useMemo(() => {
@@ -195,7 +205,7 @@ export default function TeacherList({ teachers }) {
               >
                 All
               </button>
-              {DEPARTMENTS.map((d) => (
+              {departments.map((d) => (
                 <button
                   key={d}
                   type="button"
@@ -435,6 +445,7 @@ export default function TeacherList({ teachers }) {
       {(showCreate || editTarget) && (
         <TeacherForm
           teacher={editTarget ?? null}
+          programs={programs}
           onCancel={closeForm}
           onSuccess={() => {
             closeForm();

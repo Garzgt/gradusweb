@@ -1,5 +1,21 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 
+export async function getTeacherPageData() {
+  const [teachersResult, programsResult] = await Promise.all([
+    supabaseAdmin
+      .from("teachers")
+      .select("id, employee_no, first_name, middle_name, last_name, employment_type, max_teaching_days, max_load_units, department_tags, is_active, created_at")
+      .order("last_name", { ascending: true }),
+    supabaseAdmin
+      .from("programs")
+      .select("id, code, name")
+      .order("code", { ascending: true }),
+  ]);
+  if (teachersResult.error) throw teachersResult.error;
+  if (programsResult.error) throw programsResult.error;
+  return { teachers: teachersResult.data ?? [], programs: programsResult.data ?? [] };
+}
+
 export async function getTeachers() {
   const { data, error } = await supabaseAdmin
     .from("teachers")

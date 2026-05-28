@@ -15,7 +15,6 @@ const DAYS = [
   { value: 6, label: "Saturday",  short: "Sat" },
 ];
 
-const DEPARTMENTS = ["BSIT", "BSBA", "BEED", "BSHM"];
 const PAGE_SIZE = 10;
 
 function fmt12(t) {
@@ -43,7 +42,7 @@ function countDaysSet(availability, teacherId, termId) {
   ).length;
 }
 
-export default function AvailabilityGrid({ teachers, terms, availability }) {
+export default function AvailabilityGrid({ teachers, terms, availability, programs = [] }) {
   const [search, setSearch]         = useState("");
   const [deptFilter, setDeptFilter] = useState("");
   const [selectedTermId, setSelectedTermId] = useState(
@@ -63,6 +62,15 @@ export default function AvailabilityGrid({ teachers, terms, availability }) {
     const t = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(t);
   }, [toast]);
+
+  // Dept chips: DB programs + any orphaned tags in teacher data
+  const departments = useMemo(() => {
+    const codes = new Set(programs.map((p) => p.code));
+    for (const t of teachers) {
+      for (const d of (t.department_tags ?? [])) codes.add(d);
+    }
+    return [...codes].sort();
+  }, [programs, teachers]);
 
   const filteredTeachers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -221,7 +229,7 @@ export default function AvailabilityGrid({ teachers, terms, availability }) {
                   >
                     All
                   </button>
-                  {DEPARTMENTS.map((d) => (
+                  {departments.map((d) => (
                     <button
                       key={d}
                       type="button"

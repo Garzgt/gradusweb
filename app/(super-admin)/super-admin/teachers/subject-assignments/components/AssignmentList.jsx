@@ -112,6 +112,15 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
     return subjects.filter((s) => !assignedSubjectIds.has(s.id));
   }, [focusedTeacher, subjects, assignedSubjectIds]);
 
+  // Dept chips: DB programs + any orphaned tags in teacher data
+  const deptCodes = useMemo(() => {
+    const codes = new Set(programs.map((p) => p.code));
+    for (const t of teachers) {
+      for (const d of (t.department_tags ?? [])) codes.add(d);
+    }
+    return [...codes].sort();
+  }, [programs, teachers]);
+
   const selectedTerm = terms.find((t) => t.id === selectedTermId) ?? null;
 
   function getTeacherLoad(teacherId) {
@@ -392,7 +401,7 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
               <div className={styles.filterChipGroup}>
                 <span className={styles.filterChipLabel}>Dept</span>
                 <div className={styles.filterChips}>
-                  {["", "BSIT", "BSBA", "BEED", "BSHM"].map((d) => (
+                  {["", ...deptCodes].map((d) => (
                     <button
                       key={d}
                       type="button"

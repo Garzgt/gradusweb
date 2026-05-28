@@ -3,10 +3,10 @@ import TeacherAccountList from "./components/TeacherAccountList";
 import styles from "./page.module.css";
 
 export default async function TeacherAccountsPage() {
-  const teachers = await getTeacherAccounts();
+  const { teachers, programs } = await getTeacherAccounts();
   return (
     <div className={styles.page}>
-      <TeacherAccountList initialTeachers={teachers} />
+      <TeacherAccountList initialTeachers={teachers} programs={programs} />
     </div>
   );
 }

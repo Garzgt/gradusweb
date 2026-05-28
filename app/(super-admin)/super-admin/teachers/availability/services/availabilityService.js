@@ -1,5 +1,14 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 
+export async function getProgramsSimple() {
+  const { data, error } = await supabaseAdmin
+    .from("programs")
+    .select("id, code, name")
+    .order("code", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
 export async function getTeachersSimple() {
   const { data, error } = await supabaseAdmin
     .from("teachers")

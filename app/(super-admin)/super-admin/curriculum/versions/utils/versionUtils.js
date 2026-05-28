@@ -29,12 +29,9 @@ const DEPARTMENT_LOGO_BY_CODE = {
   BSHM: "/images/departments/bshm-logo.png",
 };
 
-export function getDepartmentLogoSrc(code) {
+export function getDepartmentLogoSrc(code, logoUrl) {
+  if (logoUrl) return logoUrl;
   const normalizedCode = String(code ?? "").trim().toUpperCase();
   if (!normalizedCode) return null;
-
-  return (
-    DEPARTMENT_LOGO_BY_CODE[normalizedCode] ??
-    `/images/departments/${normalizedCode.toLowerCase()}-logo.png`
-  );
+  return DEPARTMENT_LOGO_BY_CODE[normalizedCode] ?? null;
 }

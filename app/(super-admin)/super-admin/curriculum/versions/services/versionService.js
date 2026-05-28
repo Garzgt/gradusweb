@@ -122,7 +122,7 @@ export async function getCurriculumVersionsPageData() {
       ),
     supabaseAdmin
       .from("programs")
-      .select("id, code, name, created_at, updated_at"),
+      .select("id, code, name, logo_url, created_at, updated_at"),
     supabaseAdmin
       .from("academic_terms")
       .select("id, school_year, semester, is_active, created_at, updated_at"),

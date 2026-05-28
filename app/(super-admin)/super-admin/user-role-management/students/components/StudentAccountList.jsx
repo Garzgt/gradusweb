@@ -3,7 +3,6 @@
 import { useState, useMemo, useEffect } from "react";
 import styles from "../page.module.css";
 
-const PROGRAMS = ["BSIT", "BSBA", "BEED", "BSHM"];
 const YEAR_LEVELS = [1, 2, 3, 4];
 const SOURCE_LABEL = {
   self_registered: "Self-Registered",
@@ -32,7 +31,7 @@ function getInitials(first, last) {
 }
 
 // ── Main list component ────────────────────────────────────────────────────
-export default function StudentAccountList({ initialStudents }) {
+export default function StudentAccountList({ initialStudents, programs = [] }) {
   const [students, setStudents] = useState(initialStudents);
   const [toast, setToast] = useState(null);
   const [search, setSearch] = useState("");
@@ -46,6 +45,12 @@ export default function StudentAccountList({ initialStudents }) {
     const t = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(t);
   }, [toast]);
+
+  const programCodes = useMemo(() => {
+    const codes = new Set(programs.map((p) => p.code));
+    for (const s of students) if (s.program_code) codes.add(s.program_code);
+    return [...codes].sort();
+  }, [programs, students]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -159,7 +164,7 @@ export default function StudentAccountList({ initialStudents }) {
             <span className={styles.filterChipLabel}>Program</span>
             <div className={styles.filterChips}>
               <button type="button" className={`${styles.filterChip} ${filters.program === "" ? styles.filterChipActive : ""}`} onClick={() => { setFilters((f) => ({ ...f, program: "" })); setPage(1); }}>All</button>
-              {PROGRAMS.map((p) => (
+              {programCodes.map((p) => (
                 <button key={p} type="button" className={`${styles.filterChip} ${filters.program === p ? styles.filterChipActive : ""}`} onClick={() => { setFilters((f) => ({ ...f, program: p })); setPage(1); }}>{p}</button>
               ))}
             </div>

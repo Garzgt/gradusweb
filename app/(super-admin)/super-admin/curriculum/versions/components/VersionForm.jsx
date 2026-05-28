@@ -1,8 +1,6 @@
-﻿"use client";
-/* eslint-disable react-hooks/set-state-in-effect */
+"use client";
 
-import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "../page.module.css";
 import { getDepartmentLogoSrc } from "../utils/versionUtils";
 
@@ -16,73 +14,58 @@ export default function VersionForm({
   submitting,
   formatSemesterLabel,
 }) {
-  const [fields, setFields] = useState({
-    program_id: "",
-    name: "",
-    effective_from_term_id: "",
-    is_active: true,
-  });
+  const isEdit = mode === "edit";
+  const formRef = useRef(null);
+
+  const [fields, setFields] = useState(() => ({
+    program_id: isEdit ? (version?.program_id ?? "") : (programs?.[0]?.id ?? ""),
+    name: isEdit ? (version?.name ?? "") : "",
+    effective_from_term_id: isEdit ? (version?.effective_from_term_id ?? "") : "",
+    is_active: isEdit ? Boolean(version?.is_active) : true,
+  }));
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
-  const [logoLoadError, setLogoLoadError] = useState(false);
+  const [logoError, setLogoError] = useState(false);
 
   useEffect(() => {
-    if (mode === "edit" && version) {
+    if (isEdit && version) {
       setFields({
         program_id: version.program_id,
         name: version.name,
         effective_from_term_id: version.effective_from_term_id ?? "",
         is_active: Boolean(version.is_active),
       });
-      setErrors({});
-      setFormError("");
-      setLogoLoadError(false);
-      return;
+    } else {
+      setFields({
+        program_id: programs?.[0]?.id ?? "",
+        name: "",
+        effective_from_term_id: "",
+        is_active: true,
+      });
     }
-
-    setFields({
-      program_id: programs?.[0]?.id ?? "",
-      name: "",
-      effective_from_term_id: "",
-      is_active: true,
-    });
     setErrors({});
     setFormError("");
-    setLogoLoadError(false);
-  }, [mode, version, programs]);
+    setLogoError(false);
+  }, [mode, version, programs, isEdit]);
 
   function setField(key, value) {
     setFields((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => ({ ...prev, [key]: undefined }));
     setFormError("");
-
-    if (key === "program_id") {
-      setLogoLoadError(false);
-    }
+    if (key === "program_id") setLogoError(false);
   }
 
   function validate() {
     const nextErrors = {};
-
-    if (!fields.program_id) {
-      nextErrors.program_id = "Department is required.";
-    }
-
-    if (!String(fields.name ?? "").trim()) {
-      nextErrors.name = "Version name is required.";
-    }
-
+    if (!fields.program_id) nextErrors.program_id = "Program is required.";
+    if (!String(fields.name ?? "").trim()) nextErrors.name = "Version name is required.";
     return nextErrors;
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-
+  async function handleSubmit(e) {
+    e.preventDefault();
     const nextErrors = validate();
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
-      return;
-    }
+    if (Object.keys(nextErrors).length > 0) { setErrors(nextErrors); return; }
 
     const result = await onSubmit({
       program_id: fields.program_id,
@@ -96,129 +79,197 @@ export default function VersionForm({
     }
   }
 
-  const isCreate = mode === "create";
-  const selectedProgram = (programs ?? []).find((item) => item.id === fields.program_id);
-  const selectedProgramLogo = getDepartmentLogoSrc(selectedProgram?.code);
+  const selectedProgram = (programs ?? []).find((p) => p.id === fields.program_id);
+  const logoSrc = !logoError ? getDepartmentLogoSrc(selectedProgram?.code, selectedProgram?.logo_url) : null;
+  const avatarLabel = selectedProgram?.code?.slice(0, 3) || "VER";
+  const headerName = selectedProgram?.name || (isEdit ? "Version" : "New Version");
 
   return (
     <div className={styles.formOverlay}>
-      <div className={styles.formPanel}>
-        <h2 className={styles.formTitle}>
-          {isCreate ? "Create Curriculum Version" : "Update Curriculum Version"}
-        </h2>
+      <div className={styles.formPanelV2}>
 
-        <form className={styles.formBody} onSubmit={handleSubmit} noValidate>
-          <div className={styles.formField}>
-            <label className={styles.formLabel}>Department</label>
-            <select
-              className={`${styles.input} ${errors.program_id ? styles.inputError : ""}`}
-              value={fields.program_id}
-              onChange={(event) => setField("program_id", event.target.value)}
-              disabled={submitting || (programs ?? []).length === 0}
-            >
-              {(programs ?? []).map((program) => (
-                <option key={program.id} value={program.id}>
-                  {program.code} - {program.name}
-                </option>
-              ))}
-            </select>
-            {errors.program_id && <span className={styles.fieldError}>{errors.program_id}</span>}
+        {/* ── Header ── */}
+        <div className={styles.formHeaderV2}>
+          <div className={styles.formHeaderLeft}>
+            <div className={styles.formAvatarLg}>
+              {logoSrc ? (
+                <img
+                  src={logoSrc}
+                  alt="logo"
+                  className={styles.formAvatarImg}
+                  onError={() => setLogoError(true)}
+                />
+              ) : (
+                avatarLabel
+              )}
+            </div>
+            <div>
+              <p className={styles.formHeaderName}>{headerName}</p>
+              <p className={styles.formHeaderSub}>
+                {isEdit ? "Edit curriculum version" : "New curriculum version"}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className={styles.formCloseBtn}
+            onClick={onCancel}
+            disabled={submitting}
+            aria-label="Close"
+          >
+            <CloseIcon />
+          </button>
+        </div>
 
-            {selectedProgram && (
-              <div className={styles.departmentPreview}>
-                <span className={styles.departmentLogoWrap}>
-                  {selectedProgramLogo && !logoLoadError ? (
-                    <Image
-                      src={selectedProgramLogo}
-                      alt={`${selectedProgram.name} logo`}
-                      width={44}
-                      height={44}
-                      className={styles.departmentLogo}
-                      onError={() => setLogoLoadError(true)}
-                    />
-                  ) : (
-                    <span className={styles.departmentLogoFallback} aria-hidden="true">
-                      {selectedProgram.code}
-                    </span>
-                  )}
-                </span>
+        <form ref={formRef} onSubmit={handleSubmit} noValidate className={styles.formBodyV2}>
 
-                <div className={styles.departmentPreviewBody}>
-                  <span className={styles.departmentPreviewCode}>{selectedProgram.code}</span>
-                  <span className={styles.departmentPreviewName}>{selectedProgram.name}</span>
-                </div>
+          {/* ── Section: Version Details ── */}
+          <div className={styles.formSectionV2}>
+            <div className={styles.formSectionHeadV2}>
+              <span className={styles.formSectionIconV2}><FileIcon /></span>
+              <span>Version Details</span>
+            </div>
+
+            <div className={styles.formField} style={{ marginBottom: 12 }}>
+              <label className={styles.formLabel}>
+                Program <span className={styles.req}>*</span>
+              </label>
+              <select
+                className={`${styles.inputV2} ${errors.program_id ? styles.inputError : ""}`}
+                value={fields.program_id}
+                onChange={(e) => setField("program_id", e.target.value)}
+                disabled={submitting || (programs ?? []).length === 0}
+              >
+                {(programs ?? []).length === 0 && (
+                  <option value="">No programs available</option>
+                )}
+                {(programs ?? []).map((program) => (
+                  <option key={program.id} value={program.id}>
+                    {program.code} — {program.name}
+                  </option>
+                ))}
+              </select>
+              {errors.program_id && <span className={styles.fieldError}>{errors.program_id}</span>}
+            </div>
+
+            <div className={styles.formField}>
+              <label className={styles.formLabel}>
+                Version Name <span className={styles.req}>*</span>
+              </label>
+              <input
+                className={`${styles.inputV2} ${errors.name ? styles.inputError : ""}`}
+                type="text"
+                value={fields.name}
+                onChange={(e) => setField("name", e.target.value)}
+                placeholder="e.g. Curriculum 2026"
+                disabled={submitting}
+                autoComplete="off"
+              />
+              {errors.name && <span className={styles.fieldError}>{errors.name}</span>}
+            </div>
+          </div>
+
+          {/* ── Section: Term & Status ── */}
+          <div className={styles.formSectionV2}>
+            <div className={styles.formSectionHeadV2}>
+              <span className={styles.formSectionIconV2}><CalendarIcon /></span>
+              <span>Term &amp; Status</span>
+            </div>
+
+            <div className={styles.formField} style={{ marginBottom: 12 }}>
+              <label className={styles.formLabel}>
+                Activation Term <span className={styles.opt}>optional</span>
+              </label>
+              <select
+                className={styles.inputV2}
+                value={fields.effective_from_term_id}
+                onChange={(e) => setField("effective_from_term_id", e.target.value)}
+                disabled={submitting}
+              >
+                <option value="">Start immediately (no linked term)</option>
+                {(terms ?? []).map((term) => (
+                  <option key={term.id} value={term.id}>
+                    {term.school_year} — {formatSemesterLabel(term.semester)}
+                    {term.is_active ? " (Active)" : ""}
+                  </option>
+                ))}
+              </select>
+              <p className={styles.inlineHelp}>
+                Leave blank if the version should be available right away.
+              </p>
+            </div>
+
+            <div className={styles.statusRow}>
+              <div>
+                <p className={styles.statusLabel}>Active</p>
+                <p className={styles.statusSub}>Version included in scheduling and subject sets</p>
               </div>
-            )}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={fields.is_active}
+                className={`${styles.toggleSwitch} ${fields.is_active ? styles.toggleOn : styles.toggleOff}`}
+                onClick={() => setField("is_active", !fields.is_active)}
+                disabled={submitting}
+              >
+                <span className={styles.toggleThumb} />
+              </button>
+            </div>
           </div>
 
-          <div className={styles.formField}>
-            <label className={styles.formLabel}>Version Name</label>
-            <input
-              className={`${styles.input} ${errors.name ? styles.inputError : ""}`}
-              type="text"
-              value={fields.name}
-              onChange={(event) => setField("name", event.target.value)}
-              placeholder="e.g. Curriculum 2026"
-              disabled={submitting}
-              autoComplete="off"
-            />
-            {errors.name && <span className={styles.fieldError}>{errors.name}</span>}
-          </div>
+          {formError && (
+            <div className={styles.formErrorBanner}>{formError}</div>
+          )}
 
-          <div className={styles.formField}>
-            <label className={styles.formLabel}>Activation Term (Optional)</label>
-            <select
-              className={styles.input}
-              value={fields.effective_from_term_id}
-              onChange={(event) => setField("effective_from_term_id", event.target.value)}
-              disabled={submitting}
-            >
-              <option value="">Start immediately (no linked term)</option>
-              {(terms ?? []).map((term) => (
-                <option key={term.id} value={term.id}>
-                  {term.school_year} - {formatSemesterLabel(term.semester)}
-                  {term.is_active ? " (Active)" : ""}
-                </option>
-              ))}
-            </select>
-            <span className={styles.formHint}>
-              Leave this blank if the version should be available right away. You can link a
-              specific academic term later.
-            </span>
-          </div>
-
-          <label className={styles.checkboxRow}>
-            <input
-              type="checkbox"
-              checked={fields.is_active}
-              onChange={(event) => setField("is_active", event.target.checked)}
-              disabled={submitting}
-            />
-            <span>Set version as active</span>
-          </label>
-
-          {formError && <span className={styles.fieldError}>{formError}</span>}
-
-          <div className={styles.formActions}>
-            <button
-              type="button"
-              className={styles.btnCancel}
-              onClick={onCancel}
-              disabled={submitting}
-            >
-              Cancel
-            </button>
-            <button type="submit" className={styles.btnSubmit} disabled={submitting}>
-              {submitting
-                ? "Saving..."
-                : isCreate
-                  ? "Create Version"
-                  : "Save Changes"}
-            </button>
-          </div>
         </form>
+
+        {/* ── Footer ── */}
+        <div className={styles.formFooterV2}>
+          <button type="button" className={styles.btnCancel} onClick={onCancel} disabled={submitting}>
+            Cancel
+          </button>
+          <button
+            className={styles.btnSubmitV2}
+            disabled={submitting}
+            onClick={() => formRef.current?.requestSubmit()}
+          >
+            {submitting
+              ? (isEdit ? "Saving…" : "Creating…")
+              : (isEdit ? "Save Changes" : "Create Version")}
+          </button>
+        </div>
+
       </div>
     </div>
   );
 }
 
+function CloseIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
+function FileIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M14 3v4h4" />
+      <path d="M9 12h6" />
+      <path d="M9 16h6" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  );
+}

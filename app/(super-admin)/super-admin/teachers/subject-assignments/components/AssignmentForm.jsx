@@ -6,7 +6,6 @@ import styles from "../page.module.css";
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 const SEMESTER_SHORT = { 1: "1st Sem", 2: "2nd Sem" };
 const YEAR_LABEL = { 1: "1st Year", 2: "2nd Year", 3: "3rd Year", 4: "4th Year" };
-const PROGRAMS = ["BSIT", "BSBA", "BEED", "BSHM"];
 const YEARS = [1, 2, 3, 4];
 const SEMESTERS = [1, 2];
 
@@ -28,6 +27,12 @@ export default function AssignmentForm({
   const [basketOpen, setBasketOpen] = useState(true);
 
   const allFiltersSet = progFilter !== "" && yearFilter !== "" && semFilter !== "";
+
+  // Sorted list of program codes from the map (no hardcoding)
+  const programCodes = useMemo(
+    () => [...new Set(Object.values(programMap))].sort(),
+    [programMap]
+  );
 
   // reverse map: code → program id
   const codeToId = useMemo(() => {
@@ -195,7 +200,7 @@ export default function AssignmentForm({
                 Program
               </span>
               <div className={styles.chipRow}>
-                {PROGRAMS.map((p) => (
+                {programCodes.map((p) => (
                   <button
                     key={p}
                     type="button"

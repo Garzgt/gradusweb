@@ -12,7 +12,7 @@ export async function getTeacherScheduleReportData() {
 
   const termId = activeTerm?.id ?? null;
 
-  const [teachersRes, entryCountRes] = await Promise.all([
+  const [teachersRes, entryCountRes, programsRes] = await Promise.all([
     supabaseAdmin
       .from("teachers")
       .select("id, first_name, last_name, employee_no, employment_type, department_tags, is_active")
@@ -25,11 +25,17 @@ export async function getTeacherScheduleReportData() {
           .select("*", { count: "exact", head: true })
           .eq("term_id", termId)
       : Promise.resolve({ count: 0, error: null }),
+
+    supabaseAdmin
+      .from("programs")
+      .select("id, code, name")
+      .order("code", { ascending: true }),
   ]);
 
   return {
     activeTerm:   activeTerm ?? null,
     teachers:     teachersRes.data ?? [],
     totalEntries: entryCountRes.count ?? 0,
+    programs:     programsRes.data ?? [],
   };
 }

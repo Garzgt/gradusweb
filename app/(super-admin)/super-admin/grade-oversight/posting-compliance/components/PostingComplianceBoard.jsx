@@ -5,13 +5,17 @@ import { useRouter } from 'next/navigation'
 import styles from '../page.module.css'
 
 const SEMESTER_LABEL = { 1: '1st Semester', 2: '2nd Semester' }
-const PROGRAMS = ['BSIT', 'BSBA', 'BEED', 'BSHM']
 const YEAR_LABEL = { 1: '1st Year', 2: '2nd Year', 3: '3rd Year', 4: '4th Year' }
 
 export default function PostingComplianceBoard({ terms, offerings }) {
   const router = useRouter()
   const [termFilter, setTermFilter] = useState('')
   const [programFilter, setProgramFilter] = useState('')
+
+  const programCodes = useMemo(
+    () => [...new Set(offerings.map((o) => o.program_code).filter(Boolean))].sort(),
+    [offerings]
+  );
 
   const filtered = useMemo(() => {
     return offerings.filter(o => {
@@ -83,7 +87,7 @@ export default function PostingComplianceBoard({ terms, offerings }) {
               >
                 All
               </button>
-              {PROGRAMS.map(p => (
+              {programCodes.map(p => (
                 <button
                   key={p}
                   type="button"

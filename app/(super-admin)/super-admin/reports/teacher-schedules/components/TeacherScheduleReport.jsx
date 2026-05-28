@@ -1,12 +1,11 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import styles from "../page.module.css";
 import ScheduleTable from "./ScheduleTable";
 import TeacherLoadTable from "./TeacherLoadTable";
 import { getEntriesForTeacher } from "../actions/reportActions";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
-const DEPARTMENTS = ["BSIT", "BSBA", "BEED", "BSHM"];
 
 function TeacherInfoBar({ teacher, entries, activeTerm }) {
   const conflictCount = entries.filter((e) => e.conflict_flag).length;
@@ -54,12 +53,21 @@ function TeacherInfoBar({ teacher, entries, activeTerm }) {
   );
 }
 
-export default function TeacherScheduleReport({ activeTerm, teachers, totalEntries }) {
+export default function TeacherScheduleReport({ activeTerm, teachers, totalEntries, programs = [] }) {
   const [selectedDept,      setSelectedDept]      = useState("");
   const [selectedTeacherId, setSelectedTeacherId] = useState("");
   const [entries,           setEntries]           = useState([]);
   const [isFetching,        setIsFetching]        = useState(false);
   const [fetchError,        setFetchError]        = useState(null);
+
+  // Dept chips: DB programs + any orphaned tags in teacher data
+  const departments = useMemo(() => {
+    const codes = new Set(programs.map((p) => p.code));
+    for (const t of teachers) {
+      for (const d of (t.department_tags ?? [])) codes.add(d);
+    }
+    return [...codes].sort();
+  }, [programs, teachers]);
 
   const filteredTeachers = selectedDept
     ? teachers.filter((t) => (t.department_tags ?? []).includes(selectedDept))
@@ -141,7 +149,7 @@ export default function TeacherScheduleReport({ activeTerm, teachers, totalEntri
           <div className={styles.filterGroup}>
             <span className={styles.filterLabel}>Department</span>
             <div className={styles.filterChips}>
-              {DEPARTMENTS.map((dept) => (
+              {departments.map((dept) => (
                 <button
                   key={dept}
                   type="button"

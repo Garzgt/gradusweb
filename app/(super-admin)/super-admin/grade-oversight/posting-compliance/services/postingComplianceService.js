@@ -1,7 +1,6 @@
 import { supabaseAdmin } from '../../../../../../lib/supabaseAdmin'
 
 export const SEMESTER_LABEL = { 1: '1st Semester', 2: '2nd Semester' }
-export const PROGRAMS = ['BSIT', 'BSBA', 'BEED', 'BSHM']
 
 export async function fetchAllTerms() {
   const { data, error } = await supabaseAdmin
