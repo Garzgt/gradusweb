@@ -44,10 +44,6 @@ export function normalizeProgramName(value) {
   return String(value ?? "").trim().replace(/\s+/g, " ");
 }
 
-export function isSupportedProgramCode(code) {
-  return Object.hasOwn(PROGRAM_NAME_BY_CODE, normalizeProgramCode(code));
-}
-
 export function getMissingProgramCatalogRows(programs) {
   const existingCodes = new Set(
     (programs ?? []).map((program) => normalizeProgramCode(program.code))
@@ -75,5 +71,5 @@ export function getProgramCatalogEntry(code) {
 
 export function getDepartmentLogoSrc(code) {
   const entry = getProgramCatalogEntry(code);
-  return entry?.logo ?? PROGRAM_CATALOG[0].logo;
+  return entry?.logo ?? null;
 }

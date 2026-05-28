@@ -5,6 +5,7 @@ import { SEMESTER_LABEL, formatTermDate } from "../utils/termUtils";
 import { activateTermAction, lockTermAction, unlockTermAction } from "../actions/termActions";
 import TermForm from "./TermForm";
 import DeleteTermDialog from "./DeleteTermDialog";
+import CarryOverDialog from "./CarryOverDialog";
 import styles from "../page.module.css";
 
 export default function TermList({ terms }) {
@@ -12,6 +13,7 @@ export default function TermList({ terms }) {
   const [confirm, setConfirm] = useState(null); // { type: 'activate'|'lock', termId }
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
+  const [carryOverTarget, setCarryOverTarget] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [pending, setPending] = useState(null);
 
@@ -161,6 +163,17 @@ export default function TermList({ terms }) {
                   >
                     <EditIcon />
                   </button>
+                  <button
+                    className={styles.iconBtnCopy}
+                    disabled={
+                      pending === term.id ||
+                      !terms.some((t) => t.id !== term.id && t.semester === term.semester)
+                    }
+                    onClick={() => setCarryOverTarget(term)}
+                    title="Carry over data from another term"
+                  >
+                    <CopyIcon />
+                  </button>
                   {!term.is_active && (
                     <button
                       className={styles.iconBtnActivate}
@@ -265,6 +278,22 @@ export default function TermList({ terms }) {
           }}
         />
       )}
+
+      {carryOverTarget && (
+        <CarryOverDialog
+          targetTerm={carryOverTarget}
+          allTerms={terms}
+          onCancel={() => setCarryOverTarget(null)}
+          onSuccess={(msg) => {
+            setCarryOverTarget(null);
+            setToast({ message: msg, type: "success" });
+          }}
+          onError={(msg) => {
+            setCarryOverTarget(null);
+            setToast({ message: msg || "Carry-over failed.", type: "error" });
+          }}
+        />
+      )}
     </>
   );
 }
@@ -315,6 +344,15 @@ function TrashIcon() {
       <path d="M10 11v6" />
       <path d="M14 11v6" />
       <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+  );
+}
+
+function CopyIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
     </svg>
   );
 }

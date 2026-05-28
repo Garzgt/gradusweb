@@ -3,12 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { ROLES } from "../../../../../../config/roles";
 import { getSession } from "../../../../../../lib/auth/sessionGuard";
+import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 import {
   createProgram,
   deleteProgram,
   formatProgramError,
   updateProgram,
 } from "../services/programService";
+
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
 
 async function assertSuperAdmin() {
   const session = await getSession();
@@ -21,6 +25,46 @@ async function assertSuperAdmin() {
   }
 
   return { success: true };
+}
+
+export async function uploadProgramLogoAction(formData) {
+  const guard = await assertSuperAdmin();
+  if (!guard.success) return guard;
+
+  try {
+    const file = formData.get("file");
+    if (!file || typeof file === "string") {
+      return { success: false, message: "No file provided." };
+    }
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      return { success: false, message: "Only JPEG, PNG, WebP, or GIF images are allowed." };
+    }
+    if (file.size > MAX_IMAGE_SIZE) {
+      return { success: false, message: "Image must be smaller than 2MB." };
+    }
+
+    const ext = file.name.split(".").pop().toLowerCase() || "jpg";
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const bytes = await file.arrayBuffer();
+
+    const { data, error } = await supabaseAdmin.storage
+      .from("program-logos")
+      .upload(fileName, Buffer.from(bytes), {
+        contentType: file.type,
+        upsert: false,
+      });
+
+    if (error) return { success: false, message: error.message };
+
+    const { data: { publicUrl } } = supabaseAdmin.storage
+      .from("program-logos")
+      .getPublicUrl(data.path);
+
+    return { success: true, url: publicUrl };
+  } catch (err) {
+    console.error("[uploadProgramLogoAction]", err);
+    return { success: false, message: "Failed to upload logo." };
+  }
 }
 
 export async function createProgramAction(payload) {

@@ -10,6 +10,7 @@ import {
   lockTerm,
   unlockTerm,
   deleteTermCascade,
+  carryOverTermData,
 } from "../services/academicTermsService";
 
 export async function createTermAction(payload) {
@@ -64,6 +65,19 @@ export async function unlockTermAction(id) {
     return { success: true };
   } catch (err) {
     console.error("[unlockTerm]", err);
+    return { success: false, message: err.message };
+  }
+}
+
+export async function carryOverTermAction({ sourceTermId, targetTermId, availability, assignments }) {
+  try {
+    if (!sourceTermId || !targetTermId) throw new Error("Source and target terms are required.");
+    if (!availability && !assignments) throw new Error("Select at least one data type to carry over.");
+    const results = await carryOverTermData(sourceTermId, targetTermId, { availability, assignments });
+    revalidatePath("/super-admin/academic-terms");
+    return { success: true, results };
+  } catch (err) {
+    console.error("[carryOverTerm]", err);
     return { success: false, message: err.message };
   }
 }

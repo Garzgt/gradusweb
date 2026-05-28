@@ -6,11 +6,18 @@
 }
 
 .toast {
+	position: fixed;
+	top: 20px;
+	right: 20px;
+	z-index: 9999;
 	border-radius: 8px;
 	padding: 12px 16px;
 	font-size: 0.875rem;
 	font-weight: 500;
 	line-height: 1.45;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+	min-width: 220px;
+	max-width: 360px;
 }
 
 .toastSuccess {
@@ -160,11 +167,8 @@
 
 .programGrid {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	grid-template-rows: repeat(2, 1fr);
+	grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
 	gap: 10px;
-	flex: 1;
-	min-height: 0;
 }
 
 .programCard {
@@ -294,12 +298,64 @@
 	color: #b0bfcc;
 }
 
+.cardFooterLeft {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
 .cardActions {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
-	gap: 8px;
-	flex-wrap: wrap;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.iconBtnEdit,
+.iconBtnDelete {
+	width: 30px;
+	height: 30px;
+	display: grid;
+	place-items: center;
+	border-radius: 7px;
+	cursor: pointer;
+	transition: background 80ms ease, color 80ms ease;
+	flex-shrink: 0;
+}
+
+.iconBtnEdit {
+	background: #eff6ff;
+	border: 1px solid #d0e4f7;
+	color: #4a87d0;
+}
+
+.iconBtnEdit:hover {
+	background: #dbeafe;
+}
+
+.iconBtnDelete {
+	background: #fef2f2;
+	border: 1px solid #fcd5d5;
+	color: #dc2626;
+}
+
+.iconBtnDelete:hover {
+	background: #fee2e2;
+}
+
+.iconBtnEdit:disabled,
+.iconBtnDelete:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.departmentLogoFallback {
+	width: 100%;
+	height: 100%;
+	display: grid;
+	place-items: center;
+	color: #4a87d0;
 }
 
 .emptyState {
@@ -350,48 +406,211 @@
 	display: grid;
 	place-items: center;
 	padding: 18px;
+	overflow-y: auto;
 }
 
-.dialog,
-.formPanel {
-	width: min(500px, 100%);
+/* ── Simple dialog (delete confirm) ── */
+.dialog {
+	width: min(460px, 100%);
 	background: #ffffff;
-	border-radius: 12px;
-	padding: 22px;
-	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+	border-radius: 14px;
+	box-shadow: 0 16px 48px rgba(0, 0, 0, 0.20);
+	overflow: hidden;
 }
 
-.dialogTitle,
-.formTitle {
-	margin: 0;
-	color: #1e2f45;
-	font-size: 1rem;
+.dialogDangerHeader {
+	background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%);
+	padding: 20px 22px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+}
+
+.dialogDangerLeft {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+}
+
+.dialogDangerIcon {
+	width: 44px;
+	height: 44px;
+	border-radius: 11px;
+	background: rgba(255, 255, 255, 0.15);
+	border: 2px solid rgba(255, 255, 255, 0.25);
+	display: grid;
+	place-items: center;
+	color: #ffffff;
+	flex-shrink: 0;
+}
+
+.dialogDangerTitle {
+	font-size: 0.95rem;
 	font-weight: 700;
+	color: #ffffff;
+	margin: 0;
+}
+
+.dialogDangerSub {
+	font-size: 0.78rem;
+	color: rgba(255, 255, 255, 0.65);
+	margin: 2px 0 0 0;
 }
 
 .dialogBody {
-	margin: 10px 0 20px 0;
+	padding: 20px 22px;
 	font-size: 0.875rem;
 	color: #6b7d94;
-	line-height: 1.55;
+	line-height: 1.6;
 }
 
 .dialogBody strong {
 	color: #1e2f45;
 }
 
-.dialogActions,
-.formActions {
+.dialogWarningBox {
+	background: #fef2f2;
+	border: 1px solid #fcd5d5;
+	border-radius: 8px;
+	padding: 11px 14px;
+	font-size: 0.82rem;
+	color: #7f1d1d;
+	line-height: 1.55;
+	margin-top: 12px;
+}
+
+.dialogActions {
 	display: flex;
 	justify-content: flex-end;
 	gap: 8px;
-	flex-wrap: wrap;
+	padding: 0 22px 20px;
 }
 
-.formBody {
-	margin-top: 16px;
+/* ── V2 Form modal ── */
+.formPanelV2 {
+	background: #ffffff;
+	border-radius: 14px;
+	width: min(520px, 94vw);
+	box-shadow: 0 16px 48px rgba(0, 0, 0, 0.20);
+	max-height: calc(100vh - 32px);
 	display: flex;
 	flex-direction: column;
+	overflow: hidden;
+}
+
+.formHeaderV2 {
+	background: linear-gradient(135deg, #1c3356 0%, #2a4d7f 100%);
+	padding: 20px 22px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	flex-shrink: 0;
+}
+
+.formHeaderLeft {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+}
+
+.formAvatarLg {
+	width: 48px;
+	height: 48px;
+	border-radius: 12px;
+	background: rgba(255, 255, 255, 0.15);
+	border: 2px solid rgba(255, 255, 255, 0.25);
+	display: grid;
+	place-items: center;
+	font-size: 0.85rem;
+	font-weight: 800;
+	color: #ffffff;
+	letter-spacing: 0.03em;
+	flex-shrink: 0;
+	overflow: hidden;
+}
+
+.formAvatarImg {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	padding: 4px;
+}
+
+.formHeaderName {
+	font-size: 0.95rem;
+	font-weight: 700;
+	color: #ffffff;
+	margin: 0;
+	line-height: 1.3;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.formHeaderSub {
+	font-size: 0.78rem;
+	color: rgba(255, 255, 255, 0.6);
+	margin: 2px 0 0 0;
+}
+
+.formCloseBtn {
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	border-radius: 8px;
+	border: 1px solid rgba(255, 255, 255, 0.2);
+	background: rgba(255, 255, 255, 0.1);
+	color: rgba(255, 255, 255, 0.8);
+	cursor: pointer;
+	flex-shrink: 0;
+	transition: background 80ms ease;
+}
+.formCloseBtn:hover { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.formCloseBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.formBodyV2 {
+	overflow-y: auto;
+	padding: 22px 22px 0;
+	flex: 1;
+}
+
+.formSectionV2 {
+	margin-bottom: 22px;
+}
+
+.formSectionHeadV2 {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 11px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.07em;
+	color: #7a93b0;
+	margin-bottom: 14px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid #eef1f7;
+}
+
+.formSectionIconV2 {
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 6px;
+	background: #eff6ff;
+	color: #4a87d0;
+	flex-shrink: 0;
+}
+
+.formGridV2 {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
 	gap: 12px;
 }
 
@@ -402,9 +621,53 @@
 }
 
 .formLabel {
-	font-size: 0.79rem;
-	font-weight: 600;
-	color: #6b7d94;
+	font-size: 11px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: #9aabbc;
+}
+
+.req {
+	color: #dc2626;
+	font-size: 12px;
+	margin-left: 1px;
+}
+
+.opt {
+	font-size: 10px;
+	font-weight: 500;
+	text-transform: none;
+	letter-spacing: 0;
+	color: #b0bfce;
+	margin-left: 4px;
+}
+
+.inputV2 {
+	width: 100%;
+	height: 38px;
+	border: 1.5px solid #dce4ef;
+	border-radius: 9px;
+	padding: 0 12px;
+	font-size: 0.875rem;
+	color: #1e2f45;
+	background: #fafcff;
+	outline: none;
+	transition: border-color 100ms ease, box-shadow 100ms ease, background 100ms ease;
+	box-sizing: border-box;
+	appearance: none;
+}
+
+.inputV2:focus {
+	border-color: #4a87d0;
+	background: #ffffff;
+	box-shadow: 0 0 0 3px rgba(74, 135, 208, 0.14);
+}
+
+.inputV2:disabled {
+	background: #f4f6fa;
+	color: #a0aec0;
+	cursor: not-allowed;
 }
 
 .input {
@@ -416,6 +679,7 @@
 	font-size: 0.86rem;
 	padding: 10px 11px;
 	transition: border-color 80ms ease, box-shadow 80ms ease;
+	box-sizing: border-box;
 }
 
 .input:focus-visible {
@@ -425,7 +689,8 @@
 }
 
 .inputError {
-	border-color: #dc2626;
+	border-color: #dc2626 !important;
+	box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.10) !important;
 }
 
 .fieldError {
@@ -438,6 +703,146 @@
 	margin: 0;
 	color: #9aabbc;
 	font-size: 0.78rem;
+}
+
+.formFooterV2 {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	padding: 16px 22px;
+	border-top: 1px solid #eef1f7;
+	background: #ffffff;
+	flex-shrink: 0;
+	position: sticky;
+	bottom: 0;
+}
+
+.btnSubmitV2 {
+	background: linear-gradient(135deg, #1c3356 0%, #2a4d7f 100%);
+	color: #ffffff;
+	border: none;
+	border-radius: 9px;
+	padding: 9px 24px;
+	font-size: 0.85rem;
+	font-weight: 700;
+	cursor: pointer;
+	transition: opacity 100ms ease, box-shadow 100ms ease;
+	box-shadow: 0 2px 8px rgba(28, 51, 86, 0.30);
+}
+
+.btnSubmitV2:hover:not(:disabled) {
+	opacity: 0.92;
+	box-shadow: 0 4px 14px rgba(28, 51, 86, 0.35);
+}
+
+.btnSubmitV2:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.formErrorBanner {
+	background: #fef2f2;
+	border: 1px solid #fcd5d5;
+	border-radius: 8px;
+	padding: 10px 14px;
+	font-size: 0.82rem;
+	color: #b91c1c;
+	line-height: 1.5;
+	margin-bottom: 16px;
+}
+
+/* ── Logo upload ── */
+.logoUploadRow {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.logoUploadBox {
+	width: 84px;
+	height: 84px;
+	flex-shrink: 0;
+	border-radius: 12px;
+	border: 2px dashed #d0d8e4;
+	background: #f7f9fc;
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+	overflow: hidden;
+	transition: border-color 80ms ease, background 80ms ease;
+	padding: 0;
+}
+
+.logoUploadBox:hover:not(:disabled) {
+	border-color: #4a87d0;
+	background: #eff6ff;
+}
+
+.logoUploadBox:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.logoUploadBoxFilled {
+	border-style: solid;
+	border-color: #d0e4f7;
+}
+
+.logoUploadPreviewImg {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	padding: 6px;
+}
+
+.logoUploadPlaceholder {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	color: #9aabbc;
+}
+
+.logoUploadPlaceholderText {
+	font-size: 10px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+
+.logoUploadInfo {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.logoUploadHint {
+	margin: 0;
+	font-size: 0.78rem;
+	color: #9aabbc;
+	line-height: 1.5;
+}
+
+.logoRemoveBtn {
+	background: none;
+	border: none;
+	padding: 0;
+	font-size: 0.78rem;
+	font-weight: 600;
+	color: #dc2626;
+	cursor: pointer;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	text-align: left;
+}
+
+.logoRemoveBtn:hover {
+	color: #b91c1c;
+}
+
+.logoRemoveBtn:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
 }
 
 .btnCancel {
@@ -463,7 +868,6 @@
 @media (max-width: 980px) {
 	.programGrid {
 		grid-template-columns: 1fr;
-		grid-template-rows: repeat(4, 1fr);
 	}
 
 	.heroCard {

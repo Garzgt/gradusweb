@@ -1,10 +1,11 @@
 ﻿import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 import {
-  isSupportedProgramCode,
   normalizeProgramCode,
   normalizeProgramName,
   sortProgramsByCatalog,
 } from "../utils/programCatalog";
+
+const CODE_FORMAT = /^[A-Z0-9]{2,10}$/;
 
 function createValidationError(message) {
   const error = new Error(message);
@@ -29,18 +30,21 @@ function sanitizeCreatePayload(payload) {
   const name = normalizeProgramName(payload?.name);
 
   if (!code) throw createValidationError("Program code is required.");
-  if (!isSupportedProgramCode(code)) {
-    throw createValidationError("Unsupported program code.");
-  }
+  if (!CODE_FORMAT.test(code))
+    throw createValidationError("Program code must be 2–10 uppercase letters or digits.");
   if (!name) throw createValidationError("Program name is required.");
 
-  return { code, name };
+  const result = { code, name };
+  if ("logo_url" in (payload ?? {})) result.logo_url = payload.logo_url ?? null;
+  return result;
 }
 
 function sanitizeUpdatePayload(payload) {
   const name = normalizeProgramName(payload?.name);
   if (!name) throw createValidationError("Program name is required.");
-  return { name };
+  const result = { name };
+  if ("logo_url" in (payload ?? {})) result.logo_url = payload.logo_url ?? null;
+  return result;
 }
 
 export function formatProgramError(error, fallbackMessage) {
@@ -63,17 +67,13 @@ export function formatProgramError(error, fallbackMessage) {
     return "Program is in use and cannot be deleted.";
   }
 
-  if (error.code === "23514") {
-    return "Program code must be one of BSIT, BSBA, BEED, or BSHM.";
-  }
-
   return error.message || fallbackMessage;
 }
 
 export async function getPrograms() {
   const { data, error } = await supabaseAdmin
     .from("programs")
-    .select("id, code, name, created_at, updated_at")
+    .select("id, code, name, logo_url, created_at, updated_at")
     .order("created_at", { ascending: true });
 
   if (error) throw error;
@@ -86,7 +86,7 @@ export async function createProgram(payload) {
   const { data, error } = await supabaseAdmin
     .from("programs")
     .insert(sanitized)
-    .select("id, code, name, created_at, updated_at")
+    .select("id, code, name, logo_url, created_at, updated_at")
     .single();
 
   if (error) throw error;
@@ -101,7 +101,7 @@ export async function updateProgram(id, payload) {
     .from("programs")
     .update(sanitized)
     .eq("id", programId)
-    .select("id, code, name, created_at, updated_at")
+    .select("id, code, name, logo_url, created_at, updated_at")
     .single();
 
   if (error) throw error;

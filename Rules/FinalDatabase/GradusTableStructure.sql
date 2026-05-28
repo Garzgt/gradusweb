@@ -363,10 +363,11 @@ CREATE TABLE public.profiles (
 );
 CREATE TABLE public.programs (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
-  code text NOT NULL UNIQUE CHECK (code = ANY (ARRAY['BSIT'::text, 'BSBA'::text, 'BEED'::text, 'BSHM'::text])),
+  code text NOT NULL UNIQUE,
   name text NOT NULL UNIQUE,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  logo_url text,
   CONSTRAINT programs_pkey PRIMARY KEY (id)
 );
 CREATE TABLE public.schedule_conflicts (

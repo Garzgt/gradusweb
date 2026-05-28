@@ -66,6 +66,72 @@ export async function unlockTerm(id) {
   if (error) throw error;
 }
 
+export async function carryOverTermData(sourceTermId, targetTermId, { availability, assignments }) {
+  const results = { availability: 0, assignments: 0 };
+
+  if (availability) {
+    const { data: slots, error: fetchErr } = await supabaseAdmin
+      .from("teacher_availability")
+      .select("teacher_id, day_of_week, start_time, end_time")
+      .eq("term_id", sourceTermId);
+    if (fetchErr) throw fetchErr;
+
+    if (slots?.length) {
+      const { data: existing } = await supabaseAdmin
+        .from("teacher_availability")
+        .select("teacher_id, day_of_week")
+        .eq("term_id", targetTermId);
+
+      const existingSet = new Set(
+        (existing ?? []).map((r) => `${r.teacher_id}:${r.day_of_week}`)
+      );
+
+      const toInsert = slots
+        .filter((s) => !existingSet.has(`${s.teacher_id}:${s.day_of_week}`))
+        .map((s) => ({ ...s, term_id: targetTermId }));
+
+      if (toInsert.length) {
+        const { error } = await supabaseAdmin.from("teacher_availability").insert(toInsert);
+        if (error) throw error;
+        results.availability = toInsert.length;
+      }
+    }
+  }
+
+  if (assignments) {
+    const { data: rows, error: fetchErr } = await supabaseAdmin
+      .from("teacher_subject_assignments")
+      .select("teacher_id, subject_id, program_id")
+      .eq("term_id", sourceTermId);
+    if (fetchErr) throw fetchErr;
+
+    if (rows?.length) {
+      const { data: existing } = await supabaseAdmin
+        .from("teacher_subject_assignments")
+        .select("teacher_id, subject_id")
+        .eq("term_id", targetTermId);
+
+      const existingSet = new Set(
+        (existing ?? []).map((r) => `${r.teacher_id}:${r.subject_id}`)
+      );
+
+      const toInsert = rows
+        .filter((r) => !existingSet.has(`${r.teacher_id}:${r.subject_id}`))
+        .map((r) => ({ ...r, term_id: targetTermId }));
+
+      if (toInsert.length) {
+        const { error } = await supabaseAdmin
+          .from("teacher_subject_assignments")
+          .insert(toInsert);
+        if (error) throw error;
+        results.assignments = toInsert.length;
+      }
+    }
+  }
+
+  return results;
+}
+
 export async function deleteTermCascade(id) {
   // 1. Get class offering IDs for this term (needed to cascade into grades)
   const { data: offerings } = await supabaseAdmin
