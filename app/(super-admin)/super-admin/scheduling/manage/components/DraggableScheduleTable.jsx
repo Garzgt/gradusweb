@@ -1,5 +1,6 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   DndContext,
   DragOverlay,
@@ -12,10 +13,10 @@ import {
 import styles from "../page.module.css";
 import ScheduleBlock, { colorForSubject } from "./ScheduleBlock";
 
-// ── Grid constants (must match page.module.css grid-template-rows) ────────────
-const GRID_ROW_START = 3;   // first time-slot row
-const GRID_ROW_PX   = 25;   // each row is 25 px (from CSS repeat(21, 25px))
-const GRID_COL_PX   = 114;  // approximate column width for the overlay ghost
+// ── Grid constants ────────────────────────────────────────────────────────────
+const GRID_ROW_START = 3;
+const GRID_ROW_PX    = 25;
+const GRID_COL_PX    = 114;
 
 const DAYS = [
   { label: "Monday",    col: 2, value: 1 },
@@ -27,8 +28,8 @@ const DAYS = [
 ];
 
 function fmtGridTime(totalMins) {
-  const h  = Math.floor(totalMins / 60);
-  const m  = totalMins % 60;
+  const h   = Math.floor(totalMins / 60);
+  const m   = totalMins % 60;
   const h12 = h % 12 || 12;
   return `${h12}:${m === 0 ? "00" : "30"}`;
 }
@@ -74,36 +75,58 @@ function timesOverlap(s1, e1, s2, e2) {
   return toMins(s1) < toMins(e2) && toMins(s2) < toMins(e1);
 }
 
-// ── DropCell ─────────────────────────────────────────────────────────────────
-function DropCell({ id, baseClass, extraClass, style }) {
+function fmt12(t) {
+  const [h, m] = t.split(":").map(Number);
+  const h12 = h % 12 || 12;
+  const ampm = h < 12 ? "AM" : "PM";
+  return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
+}
+
+// ── DropCell ──────────────────────────────────────────────────────────────────
+function DropCell({ id, baseClass, extraClass, style, onClickDrop, onCellEnter, onCellLeave, clickMoveActive }) {
   const { setNodeRef } = useDroppable({ id });
   return (
     <div
       ref={setNodeRef}
       className={`${baseClass}${extraClass ? ` ${extraClass}` : ""}`}
-      style={style}
+      style={{
+        ...style,
+        cursor: clickMoveActive ? "crosshair" : undefined,
+      }}
+      onClick={onClickDrop ? () => onClickDrop(id) : undefined}
+      onMouseEnter={onCellEnter ? () => onCellEnter(id) : undefined}
+      onMouseLeave={onCellLeave ?? undefined}
     />
   );
 }
 
 // ── DraggableBlock ────────────────────────────────────────────────────────────
-function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isLocked, onVenueEdit }) {
+function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isLocked, isClickSelected, onVenueEdit, onClickMove }) {
   const { setNodeRef, attributes, listeners } = useDraggable({
     id:       entry.id,
     disabled: isLocked,
     data:     { entry },
   });
 
+  function handleDoubleClick(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (isLocked || !onClickMove) return;
+    onClickMove(entry);
+  }
+
   return (
     <div
       ref={setNodeRef}
       {...attributes}
       {...listeners}
+      onDoubleClick={handleDoubleClick}
+      className={isClickSelected ? styles.blockClickSelectedWrapper : undefined}
       style={{
         gridRow,
         gridColumn,
         position:    "relative",
-        zIndex:      isDragging ? 1 : 2,
+        zIndex:      isDragging ? 1 : isClickSelected ? 4 : 2,
         opacity:     isDragging ? 0.25 : 1,
         transition:  "opacity 150ms ease",
         touchAction: "none",
@@ -122,9 +145,9 @@ function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isL
   );
 }
 
-// ── Drag ghost overlay (follows cursor) ───────────────────────────────────────
+// ── Drag ghost overlay (follows cursor during native drag) ────────────────────
 function DragGhost({ entry }) {
-  const color  = colorForSubject(entry.subjects);
+  const color   = colorForSubject(entry.subjects);
   const rowSpan = Math.max(1, Math.round((entry.duration_minutes ?? 30) / 30));
 
   return (
@@ -137,13 +160,13 @@ function DragGhost({ entry }) {
         borderColor:     entry.conflict_flag ? "#dc2626" : "#111111",
       }}
     >
-      <span className={styles.blockCode}  style={{ color: color.text }}>
+      <span className={styles.blockCode}    style={{ color: color.text }}>
         {entry.subjects?.subject_code ?? "—"}
       </span>
       <span className={styles.blockTeacher} style={{ color: color.text, opacity: 0.85 }}>
         {entry.teachers?.last_name ?? "TBA"}
       </span>
-      <span className={styles.blockVenue} style={{ color: color.text, opacity: 0.75 }}>
+      <span className={styles.blockVenue}   style={{ color: color.text, opacity: 0.75 }}>
         {entry.venues?.name ?? "TBA"}
       </span>
     </div>
@@ -157,30 +180,107 @@ export default function DraggableScheduleTable({
   pendingChanges,
   onDrop,
   onVenueEdit,
+  availabilityMap,   // { "day-startRow": { status, currentVenueFree } } | null
+  onDragStarted,     // (entry) => void
+  onDragEnded,       // () => void
 }) {
-  const [activeId, setActiveId] = useState(null);
-  const [overId,   setOverId]   = useState(null);
+  // ── State ─────────────────────────────────────────────────────────────────
+  const [activeId,        setActiveId]        = useState(null);  // dnd-kit drag id
+  const [overId,          setOverId]          = useState(null);  // dnd-kit hovered cell
+  const [clickMoveEntry,  setClickMoveEntry]  = useState(null);  // click-to-move selected entry
+  const [hoverCellId,     setHoverCellId]     = useState(null);  // cell hovered during click-move
+  const [cursorPos,       setCursorPos]       = useState({ x: 0, y: 0 });
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
   );
 
-  const activeEntry = useMemo(
-    () => entries.find(e => e.id === activeId) ?? null,
-    [entries, activeId]
-  );
+  // The "active" entry — either being dragged OR held in click-move mode
+  const activeEntry = useMemo(() => {
+    if (activeId)      return entries.find(e => e.id === activeId) ?? null;
+    if (clickMoveEntry) return clickMoveEntry;
+    return null;
+  }, [entries, activeId, clickMoveEntry]);
 
   const pendingIds = useMemo(
     () => new Set(pendingChanges.map(p => p.entryId)),
     [pendingChanges]
   );
 
-  // ── Drop zone state map (client-side only, instant visual) ────────────────
+  // The "effective" hovered cell — from dnd-kit during drag, or manual during click-move
+  const effectiveOverId = overId ?? hoverCellId;
+
+  // ── Cursor tracking (for tooltip position) ────────────────────────────────
+  useEffect(() => {
+    if (!activeId && !clickMoveEntry) return;
+    function onMove(e) {
+      setCursorPos({ x: e.clientX, y: e.clientY });
+    }
+    window.addEventListener("mousemove", onMove, { passive: true });
+    return () => window.removeEventListener("mousemove", onMove);
+  }, [activeId, clickMoveEntry]);
+
+  // ── Escape key cancels click-move ─────────────────────────────────────────
+  useEffect(() => {
+    if (!clickMoveEntry) return;
+    function handler(e) {
+      if (e.key === "Escape") cancelClickMove();
+    }
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [clickMoveEntry]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Background availability map ───────────────────────────────────────────
+  // Span-expanded so the full block footprint is visible (not single lines).
+  // When multiple start rows' footprints overlap on the same physical cell,
+  // BEST status wins: a cell is green if ANY valid start position covers it.
+  // Red only appears when EVERY covering start position is hard-blocked.
+  // The hover ghost always shows the exact start-row status, correcting the bg.
+  const bgAvailMap = useMemo(() => {
+    const map = new Map();
+    if (!activeEntry || !availabilityMap) return map;
+    const durMins = activeEntry.duration_minutes ?? 30;
+    const rowSpan = Math.max(1, Math.round(durMins / 30));
+
+    function statusScore(s) {
+      if (s === "available")                                return 4;
+      if (s === "warn")                                     return 3;
+      if (s === "venue-conflict")                           return 2;
+      if (s === "conflict" || s?.startsWith("conflict-"))  return 1;
+      return 0; // overflow / unknown
+    }
+
+    for (const [key, info] of Object.entries(availabilityMap)) {
+      if (info.status === "overflow") continue;
+      const [dayStr, rowStr] = key.split("-");
+      const day      = Number(dayStr);
+      const startRow = Number(rowStr);
+      for (let r = startRow; r < startRow + rowSpan && r <= 23; r++) {
+        const cellId   = `cell-${day}-${r}`;
+        const existing = map.get(cellId);
+        if (!existing || statusScore(info.status) > statusScore(existing.status)) {
+          map.set(cellId, info);
+        }
+      }
+    }
+    return map;
+  }, [activeEntry, availabilityMap]);
+
+  // ── Server status of the actual hovered START row ────────────────────────
+  // Used to colour the entire hover span uniformly (not each cell's own status).
+  const overStartInfo = useMemo(() => {
+    if (!effectiveOverId || !availabilityMap) return null;
+    const parts = effectiveOverId.split("-");
+    if (parts.length < 3) return null;
+    return availabilityMap[`${Number(parts[1])}-${Number(parts[2])}`] ?? null;
+  }, [effectiveOverId, availabilityMap]);
+
+  // ── Hover drop zone map (client-side instant visual) ─────────────────────
   const dropZoneMap = useMemo(() => {
     const map = new Map();
-    if (!activeEntry || !overId) return map;
+    if (!activeEntry || !effectiveOverId) return map;
 
-    const parts = overId.split("-");
+    const parts = effectiveOverId.split("-");
     if (parts.length < 3) return map;
     const overDay = Number(parts[1]);
     const overRow = Number(parts[2]);
@@ -190,10 +290,8 @@ export default function DraggableScheduleTable({
     const newStart = rowToTime(overRow);
     const newEnd   = addMinsToTime(newStart, durMins);
 
-    // Clamp: don't allow drop if it would overflow the grid
     if (toMins(newEnd) > toMins("17:30")) return map;
 
-    // Quick client-side check against visible entries of this section
     let state = "valid";
     for (const e of entries) {
       if (e.id === activeEntry.id) continue;
@@ -203,7 +301,6 @@ export default function DraggableScheduleTable({
       break;
     }
 
-    // Same subject already on this day (soft warning, doesn't override a time-overlap conflict)
     if (state === "valid" && activeEntry.subject_id) {
       for (const e of entries) {
         if (e.id === activeEntry.id) continue;
@@ -219,11 +316,169 @@ export default function DraggableScheduleTable({
       map.set(`cell-${overDay}-${r}`, state);
     }
     return map;
-  }, [activeEntry, overId, entries]);
+  }, [activeEntry, effectiveOverId, entries]);
 
+  // ── Tooltip data ──────────────────────────────────────────────────────────
+  const tooltipInfo = useMemo(() => {
+    if (!activeEntry || !effectiveOverId) return null;
+    const parts = effectiveOverId.split("-");
+    if (parts.length < 3) return null;
+    const overDay = Number(parts[1]);
+    const overRow = Number(parts[2]);
+    const durMins  = activeEntry.duration_minutes ?? 30;
+    const start    = rowToTime(overRow);
+    const end      = addMinsToTime(start, durMins);
+    if (toMins(end) > toMins("17:30")) return null;
+
+    const slotInfo         = availabilityMap?.[`${overDay}-${overRow}`] ?? null;
+    const status           = slotInfo?.status ?? "available";
+    const currentVenueFree = slotInfo?.currentVenueFree ?? true;
+    const venueName        = activeEntry.venues?.name ?? null;
+    const timeRange        = `${fmt12(start)} – ${fmt12(end)}`;
+
+    // Each variant returns: { state, icon, iconClass, bgClass, main, sub }
+    if (status === "conflict-teacher") {
+      return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
+               main: "Teacher has a class at this time", sub: timeRange };
+    }
+    if (status === "conflict-teacher-unavail") {
+      return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
+               main: "Teacher not available at this time", sub: timeRange };
+    }
+    if (status === "conflict-teacher-maxday") {
+      return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
+               main: "Exceeds teacher's max teaching days", sub: timeRange };
+    }
+    if (status === "conflict-section") {
+      return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
+               main: "Section already has a class here", sub: timeRange };
+    }
+    if (status === "conflict-saturday") {
+      return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
+               main: "Saturday is blocked for this section", sub: timeRange };
+    }
+    if (status === "conflict") {
+      return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
+               main: "This slot is blocked", sub: timeRange };
+    }
+    if (status === "overflow") {
+      return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
+               main: "Extends past 5:30 PM", sub: null };
+    }
+    if (status === "venue-conflict") {
+      return { state: "auto",     icon: "↻", iconClass: styles.dragTooltipIconAuto,    bgClass: styles.dragTooltipAutoState,
+               main: timeRange,   sub: "Room busy — will auto-assign a free room" };
+    }
+    if (status === "warn") {
+      const sub = currentVenueFree && venueName ? venueName : "Auto-assign room";
+      return { state: "warn",     icon: "⚠", iconClass: styles.dragTooltipIconWarn,    bgClass: styles.dragTooltipWarnState,
+               main: timeRange,   sub: `Same subject already on this day · ${sub}` };
+    }
+    // available
+    const sub = currentVenueFree && venueName ? venueName : (venueName ? "Auto-assign room" : null);
+    return { state: "available",  icon: "✓", iconClass: styles.dragTooltipIconAvail,   bgClass: styles.dragTooltipAvailable,
+             main: timeRange,     sub };
+  }, [activeEntry, effectiveOverId, availabilityMap]);
+
+  // ── Hover ghost info ──────────────────────────────────────────────────────
+  // The ghost renders ON TOP of cells (z-index 3), so its own color must
+  // reflect the drop status — otherwise the amber/red cell backgrounds are
+  // invisible under the ghost and the user only sees the subject color.
+  const hoverGhost = useMemo(() => {
+    if (!activeEntry || !effectiveOverId) return null;
+    const parts = effectiveOverId.split("-");
+    if (parts.length < 3) return null;
+    const overDay  = Number(parts[1]);
+    const overRow  = Number(parts[2]);
+    const durMins  = activeEntry.duration_minutes ?? 30;
+    const rowSpan  = Math.max(1, Math.round(durMins / 30));
+    const newStart = rowToTime(overRow);
+    const newEnd   = addMinsToTime(newStart, durMins);
+    if (toMins(newEnd) > toMins("17:30")) return null;
+    const slotStatus = availabilityMap?.[`${overDay}-${overRow}`]?.status ?? "available";
+    if (slotStatus === "overflow") return null;
+
+    const isHardBlock   = slotStatus === "conflict" || slotStatus.startsWith("conflict-");
+    const isRoomSwitch  = slotStatus === "venue-conflict";
+    const isSameDayWarn = slotStatus === "warn";
+
+    return {
+      gridRow:      `${overRow} / span ${rowSpan}`,
+      gridColumn:   overDay + 1,
+      color:        isHardBlock   ? "rgba(220,38,38,0.52)"
+                  : isRoomSwitch  ? "rgba(217,119,6,0.55)"
+                  : isSameDayWarn ? "rgba(124,58,237,0.40)"
+                  : colorForSubject(activeEntry.subjects).bg,
+      borderColor:  isHardBlock   ? "#dc2626"
+                  : isRoomSwitch  ? "#d97706"
+                  : isSameDayWarn ? "#7c3aed"
+                  : "rgba(0,0,0,0.30)",
+      borderStyle:  (isHardBlock || isRoomSwitch) ? "solid"
+                  : isSameDayWarn                 ? "dashed"
+                  : "dashed",
+    };
+  }, [activeEntry, effectiveOverId, availabilityMap]);
+
+  // ── Click-to-move handlers ────────────────────────────────────────────────
+  function startClickMove(entry) {
+    // Toggle off if same block double-clicked again
+    if (clickMoveEntry?.id === entry.id) {
+      cancelClickMove();
+      return;
+    }
+    setClickMoveEntry(entry);
+    setHoverCellId(null);
+    if (onDragStarted) onDragStarted(entry);
+  }
+
+  function cancelClickMove() {
+    setClickMoveEntry(null);
+    setHoverCellId(null);
+    if (onDragEnded) onDragEnded();
+  }
+
+  function handleClickDrop(cellId) {
+    if (!clickMoveEntry) return;
+    const parts = cellId.split("-");
+    if (parts.length < 3) return;
+    const newDay       = Number(parts[1]);
+    const newRow       = Number(parts[2]);
+    const newStartTime = rowToTime(newRow);
+    const durMins      = clickMoveEntry.duration_minutes ?? 30;
+    const newEndTime   = addMinsToTime(newStartTime, durMins);
+
+    if (toMins(newEndTime) > toMins("17:30")) return;
+
+    // Same position → just cancel
+    if (newDay === clickMoveEntry.day_of_week && newStartTime === clickMoveEntry.start_time) {
+      cancelClickMove();
+      return;
+    }
+
+    const entry = clickMoveEntry;
+    cancelClickMove();
+    onDrop({ entry, newDayOfWeek: newDay, newStartTime, newEndTime });
+  }
+
+  const handleCellEnter = useCallback((cellId) => {
+    if (clickMoveEntry) setHoverCellId(cellId);
+  }, [clickMoveEntry]);
+
+  const handleCellLeave = useCallback(() => {
+    if (clickMoveEntry) setHoverCellId(null);
+  }, [clickMoveEntry]);
+
+  // ── dnd-kit event handlers ────────────────────────────────────────────────
   function handleDragStart({ active }) {
+    // Cancel any active click-move when native drag begins
+    if (clickMoveEntry) {
+      setClickMoveEntry(null);
+      setHoverCellId(null);
+    }
     setActiveId(active.id);
     document.body.style.userSelect = "none";
+    const entry = active.data?.current?.entry;
+    if (entry && onDragStarted) onDragStarted(entry);
   }
 
   function handleDragOver({ over }) {
@@ -234,21 +489,18 @@ export default function DraggableScheduleTable({
     setActiveId(null);
     setOverId(null);
     document.body.style.userSelect = "";
+    if (onDragEnded) onDragEnded();
 
     if (!over || !activeEntry) return;
-
     const parts = over.id.split("-");
     if (parts.length < 3) return;
-    const newDay = Number(parts[1]);
-    const newRow = Number(parts[2]);
+    const newDay       = Number(parts[1]);
+    const newRow       = Number(parts[2]);
     const newStartTime = rowToTime(newRow);
     const durMins      = activeEntry.duration_minutes ?? 30;
     const newEndTime   = addMinsToTime(newStartTime, durMins);
 
-    // Overflow guard
     if (toMins(newEndTime) > toMins("17:30")) return;
-
-    // No-op if dropped on same position
     if (newDay === activeEntry.day_of_week && newStartTime === activeEntry.start_time) return;
 
     onDrop({ entry: activeEntry, newDayOfWeek: newDay, newStartTime, newEndTime });
@@ -258,8 +510,12 @@ export default function DraggableScheduleTable({
     setActiveId(null);
     setOverId(null);
     document.body.style.userSelect = "";
+    if (onDragEnded) onDragEnded();
   }
 
+  const isClickMoveActive = Boolean(clickMoveEntry);
+
+  // ── Render ────────────────────────────────────────────────────────────────
   return (
     <DndContext
       sensors={sensors}
@@ -308,35 +564,75 @@ export default function DraggableScheduleTable({
                 const isSat   = day.value === 6;
                 const blocked = isSat && saturdayBlocked;
                 const cellId  = `cell-${day.value}-${slot.row}`;
-                const dz      = dropZoneMap.get(cellId);
-                const dzClass =
-                  dz === "valid"    ? styles.dropZoneValid :
-                  dz === "conflict" ? styles.dropZoneConflict :
-                  dz === "warn"     ? styles.dropZoneWarn : null;
+
+                const dz = dropZoneMap.get(cellId);
+                const bg = bgAvailMap.get(cellId);
+
+                const bgStatus   = bg?.status;
+                const isHovered  = dz !== undefined;
+
+                // For the hover span, use the START ROW's server status for every cell in the span.
+                // This prevents sub-rows showing red when the valid start row is venue-conflict (orange).
+                const hoverServerStatus = overStartInfo?.status ?? "available";
+                const hoverHardBlocked  = hoverServerStatus === "conflict" || hoverServerStatus?.startsWith("conflict-");
+
+                let activeClass;
+                if (isHovered) {
+                  if (dz === "conflict" || hoverHardBlocked)       activeClass = styles.dropZoneConflict;
+                  else if (hoverServerStatus === "venue-conflict")  activeClass = styles.dropZoneWarn;
+                  else if (hoverServerStatus === "warn" || dz === "warn") activeClass = styles.dropZoneRepeat;
+                  else                                              activeClass = styles.dropZoneValid;
+                } else {
+                  if (bgStatus === "available")                                          activeClass = styles.bgAvailFree;
+                  else if (bgStatus === "warn")                                          activeClass = styles.bgAvailWarn;
+                  else if (bgStatus === "venue-conflict")                                activeClass = styles.bgAvailVenueConflict;
+                  else if (bgStatus === "conflict" || bgStatus?.startsWith("conflict-")) activeClass = styles.bgAvailConflict;
+                  else                                                                   activeClass = null;
+                }
 
                 return (
                   <DropCell
                     key={cellId}
                     id={cellId}
                     baseClass={`${styles.bgCell} ${slot.isHour ? styles.bgCellHour : ""} ${blocked ? styles.bgCellBlocked : ""}`}
-                    extraClass={dzClass}
+                    extraClass={activeClass}
                     style={{ gridRow: slot.row, gridColumn: day.col }}
+                    clickMoveActive={isClickMoveActive}
+                    onClickDrop={isClickMoveActive ? handleClickDrop : null}
+                    onCellEnter={isClickMoveActive ? handleCellEnter : null}
+                    onCellLeave={isClickMoveActive ? handleCellLeave : null}
                   />
                 );
               })}
             </div>
           ))}
 
+          {/* ── Hover ghost preview at target position ── */}
+          {hoverGhost && (
+            <div
+              className={styles.hoverGhost}
+              style={{
+                gridRow:         hoverGhost.gridRow,
+                gridColumn:      hoverGhost.gridColumn,
+                backgroundColor: hoverGhost.color,
+                borderColor:     hoverGhost.borderColor,
+                borderStyle:     hoverGhost.borderStyle,
+                pointerEvents:   "none",
+              }}
+            />
+          )}
+
           {/* ── Draggable schedule blocks ── */}
           {entries.map((entry) => {
-            const rowStart = timeToGridRow(entry.start_time);
-            const durMins  = entry.duration_minutes
+            const rowStart        = timeToGridRow(entry.start_time);
+            const durMins         = entry.duration_minutes
               ?? (toMins(entry.end_time) - toMins(entry.start_time));
-            const rowSpan  = Math.max(1, Math.round(durMins / 30));
-            const colNum   = entry.day_of_week + 1;
-            const isLocked = entry.schedule_status === "published";
-            const isDragging = entry.id === activeId;
-            const isPending  = pendingIds.has(entry.id);
+            const rowSpan         = Math.max(1, Math.round(durMins / 30));
+            const colNum          = entry.day_of_week + 1;
+            const isLocked        = entry.schedule_status === "published";
+            const isDragging      = entry.id === activeId;
+            const isPending       = pendingIds.has(entry.id);
+            const isClickSelected = clickMoveEntry?.id === entry.id;
 
             return (
               <DraggableBlock
@@ -347,7 +643,9 @@ export default function DraggableScheduleTable({
                 isLocked={isLocked}
                 isDragging={isDragging}
                 isPending={isPending}
+                isClickSelected={isClickSelected}
                 onVenueEdit={onVenueEdit}
+                onClickMove={startClickMove}
               />
             );
           })}
@@ -355,10 +653,85 @@ export default function DraggableScheduleTable({
         </div>
       </div>
 
-      {/* ── Ghost that follows the cursor while dragging ── */}
+      {/* ── Ghost that follows cursor during native drag ── */}
       <DragOverlay dropAnimation={null}>
-        {activeEntry ? <DragGhost entry={activeEntry} /> : null}
+        {activeId && activeEntry ? <DragGhost entry={activeEntry} /> : null}
       </DragOverlay>
+
+      {/* ── Portals: tooltip + legend + click-move banner ── */}
+      {typeof document !== "undefined" && activeEntry && createPortal(
+        <>
+          {/* Drop indicator tooltip near cursor */}
+          {tooltipInfo && cursorPos.x > 0 && (
+            <div
+              className={`${styles.dragTooltip} ${tooltipInfo.bgClass}`}
+              style={{
+                left: cursorPos.x + 16,
+                top:  Math.max(8, cursorPos.y - 62),
+              }}
+            >
+              <span className={`${styles.dragTooltipIcon} ${tooltipInfo.iconClass}`}>
+                {tooltipInfo.icon}
+              </span>
+              <div className={styles.dragTooltipBody}>
+                <span className={styles.dragTooltipMain}>{tooltipInfo.main}</span>
+                {tooltipInfo.sub && (
+                  <span className={styles.dragTooltipSub}>{tooltipInfo.sub}</span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Drag legend */}
+          <div className={styles.dragLegend}>
+            <div className={styles.dragLegendTitle}>Drop Guide</div>
+
+            <div className={styles.dragLegendItem}>
+              <span className={styles.dragLegendSwatch} style={{ background: "rgba(21,128,61,0.55)", border: "2px solid #16a34a" }} />
+              <div className={styles.dragLegendItemBody}>
+                <span className={styles.dragLegendItemLabel}>Free slot</span>
+                <span className={styles.dragLegendItemSub}>Teacher, section &amp; room available</span>
+              </div>
+            </div>
+
+            <div className={styles.dragLegendItem}>
+              <span className={styles.dragLegendSwatch} style={{ background: "rgba(217,119,6,0.55)", border: "2px solid #d97706" }} />
+              <div className={styles.dragLegendItemBody}>
+                <span className={styles.dragLegendItemLabel}>Room auto-switch</span>
+                <span className={styles.dragLegendItemSub}>Room busy — a free room is assigned</span>
+              </div>
+            </div>
+
+            <div className={styles.dragLegendItem}>
+              <span className={styles.dragLegendSwatch} style={{ background: "rgba(124,58,237,0.32)", border: "2px dashed #7c3aed" }} />
+              <div className={styles.dragLegendItemBody}>
+                <span className={styles.dragLegendItemLabel}>Same-day repeat</span>
+                <span className={styles.dragLegendItemSub}>Subject already scheduled today</span>
+              </div>
+            </div>
+
+            <div className={styles.dragLegendItem}>
+              <span className={styles.dragLegendSwatch} style={{ background: "rgba(220,38,38,0.55)", border: "2px solid #dc2626" }} />
+              <div className={styles.dragLegendItemBody}>
+                <span className={styles.dragLegendItemLabel}>Blocked</span>
+                <span className={styles.dragLegendItemSub}>Teacher or section has a class here</span>
+              </div>
+            </div>
+
+          </div>
+
+          {/* Click-to-move instruction banner */}
+          {isClickMoveActive && (
+            <div className={styles.clickMoveBanner}>
+              <span className={styles.clickMoveBannerDot} />
+              Click a slot to place&nbsp;
+              <span className={styles.clickMoveBannerKey}>Esc</span>
+              &nbsp;to cancel
+            </div>
+          )}
+        </>,
+        document.body
+      )}
     </DndContext>
   );
 }

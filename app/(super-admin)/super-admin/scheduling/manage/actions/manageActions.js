@@ -292,6 +292,54 @@ export async function checkDropConflicts({ entryId, termId, newDayOfWeek, newSta
     }
   }
 
+  // Teacher availability + max teaching days checks
+  if (movedEntry.teacher_id) {
+    const [teacherRes, teacherAvailRes, teacherDaysRes] = await Promise.all([
+      supabaseAdmin.from("teachers").select("max_teaching_days").eq("id", movedEntry.teacher_id).single(),
+      supabaseAdmin
+        .from("teacher_availability")
+        .select("day_of_week, start_time, end_time")
+        .eq("teacher_id", movedEntry.teacher_id)
+        .eq("term_id", termId),
+      supabaseAdmin
+        .from("schedule_entries")
+        .select("day_of_week")
+        .eq("term_id", termId)
+        .eq("teacher_id", movedEntry.teacher_id)
+        .neq("id", entryId),
+    ]);
+
+    const maxTeachingDays = teacherRes.data?.max_teaching_days ?? 6;
+    const availSlots      = teacherAvailRes.data ?? [];
+    const teacherDays     = new Set((teacherDaysRes.data ?? []).map(r => r.day_of_week));
+
+    // Teacher availability window check
+    if (availSlots.length > 0) {
+      const daySlots = availSlots.filter(s => s.day_of_week === newDayOfWeek);
+      const withinWindow = daySlots.length > 0 && daySlots.some(
+        s => toMins(s.start_time) <= toMins(newStartTime) && toMins(s.end_time) >= toMins(newEndTime)
+      );
+      if (!withinWindow) {
+        conflicts.push({
+          type:        "teacher_unavailable",
+          severity:    1,
+          description: daySlots.length === 0
+            ? "Teacher has no availability set for this day"
+            : "Class time is outside the teacher's available hours",
+        });
+      }
+    }
+
+    // Teacher max teaching days check
+    if (!teacherDays.has(newDayOfWeek) && teacherDays.size >= maxTeachingDays) {
+      conflicts.push({
+        type:        "teacher_max_days_violation",
+        severity:    2,
+        description: `Teacher already teaches on ${teacherDays.size} day(s) — max is ${maxTeachingDays}`,
+      });
+    }
+  }
+
   // Same subject already on this day for this section (soft warning)
   if (movedEntry.subjects?.subject_type !== "ojt" && movedEntry.subject_id) {
     const { data: sameDayRows, error: sdErr } = await supabaseAdmin
@@ -367,11 +415,153 @@ export async function batchSaveEntryMoves({ termId, moves }) {
   return { saved: moves.length };
 }
 
+// ── Pre-drag availability map ─────────────────────────────────────────────────
+// Returns { "day-startRow": { status, currentVenueFree } } for all 126 slots.
+// status: "available" | "warn" | "venue-conflict" |
+//         "conflict-teacher" | "conflict-section" | "conflict-saturday" |
+//         "conflict-teacher-unavail" | "conflict-teacher-maxday" | "overflow"
+export async function getEntryAvailabilityMap({
+  termId, entryId, teacherId, venueId, sectionId, subjectId,
+  subjectType, durationMinutes, saturdayBlocked, yearLevel,
+}) {
+  const durMins     = durationMinutes ?? 30;
+  const GRID_START  = 3;
+  const MAX_MINS    = 17 * 60 + 30;
+  const satBlocked  = saturdayBlocked || Number(yearLevel) === 1;
+
+  function minsToTimeStr(m) {
+    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  }
+
+  const orParts = [`section_id.eq.${sectionId}`];
+  if (teacherId) orParts.push(`teacher_id.eq.${teacherId}`);
+  if (venueId)   orParts.push(`venue_id.eq.${venueId}`);
+
+  const [competingRes, sameDayRes, teacherRes, teacherAvailRes] = await Promise.all([
+    supabaseAdmin
+      .from("schedule_entries")
+      .select("day_of_week, start_time, end_time, teacher_id, venue_id, section_id")
+      .eq("term_id", termId)
+      .neq("id", entryId)
+      .or(orParts.join(",")),
+    subjectId
+      ? supabaseAdmin
+          .from("schedule_entries")
+          .select("day_of_week")
+          .eq("term_id", termId)
+          .eq("section_id", sectionId)
+          .eq("subject_id", subjectId)
+          .neq("id", entryId)
+      : { data: [] },
+    teacherId
+      ? supabaseAdmin.from("teachers").select("max_teaching_days").eq("id", teacherId).single()
+      : { data: null },
+    teacherId
+      ? supabaseAdmin
+          .from("teacher_availability")
+          .select("day_of_week, start_time, end_time")
+          .eq("teacher_id", teacherId)
+          .eq("term_id", termId)
+      : { data: [] },
+  ]);
+
+  if (competingRes.error) throw competingRes.error;
+
+  const competing       = competingRes.data ?? [];
+  const sameDayDays     = new Set((sameDayRes.data ?? []).map((r) => r.day_of_week));
+  const isOjt           = String(subjectType).toLowerCase() === "ojt";
+
+  // Teacher constraints
+  const maxTeachingDays = teacherRes.data?.max_teaching_days ?? 6;
+  const availSlots      = teacherAvailRes.data ?? [];
+  const hasAvail        = availSlots.length > 0;
+
+  // Days the teacher already teaches (excluding the entry being moved)
+  const teacherCurrentDays = new Set(
+    competing.filter(e => e.teacher_id === teacherId).map(e => e.day_of_week)
+  );
+
+  const slots = {};
+
+  for (let day = 1; day <= 6; day++) {
+    // Pre-compute teacher availability for this day (avoid filtering in inner loop)
+    const dayAvailSlots = hasAvail ? availSlots.filter(s => s.day_of_week === day) : [];
+
+    for (let startRow = GRID_START; startRow <= 23; startRow++) {
+      const startMins = 7 * 60 + (startRow - GRID_START) * 30;
+      const endMins   = startMins + durMins;
+
+      if (endMins > MAX_MINS) {
+        slots[`${day}-${startRow}`] = { status: "overflow", currentVenueFree: false };
+        continue;
+      }
+
+      if (day === 6 && satBlocked) {
+        slots[`${day}-${startRow}`] = { status: "conflict-saturday", currentVenueFree: false };
+        continue;
+      }
+
+      const startTime = minsToTimeStr(startMins);
+      const endTime   = minsToTimeStr(endMins);
+
+      let teacherBusy = false;
+      let sectionBusy = false;
+      let venueBusy   = false;
+
+      for (const e of competing) {
+        if (e.day_of_week !== day) continue;
+        if (!timeOverlap(startTime, endTime, e.start_time, e.end_time)) continue;
+        if (teacherId && e.teacher_id === teacherId) teacherBusy = true;
+        if (sectionId && e.section_id === sectionId) sectionBusy = true;
+        if (venueId   && e.venue_id   === venueId)   venueBusy   = true;
+      }
+
+      // Teacher availability: does this time fit within the teacher's available window?
+      let teacherUnavail = false;
+      if (teacherId && hasAvail && !teacherBusy) {
+        if (dayAvailSlots.length === 0) {
+          teacherUnavail = true; // teacher has no availability on this day
+        } else {
+          const fits = dayAvailSlots.some(
+            s => toMins(s.start_time) <= toMins(startTime) && toMins(s.end_time) >= toMins(endTime)
+          );
+          if (!fits) teacherUnavail = true;
+        }
+      }
+
+      // Teacher max days: would moving here add a new day beyond the teacher's limit?
+      const isNewDayForTeacher = teacherId && !teacherCurrentDays.has(day);
+      const teacherMaxDayViolation =
+        isNewDayForTeacher && teacherCurrentDays.size >= maxTeachingDays;
+
+      let status;
+      if (teacherBusy || sectionBusy) {
+        status = teacherBusy ? "conflict-teacher" : "conflict-section";
+      } else if (teacherUnavail) {
+        status = "conflict-teacher-unavail";
+      } else if (teacherMaxDayViolation) {
+        status = "conflict-teacher-maxday";
+      } else if (venueBusy && !isOjt) {
+        status = "venue-conflict";
+      } else if (sameDayDays.has(day) && !isOjt) {
+        status = "warn";
+      } else {
+        status = "available";
+      }
+
+      slots[`${day}-${startRow}`] = { status, currentVenueFree: !venueBusy };
+    }
+  }
+
+  return slots;
+}
+
 // ── Venue filtering helpers ───────────────────────────────────────────────────
 const BSIT_COMLAB_NAMES = new Set([
   "COMLAB 1", "COMLAB 2", "COM LAB 1", "COM LAB 2", "CL 1", "CL 2", "CL1", "CL2",
 ]);
 const BSHM_LAB_NAMES = new Set(["KITCHEN", "FUNCTION HALL"]);
+const LIBRARY_NAMES  = new Set(["LIBRARY", "LIB", "LIBRARY ROOM", "SCHOOL LIBRARY"]);
 
 function normVenueName(n) {
   return String(n || "").trim().toUpperCase().replace(/\s+/g, " ");
@@ -405,13 +595,11 @@ function filterVenuesByContext(venues, subjectType, sessionType, programCode) {
     );
   }
 
-  // Lecture (default) → lecture rooms only, excluding program-restricted ones
+  // Lecture (default) → lecture rooms only, excluding program-restricted venues and the library
   return venues.filter(v => {
     if (v.venue_type !== "lecture") return false;
-    // exclude restricted venues that belong to other programs
-    const key  = normVenueName(v.name);
-    const rule = BSIT_COMLAB_NAMES.has(key) || BSHM_LAB_NAMES.has(key);
-    return !rule;
+    const key = normVenueName(v.name);
+    return !BSIT_COMLAB_NAMES.has(key) && !BSHM_LAB_NAMES.has(key) && !LIBRARY_NAMES.has(key);
   });
 }
 

@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import styles from "../page.module.css";
 import ScheduleFilterBar       from "./ScheduleFilterBar";
@@ -14,6 +14,8 @@ import {
   deleteSchedulesByScope,
   checkDropConflicts,
   batchSaveEntryMoves,
+  getEntryAvailabilityMap,
+  getAvailableVenues,
 } from "../actions/manageActions";
 
 function toMins(t) {
@@ -140,6 +142,16 @@ export default function ManagePanel({
   const [venuePopover, setVenuePopover] = useState(null);
   // { entry, rect }
 
+  // Drag availability map (fetched on drag start)
+  const [dragAvailability, setDragAvailability] = useState(null);
+
+  // Room change toast
+  const [roomChangeToast, setRoomChangeToast] = useState(null);
+  const toastTimerRef = useRef(null);
+
+  // Cleanup toast timer on unmount
+  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+
   // Delete modal
   const [deleteScope,     setDeleteScope]     = useState("single_section");
   const [deleteProgramId, setDeleteProgramId] = useState("");
@@ -168,6 +180,9 @@ export default function ManagePanel({
     setSelectedSectionId(id);
     setDeleteFeedback(null);
     setDeleteError(null);
+    setDragAvailability(null);
+    setRoomChangeToast(null);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     if (!id) {
       setEntries([]);
       setSavedEntries([]);
@@ -203,15 +218,46 @@ export default function ManagePanel({
       });
   }, [selectedSectionId, activeTerm?.id]);
 
+  // ── Pre-drag: fetch slot availability map ──────────────────────────────────
+  async function handleDragStarted(entry) {
+    setDragAvailability(null);
+    if (!activeTerm?.id || !entry) return;
+    try {
+      const map = await getEntryAvailabilityMap({
+        termId:          activeTerm.id,
+        entryId:         entry.id,
+        teacherId:       entry.teacher_id,
+        venueId:         entry.venue_id,
+        sectionId:       entry.section_id,
+        subjectId:       entry.subject_id,
+        subjectType:     entry.subjects?.subject_type ?? "",
+        durationMinutes: entry.duration_minutes ?? 30,
+        saturdayBlocked: saturdayBlocked,
+        yearLevel:       selectedSection?.year_level,
+      });
+      setDragAvailability(map);
+    } catch {
+      // Silently fail — grid just shows no availability hints
+    }
+  }
+
+  function handleDragEnded() {
+    setDragAvailability(null);
+  }
+
+  function showRoomChangeToast(fromName, toName) {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setRoomChangeToast({ from: fromName, to: toName });
+    toastTimerRef.current = setTimeout(() => setRoomChangeToast(null), 3800);
+  }
+
   // ── Drag & drop handler ─────────────────────────────────────────────────────
   async function handleDrop({ entry, newDayOfWeek, newStartTime, newEndTime }) {
     if (!activeTerm?.id) return;
 
     const newDurMins          = toMins(newEndTime) - toMins(newStartTime);
     const originalHadConflict = entry.conflict_flag === true;
-    // Snapshot the pending change that already exists for this entry (if any),
-    // so "Move Back" can restore it instead of wiping it.
-    const existingPending = pendingChanges.find(p => p.entryId === entry.id) ?? null;
+    const existingPending     = pendingChanges.find(p => p.entryId === entry.id) ?? null;
 
     // Optimistic update
     const updatedEntry = {
@@ -237,24 +283,66 @@ export default function ManagePanel({
         ? Math.min(...conflicts.map(c => c.severity))
         : 999;
 
+      // ── Auto-venue assignment: if room is the ONLY blocking conflict ──────
+      // Teacher and section are free, but current venue is busy.
+      // Try to silently find and assign an available compatible room.
+      const hasOnlyRoomConflict =
+        conflicts.length > 0 &&
+        conflicts.every(c => c.type === "room_overlap") &&
+        maxSeverity === 2;
+
+      if (hasOnlyRoomConflict && entry.venue_id) {
+        const programCode = selectedSection?.programs?.code ?? "";
+        try {
+          const venues    = await getAvailableVenues({
+            termId:         activeTerm.id,
+            dayOfWeek:      newDayOfWeek,
+            startTime:      newStartTime,
+            endTime:        newEndTime,
+            excludeEntryId: entry.id,
+            subjectType:    entry.subjects?.subject_type ?? "",
+            sessionType:    entry.session_type ?? "",
+            programCode,
+          });
+          const freeVenue = venues.find(v => v.isAvailable && v.id !== entry.venue_id);
+
+          if (freeVenue) {
+            // Silently switch venue: update optimistic state + add pending
+            setEntries(prev => prev.map(e =>
+              e.id === entry.id
+                ? { ...e, venue_id: freeVenue.id, venues: { id: freeVenue.id, name: freeVenue.name, venue_type: freeVenue.venue_type } }
+                : e
+            ));
+            addPendingChange({
+              entryId:       entry.id,
+              originalEntry: entry,
+              dayOfWeek:     newDayOfWeek,
+              startTime:     newStartTime,
+              endTime:       newEndTime,
+              venueId:       freeVenue.id,
+              hasConflict:   false,
+            });
+            showRoomChangeToast(entry.venues?.name ?? "Previous room", freeVenue.name);
+            return;
+          }
+          // No free venue found → fall through to conflict dialog
+        } catch {
+          // Venue fetch failed → fall through to conflict dialog
+        }
+      }
+
       if (conflicts.length === 0) {
-        // Clean drop → pending change clears conflict_flag on save
         addPendingChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime, hasConflict: false });
       } else if (maxSeverity <= 2) {
-        // Critical → show dialog, require explicit confirm; store existing pending for cancel restore
         setConflictDialog({ entryId: entry.id, originalEntry: entry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose: false, originalHadConflict, existingPending });
       } else {
-        // Warn-level → add to pending immediately + show auto-closing panel
         setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, conflict_flag: true } : e));
         addPendingChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime, conflicts, hasConflict: true });
         setConflictDialog({ entryId: entry.id, originalEntry: entry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose: true, originalHadConflict, existingPending });
       }
     } catch {
-      // On server error: revert optimistic update and restore pending
       setEntries(prev => prev.map(e => e.id === entry.id ? entry : e));
-      if (existingPending) {
-        addPendingChange(existingPending);
-      }
+      if (existingPending) addPendingChange(existingPending);
     }
   }
 
@@ -670,6 +758,9 @@ export default function ManagePanel({
                   pendingChanges={pendingChanges}
                   onDrop={handleDrop}
                   onVenueEdit={handleVenueEdit}
+                  availabilityMap={dragAvailability}
+                  onDragStarted={handleDragStarted}
+                  onDragEnded={handleDragEnded}
                 />
               </div>
             </>
@@ -711,6 +802,22 @@ export default function ManagePanel({
         onSelect={handleVenueSelect}
         onClose={() => setVenuePopover(null)}
       />
+
+      {/* ── Room change toast (auto-venue assignment notification) ── */}
+      {roomChangeToast && (
+        <div className={styles.roomChangeToast}>
+          <span className={styles.roomChangeToastIcon}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+              <polyline points="9 22 9 12 15 12 15 22"/>
+            </svg>
+          </span>
+          <span className={styles.roomChangeToastLabel}>Room auto-changed:</span>
+          <span className={styles.roomChangeToastFrom}>{roomChangeToast.from}</span>
+          <span className={styles.roomChangeToastArrow}>→</span>
+          <span className={styles.roomChangeToastTo}>{roomChangeToast.to}</span>
+        </div>
+      )}
 
     </div>
   );

@@ -825,25 +825,271 @@
   opacity: 1 !important;
 }
 
-/* ── Drop zone visual states ── */
+/* ── Background availability cells (shown across entire grid during drag) ── */
+.bgAvailFree {
+  background: rgba(21,128,61,0.28) !important;
+  outline: 1px solid rgba(22,163,74,0.40);
+  outline-offset: -1px;
+}
+.bgAvailWarn {
+  background: rgba(124,58,237,0.20) !important;
+  outline: 1px solid rgba(124,58,237,0.38);
+  outline-offset: -1px;
+}
+.bgAvailVenueConflict {
+  background: rgba(217,119,6,0.22) !important;
+  outline: 1px solid rgba(217,119,6,0.35);
+  outline-offset: -1px;
+}
+.bgAvailConflict {
+  background: rgba(220,38,38,0.22) !important;
+  outline: 1px solid rgba(220,38,38,0.35);
+  outline-offset: -1px;
+}
+
+/* ── Drop zone visual states (hover — overrides bgAvail) ── */
 .dropZoneValid {
-  background: rgba(21,128,61,0.20) !important;
-  outline: 1.5px solid #16a34a;
+  background: rgba(21,128,61,0.42) !important;
+  outline: 2.5px solid #16a34a;
   outline-offset: -1px;
   z-index: 1;
 }
 .dropZoneConflict {
-  background: rgba(220,38,38,0.20) !important;
-  outline: 1.5px solid #dc2626;
+  background: rgba(220,38,38,0.40) !important;
+  outline: 2.5px solid #dc2626;
   outline-offset: -1px;
   z-index: 1;
 }
 .dropZoneWarn {
-  background: rgba(234,179,8,0.20) !important;
-  outline: 1.5px solid #ca8a04;
+  background: rgba(217,119,6,0.38) !important;
+  outline: 2.5px solid #d97706;
   outline-offset: -1px;
   z-index: 1;
 }
+/* Same-day repeat hover — purple, distinct from amber room-switch */
+.dropZoneRepeat {
+  background: rgba(124,58,237,0.32) !important;
+  outline: 2.5px solid #7c3aed;
+  outline-offset: -1px;
+  z-index: 1;
+}
+
+/* ── Click-to-move: selected block ring ── */
+.blockClickSelectedWrapper {
+  outline: 3px solid #4a87d0 !important;
+  outline-offset: 2px;
+  border-radius: 2px;
+  animation: clickPulse 1.3s ease-in-out infinite;
+  z-index: 4 !important;
+}
+@keyframes clickPulse {
+  0%, 100% { outline-color: #4a87d0; box-shadow: 0 0 0 0 rgba(74,135,208,0.45); }
+  50%       { outline-color: #93c5fd; box-shadow: 0 0 0 6px rgba(74,135,208,0);  }
+}
+
+/* ── Click-to-move: instruction banner ── */
+.clickMoveBanner {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  background: #1c3356;
+  color: #fff;
+  border-radius: 100px;
+  padding: 9px 20px;
+  font-size: 0.80rem;
+  font-weight: 600;
+  box-shadow: 0 8px 28px rgba(28,51,86,0.40), 0 2px 8px rgba(0,0,0,0.18);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  animation: saveBarIn 0.20s cubic-bezier(0.16,1,0.3,1);
+  pointer-events: none;
+  user-select: none;
+}
+.clickMoveBannerDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4a87d0;
+  animation: clickPulse 1.3s ease-in-out infinite;
+  flex-shrink: 0;
+}
+.clickMoveBannerKey {
+  background: rgba(255,255,255,0.14);
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-family: monospace;
+  font-size: 0.74rem;
+  letter-spacing: 0.02em;
+}
+
+/* ── Hover ghost preview (placed in grid at target position) ── */
+.hoverGhost {
+  border-radius: 2px;
+  border: 2.5px dashed rgba(0,0,0,0.30);
+  opacity: 0.62;
+  pointer-events: none;
+  position: relative;
+  z-index: 3;
+}
+
+/* ── Venue/status tooltip near cursor ── */
+/* ── Drag tooltip — structured card ── */
+.dragTooltip {
+  position: fixed;
+  z-index: 9999;
+  border-radius: 10px;
+  padding: 8px 12px;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.38), 0 1px 6px rgba(0,0,0,0.22);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1;
+  border: 1px solid transparent;
+}
+/* State backgrounds */
+.dragTooltipAvailable { background: #0d2218; border-color: rgba(22,163,74,0.35); }
+.dragTooltipWarnState { background: #160e2a; border-color: rgba(124,58,237,0.38); }
+.dragTooltipAutoState { background: #221a08; border-color: rgba(217,119,6,0.38); }
+.dragTooltipBlocked   { background: #200e0e; border-color: rgba(220,38,38,0.40); }
+
+/* Icon badge */
+.dragTooltipIcon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+}
+.dragTooltipIconAvail   { background: rgba(22,163,74,0.22);   color: #4ade80; }
+.dragTooltipIconWarn    { background: rgba(124,58,237,0.22);  color: #c4b5fd; }
+.dragTooltipIconAuto    { background: rgba(217,119,6,0.22);   color: #fbbf24; }
+.dragTooltipIconBlocked { background: rgba(220,38,38,0.22);   color: #f87171; }
+
+/* Text */
+.dragTooltipBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dragTooltipMain {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.01em;
+}
+.dragTooltipSub {
+  font-size: 0.70rem;
+  font-weight: 500;
+  color: rgba(255,255,255,0.50);
+  letter-spacing: 0.01em;
+}
+
+/* ── Drag legend (bottom-right corner) ── */
+.dragLegend {
+  position: fixed;
+  bottom: 28px;
+  right: 24px;
+  z-index: 200;
+  background: #1a2840;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 13px;
+  padding: 13px 16px;
+  box-shadow: 0 10px 36px rgba(0,0,0,0.42), 0 2px 8px rgba(0,0,0,0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: legendIn 0.22s cubic-bezier(0.16,1,0.3,1);
+  min-width: 220px;
+}
+@keyframes legendIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+.dragLegendTitle {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: rgba(255,255,255,0.40);
+  margin-bottom: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.09);
+}
+.dragLegendItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+.dragLegendSwatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.dragLegendItemBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dragLegendItemLabel {
+  font-size: 0.775rem;
+  font-weight: 700;
+  color: rgba(255,255,255,0.90);
+  line-height: 1.2;
+}
+.dragLegendItemSub {
+  font-size: 0.685rem;
+  font-weight: 500;
+  color: rgba(255,255,255,0.42);
+  line-height: 1.3;
+}
+
+/* ── Room change toast ── */
+.roomChangeToast {
+  position: fixed;
+  bottom: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 260;
+  background: #1c3356;
+  border-radius: 10px;
+  padding: 9px 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 8px 28px rgba(28,51,86,0.35), 0 2px 8px rgba(0,0,0,0.14);
+  animation: saveBarIn 0.25s cubic-bezier(0.16,1,0.3,1);
+  font-size: 0.80rem;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+}
+.roomChangeToastIcon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.12);
+  flex-shrink: 0;
+  color: #93c5fd;
+}
+.roomChangeToastLabel { opacity: 0.70; font-weight: 500; }
+.roomChangeToastFrom  { opacity: 0.65; text-decoration: line-through; font-weight: 500; }
+.roomChangeToastArrow { opacity: 0.45; }
+.roomChangeToastTo    { color: #86efac; font-weight: 700; }
 
 /* ── Drag ghost / overlay ── */
 .dragOverlay {
