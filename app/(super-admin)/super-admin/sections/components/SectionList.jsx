@@ -25,6 +25,7 @@ const YEAR_LEVEL_LABEL = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th" };
 
 export default function SectionList({ sections, programs, terms, curriculumVersions }) {
   const [toast, setToast] = useState(null);
+  const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({
     program_id: "",
     year_level: "",
@@ -46,15 +47,17 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
   const activeTerm = terms.find((t) => t.is_active);
 
   const filteredSections = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return sections.filter((s) => {
       if (activeTerm && s.term_id !== activeTerm.id) return false;
       if (filters.program_id && s.program_id !== filters.program_id) return false;
       if (filters.year_level && String(s.year_level) !== String(filters.year_level)) return false;
       if (filters.status === "active" && !s.is_active) return false;
       if (filters.status === "inactive" && s.is_active) return false;
+      if (q && !s.section_code.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [sections, filters, activeTerm]);
+  }, [sections, filters, search, activeTerm]);
 
   const totalCount        = filteredSections.length;
   const totalPages        = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -85,6 +88,11 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
 
   function handleSetFilters(value) {
     setFilters(value);
+    setPage(1);
+  }
+
+  function handleSetSearch(value) {
+    setSearch(value);
     setPage(1);
   }
 
@@ -136,6 +144,8 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
 
       {/* Filter bar */}
       <SectionFilterBar
+        search={search}
+        setSearch={handleSetSearch}
         filters={filters}
         setFilters={handleSetFilters}
         programs={programs}

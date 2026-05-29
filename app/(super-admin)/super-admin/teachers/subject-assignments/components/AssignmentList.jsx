@@ -353,8 +353,8 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
 
           {/* Filter bar */}
           <div className={styles.filterBar}>
-            {/* Row 1: Search + Term */}
-            <div className={styles.filterTopRow}>
+            <div className={styles.filterRow}>
+              {/* Search */}
               <div className={styles.filterSearchWrap}>
                 <SearchIcon />
                 <input
@@ -375,10 +375,26 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
                 )}
               </div>
 
-              <div className={styles.filterTermWrap}>
-                <TermIcon />
+              {/* Department */}
+              <div className={`${styles.filterSelectWrap} ${deptFilter !== "" ? styles.filterSelectActive : ""}`}>
                 <select
-                  className={styles.filterTermSelect}
+                  className={styles.filterSelect}
+                  value={deptFilter}
+                  onChange={(e) => { setDeptFilter(e.target.value); setPage(1); }}
+                  aria-label="Filter by department"
+                >
+                  <option value="">Department</option>
+                  {deptCodes.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+                <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
+              </div>
+
+              {/* Term */}
+              <div className={`${styles.filterSelectWrap} ${styles.filterSelectWide}`}>
+                <select
+                  className={styles.filterSelect}
                   value={selectedTermId}
                   onChange={(e) => setSelectedTermId(e.target.value)}
                   aria-label="Select term"
@@ -386,43 +402,12 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
                   <option value="">— Select Term —</option>
                   {terms.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.school_year} — {SEMESTER_LABEL[t.semester]}
-                      {t.is_active ? " (Active)" : ""}
+                      {t.school_year} — {SEMESTER_LABEL[t.semester]}{t.is_active ? " (Active)" : ""}
                     </option>
                   ))}
                 </select>
+                <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
               </div>
-            </div>
-
-            <div className={styles.filterRowDivider} />
-
-            {/* Row 2: Dept chips */}
-            <div className={styles.filterChipRows}>
-              <div className={styles.filterChipGroup}>
-                <span className={styles.filterChipLabel}>Dept</span>
-                <div className={styles.filterChips}>
-                  {["", ...deptCodes].map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      className={`${styles.filterChip} ${deptFilter === d ? styles.filterChipActive : ""}`}
-                      onClick={() => { setDeptFilter(d); setPage(1); }}
-                    >
-                      {d || "All"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {hasFilters && (
-                <button
-                  type="button"
-                  className={styles.filterClearAll}
-                  onClick={() => { setSearch(""); setDeptFilter(""); setPage(1); }}
-                >
-                  Clear all
-                </button>
-              )}
             </div>
           </div>
 
@@ -639,6 +624,14 @@ function TrashIcon() {
       <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
       <path d="M10 11v6M14 11v6" />
       <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="6 9 12 15 18 9" />
     </svg>
   );
 }

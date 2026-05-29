@@ -496,8 +496,8 @@ export function parseSubjectSearchParams(rawInput) {
   const yearLevel = parseOptionalInteger(
     readParamValue(rawInput, "yearLevel"),
     FILTER_YEAR_LEVEL_VALUES
-  );
-  const semester = parseOptionalInteger(readParamValue(rawInput, "semester"), FILTER_SEMESTER_VALUES);
+  ) || 1;
+  const semester = parseOptionalInteger(readParamValue(rawInput, "semester"), FILTER_SEMESTER_VALUES) || 1;
   const subjectType = parseOptionalEnum(readParamValue(rawInput, "subjectType"), SUBJECT_TYPE_VALUES);
   const activeFilter = parseOptionalEnum(
     readParamValue(rawInput, "active"),
@@ -571,6 +571,10 @@ export async function getCurriculumSubjectsPageData(queryState) {
   };
 
   const [programs, versions] = await Promise.all([getPrograms(), getVersions()]);
+
+  if (!filters.curriculumVersionId && versions.length > 0) {
+    filters.curriculumVersionId = versions[0].id;
+  }
 
   const versionMap = mapById(versions);
 

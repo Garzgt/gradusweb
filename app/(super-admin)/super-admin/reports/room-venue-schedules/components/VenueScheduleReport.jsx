@@ -7,6 +7,14 @@ import { getEntriesForVenue } from "../actions/reportActions";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
+function ChevronDownIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
 const VENUE_TYPE_OPTIONS = [
   { value: "lecture",   label: "Lecture Room" },
   { value: "lab",       label: "Laboratory" },
@@ -83,8 +91,7 @@ export default function VenueScheduleReport({ activeTerm, venues, totalEntries }
   const selectedVenue = venues.find((v) => v.id === selectedVenueId) ?? null;
 
   function handleTypeChange(type) {
-    const next = selectedType === type ? "" : type;
-    setSelectedType(next);
+    setSelectedType(type);
     setSelectedVenueId("");
     setEntries([]);
     setFetchError(null);
@@ -149,51 +156,46 @@ export default function VenueScheduleReport({ activeTerm, venues, totalEntries }
         </div>
       </div>
 
-      {/* Filter bar: type chips + venue select */}
-      <div className={styles.filterCard}>
-        <div className={styles.filterCardBody}>
+      {/* Filter bar: type dropdown + venue dropdown */}
+      <div className={styles.filterBar}>
+        <div className={styles.filterRow}>
 
-          <div className={styles.filterGroup}>
-            <span className={styles.filterLabel}>Type</span>
-            <div className={styles.filterChips}>
+          <div className={`${styles.filterSelectWrap} ${styles.filterSelectMed} ${selectedType !== "" ? styles.filterSelectActive : ""}`}>
+            <select
+              className={styles.filterSelect}
+              value={selectedType}
+              onChange={(e) => handleTypeChange(e.target.value)}
+              aria-label="Filter by venue type"
+            >
+              <option value="">Type</option>
               {VENUE_TYPE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`${styles.filterChip} ${selectedType === opt.value ? styles.filterChipActive : ""}`}
-                  onClick={() => handleTypeChange(opt.value)}
-                >
-                  {opt.label}
-                </button>
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
-            </div>
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
           </div>
 
-          <div className={styles.filterVertSep} />
-
-          <div className={styles.venueSelectGroup}>
-            <span className={styles.filterLabel}>
-              Venue
-              {filteredVenues.length > 0 && <> · {filteredVenues.length} available</>}
-            </span>
-            <div className={styles.venueSelectWrap}>
-              <select
-                className={styles.venueSelect}
-                value={selectedVenueId}
-                onChange={(e) => handleVenueChange(e.target.value)}
-                disabled={filteredVenues.length === 0}
-              >
-                <option value="">
-                  {filteredVenues.length === 0 ? "No venues for this type" : "— Select a venue —"}
+          <div className={`${styles.filterSelectWrap} ${styles.filterSelectWide} ${selectedVenueId !== "" ? styles.filterSelectActive : ""}`}>
+            <select
+              className={styles.filterSelect}
+              value={selectedVenueId}
+              onChange={(e) => handleVenueChange(e.target.value)}
+              disabled={filteredVenues.length === 0}
+              aria-label="Select venue"
+            >
+              <option value="">
+                {filteredVenues.length === 0 && selectedType
+                  ? "No venues for this type"
+                  : "— Select a venue —"}
+              </option>
+              {filteredVenues.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                  {v.capacity ? ` (cap. ${v.capacity})` : ""}
                 </option>
-                {filteredVenues.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                    {v.capacity ? ` (cap. ${v.capacity})` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
+              ))}
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
           </div>
 
         </div>

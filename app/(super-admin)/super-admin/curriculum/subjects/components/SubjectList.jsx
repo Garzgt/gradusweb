@@ -183,8 +183,12 @@ export default function SubjectList({ initialData, initialLoadError }) {
 
   const subjects = pageData.subjects ?? [];
   const skeletonRowCount = Math.min(Math.max(pageData.pagination?.pageSize ?? 6, 4), 8);
+  const defaultVersionId = pageData.versions?.[0]?.id ?? "";
   const isFiltered = Boolean(
-    filters.q || filters.curriculumVersionId || filters.yearLevel || filters.semester
+    filters.q ||
+    filters.yearLevel !== "1" ||
+    filters.semester !== "1" ||
+    filters.curriculumVersionId !== defaultVersionId
   );
 
   const navigateWithQuery = useCallback((nextFilters, nextPagination, options = {}) => {
@@ -222,14 +226,12 @@ export default function SubjectList({ initialData, initialLoadError }) {
   }, [filters, pageData.pagination.pageSize, navigateWithQuery]);
 
   function handleResetFilters() {
-    const resetFilters = {
+    setFilters({
       q: "",
-      curriculumVersionId: "",
-      yearLevel: "",
-      semester: "",
-    };
-
-    setFilters(resetFilters);
+      yearLevel: "1",
+      semester: "1",
+      curriculumVersionId: pageData.versions?.[0]?.id ?? "",
+    });
   }
 
   function handlePageChange(nextPage) {
@@ -383,8 +385,8 @@ export default function SubjectList({ initialData, initialLoadError }) {
       </section>
 
       <section className={styles.filterPanel}>
-        {/* Row 1: Search */}
-        <div className={styles.filterTopRow}>
+        <div className={styles.filterRow}>
+          {/* Search */}
           <div className={styles.filterSearchWrap}>
             <FilterSearchIcon />
             <input
@@ -405,103 +407,56 @@ export default function SubjectList({ initialData, initialLoadError }) {
               </button>
             )}
           </div>
-        </div>
 
-        {/* Divider */}
-        <div className={styles.filterDivider} />
-
-        {/* Row 2: Year + Semester chips */}
-        <div className={styles.filterChipRows}>
-          <div className={styles.filterChipGroup}>
-            <span className={styles.filterChipLabel}>Year</span>
-            <div className={styles.filterChips}>
-              <button
-                type="button"
-                className={`${styles.filterChip} ${!filters.yearLevel ? styles.filterChipActive : ""}`}
-                onClick={() => setFilters((prev) => ({ ...prev, yearLevel: "" }))}
-              >
-                All
-              </button>
-              {[
-                { value: "1", label: "1st Year" },
-                { value: "2", label: "2nd Year" },
-                { value: "3", label: "3rd Year" },
-                { value: "4", label: "4th Year" },
-              ].map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`${styles.filterChip} ${filters.yearLevel === opt.value ? styles.filterChipActive : ""}`}
-                  onClick={() => setFilters((prev) => ({ ...prev, yearLevel: opt.value }))}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className={styles.filterChipSep} aria-hidden="true" />
-
-          <div className={styles.filterChipGroup}>
-            <span className={styles.filterChipLabel}>Semester</span>
-            <div className={styles.filterChips}>
-              <button
-                type="button"
-                className={`${styles.filterChip} ${!filters.semester ? styles.filterChipActive : ""}`}
-                onClick={() => setFilters((prev) => ({ ...prev, semester: "" }))}
-              >
-                All
-              </button>
-              {[
-                { value: "1", label: "1st Sem" },
-                { value: "2", label: "2nd Sem" },
-              ].map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`${styles.filterChip} ${filters.semester === opt.value ? styles.filterChipActive : ""}`}
-                  onClick={() => setFilters((prev) => ({ ...prev, semester: opt.value }))}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {(pageData.versions ?? []).length > 0 && (
-            <>
-              <div className={styles.filterChipSep} aria-hidden="true" />
-              <div className={styles.filterChipGroup}>
-                <span className={styles.filterChipLabel}>Version</span>
-                <div className={styles.filterChips}>
-                  {(pageData.versions ?? []).map((v) => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      className={`${styles.filterChip} ${filters.curriculumVersionId === v.id ? styles.filterChipActive : ""}`}
-                      onClick={() => setFilters((prev) => ({
-                        ...prev,
-                        curriculumVersionId: prev.curriculumVersionId === v.id ? "" : v.id,
-                      }))}
-                      title={`${v.program?.code ?? "N/A"} – ${v.name}${v.is_active ? " (Active)" : ""}`}
-                    >
-                      {v.program?.code ?? "—"} · {v.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-
-          {isFiltered && (
-            <button
-              type="button"
-              className={styles.filterClearAll}
-              onClick={handleResetFilters}
+          {/* Year Level */}
+          <div className={`${styles.filterSelectWrap} ${filters.yearLevel !== "1" ? styles.filterSelectActive : ""}`}>
+            <select
+              className={styles.filterSelect}
+              value={filters.yearLevel}
+              onChange={(e) => setFilters((prev) => ({ ...prev, yearLevel: e.target.value }))}
+              aria-label="Filter by year level"
             >
-              Clear all
-            </button>
+              <option value="1">1st Year</option>
+              <option value="2">2nd Year</option>
+              <option value="3">3rd Year</option>
+              <option value="4">4th Year</option>
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
+          </div>
+
+          {/* Semester */}
+          <div className={`${styles.filterSelectWrap} ${filters.semester !== "1" ? styles.filterSelectActive : ""}`}>
+            <select
+              className={styles.filterSelect}
+              value={filters.semester}
+              onChange={(e) => setFilters((prev) => ({ ...prev, semester: e.target.value }))}
+              aria-label="Filter by semester"
+            >
+              <option value="1">1st Semester</option>
+              <option value="2">2nd Semester</option>
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
+          </div>
+
+          {/* Version */}
+          {(pageData.versions ?? []).length > 0 && (
+            <div className={`${styles.filterSelectWrap} ${styles.filterSelectWide} ${filters.curriculumVersionId !== defaultVersionId ? styles.filterSelectActive : ""}`}>
+              <select
+                className={styles.filterSelect}
+                value={filters.curriculumVersionId}
+                onChange={(e) => setFilters((prev) => ({ ...prev, curriculumVersionId: e.target.value }))}
+                aria-label="Filter by curriculum version"
+              >
+                {(pageData.versions ?? []).map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.program?.code ?? "N/A"} · {v.name}
+                  </option>
+                ))}
+              </select>
+              <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
+            </div>
           )}
+
         </div>
       </section>
 
@@ -762,6 +717,14 @@ function ToastCloseIcon() {
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <line x1="18" y1="6" x2="6" y2="18" />
       <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="6 9 12 15 18 9" />
     </svg>
   );
 }

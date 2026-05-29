@@ -98,86 +98,59 @@ export default function VenueList({ venues }) {
 
       {/* Filter bar */}
       <div className={styles.filterBar}>
-        {/* Row 1: Search */}
-        <div className={styles.filterSearchWrap}>
-          <SearchIcon />
-          <input
-            className={styles.filterSearch}
-            type="text"
-            placeholder="Search by venue name…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              className={styles.filterSearchClear}
-              onClick={() => setSearch("")}
-              aria-label="Clear search"
-            >
-              <ClearIcon />
-            </button>
-          )}
-        </div>
-
-        <div className={styles.filterRowDivider} />
-
-        {/* Row 2: Type + Status chips */}
-        <div className={styles.filterChipRows}>
-          <div className={styles.filterChipGroup}>
-            <span className={styles.filterChipLabel}>Type</span>
-            <div className={styles.filterChips}>
+        <div className={styles.filterRow}>
+          {/* Search */}
+          <div className={styles.filterSearchWrap}>
+            <SearchIcon />
+            <input
+              className={styles.filterSearch}
+              type="text"
+              placeholder="Search by venue name…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
               <button
                 type="button"
-                className={`${styles.filterChip} ${filters.venue_type === "" ? styles.filterChipActive : ""}`}
-                onClick={() => setFilters((f) => ({ ...f, venue_type: "" }))}
+                className={styles.filterSearchClear}
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
               >
-                All
+                <ClearIcon />
               </button>
-              {VENUE_TYPE_OPTIONS.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  className={`${styles.filterChip} ${filters.venue_type === o.value ? styles.filterChipActive : ""}`}
-                  onClick={() => setFilters((f) => ({ ...f, venue_type: o.value }))}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
+            )}
           </div>
 
-          <div className={styles.filterChipSep} aria-hidden="true" />
-
-          <div className={styles.filterChipGroup}>
-            <span className={styles.filterChipLabel}>Status</span>
-            <div className={styles.filterChips}>
-              {[
-                { value: "all",      label: "All" },
-                { value: "active",   label: "Active" },
-                { value: "inactive", label: "Inactive" },
-              ].map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  className={`${styles.filterChip} ${filters.status === o.value ? styles.filterChipActive : ""}`}
-                  onClick={() => setFilters((f) => ({ ...f, status: o.value }))}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {hasFilters && (
-            <button
-              type="button"
-              className={styles.filterClearAll}
-              onClick={() => { setSearch(""); setFilters({ venue_type: "", status: "all" }); }}
+          {/* Type */}
+          <div className={`${styles.filterSelectWrap} ${styles.filterSelectMed} ${filters.venue_type !== "" ? styles.filterSelectActive : ""}`}>
+            <select
+              className={styles.filterSelect}
+              value={filters.venue_type}
+              onChange={(e) => setFilters((f) => ({ ...f, venue_type: e.target.value }))}
+              aria-label="Filter by type"
             >
-              Clear all
-            </button>
-          )}
+              <option value="">Type</option>
+              {VENUE_TYPE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
+          </div>
+
+          {/* Status */}
+          <div className={`${styles.filterSelectWrap} ${filters.status !== "all" ? styles.filterSelectActive : ""}`}>
+            <select
+              className={styles.filterSelect}
+              value={filters.status}
+              onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
+              aria-label="Filter by status"
+            >
+              <option value="all">Status</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
+          </div>
         </div>
       </div>
 
@@ -248,6 +221,14 @@ export default function VenueList({ venues }) {
         />
       )}
     </>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
   );
 }
 

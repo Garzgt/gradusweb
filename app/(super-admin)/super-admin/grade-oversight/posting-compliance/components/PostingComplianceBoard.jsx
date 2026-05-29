@@ -7,15 +7,10 @@ import styles from '../page.module.css'
 const SEMESTER_LABEL = { 1: '1st Semester', 2: '2nd Semester' }
 const YEAR_LABEL = { 1: '1st Year', 2: '2nd Year', 3: '3rd Year', 4: '4th Year' }
 
-export default function PostingComplianceBoard({ terms, offerings }) {
+export default function PostingComplianceBoard({ terms, programs, offerings }) {
   const router = useRouter()
   const [termFilter, setTermFilter] = useState('')
   const [programFilter, setProgramFilter] = useState('')
-
-  const programCodes = useMemo(
-    () => [...new Set(offerings.map((o) => o.program_code).filter(Boolean))].sort(),
-    [offerings]
-  );
 
   const filtered = useMemo(() => {
     return offerings.filter(o => {
@@ -24,13 +19,6 @@ export default function PostingComplianceBoard({ terms, offerings }) {
       return true
     })
   }, [offerings, termFilter, programFilter])
-
-  const hasFilters = termFilter !== '' || programFilter !== ''
-
-  function clearFilters() {
-    setTermFilter('')
-    setProgramFilter('')
-  }
 
   return (
     <>
@@ -43,68 +31,48 @@ export default function PostingComplianceBoard({ terms, offerings }) {
             Review grade submissions from teachers. Approve or return for revision.
           </p>
           <div className={styles.metaRow}>
-            <span className={styles.metaPill}>{offerings.length} pending{offerings.length !== 1 ? '' : ''}</span>
+            <span className={styles.metaPill}>{offerings.length} pending</span>
           </div>
         </div>
       </section>
 
       {/* Filter bar */}
       <div className={styles.filterBar}>
-        <div className={styles.filterChipRows}>
-          <div className={styles.filterChipGroup}>
-            <span className={styles.filterChipLabel}>Term</span>
-            <div className={styles.filterChips}>
-              <button
-                type="button"
-                className={`${styles.filterChip} ${termFilter === '' ? styles.filterChipActive : ''}`}
-                onClick={() => setTermFilter('')}
-              >
-                All
-              </button>
+        <div className={styles.filterRow}>
+
+          <div className={`${styles.filterSelectWrap} ${styles.filterSelectWide} ${termFilter !== '' ? styles.filterSelectActive : ''}`}>
+            <select
+              className={styles.filterSelect}
+              value={termFilter}
+              onChange={(e) => setTermFilter(e.target.value)}
+              aria-label="Filter by term"
+            >
+              <option value="">Term</option>
               {terms.map(t => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`${styles.filterChip} ${termFilter === t.id ? styles.filterChipActive : ''}`}
-                  onClick={() => setTermFilter(t.id)}
-                >
+                <option key={t.id} value={t.id}>
                   {t.school_year} — {SEMESTER_LABEL[t.semester] ?? `Sem ${t.semester}`}
-                  {t.is_active && <span className={styles.activeDot} />}
-                </button>
+                  {t.is_active ? ' (Active)' : ''}
+                </option>
               ))}
-            </div>
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
           </div>
 
-          <div className={styles.filterChipSep} aria-hidden="true" />
-
-          <div className={styles.filterChipGroup}>
-            <span className={styles.filterChipLabel}>Program</span>
-            <div className={styles.filterChips}>
-              <button
-                type="button"
-                className={`${styles.filterChip} ${programFilter === '' ? styles.filterChipActive : ''}`}
-                onClick={() => setProgramFilter('')}
-              >
-                All
-              </button>
-              {programCodes.map(p => (
-                <button
-                  key={p}
-                  type="button"
-                  className={`${styles.filterChip} ${programFilter === p ? styles.filterChipActive : ''}`}
-                  onClick={() => setProgramFilter(p)}
-                >
-                  {p}
-                </button>
+          <div className={`${styles.filterSelectWrap} ${programFilter !== '' ? styles.filterSelectActive : ''}`}>
+            <select
+              className={styles.filterSelect}
+              value={programFilter}
+              onChange={(e) => setProgramFilter(e.target.value)}
+              aria-label="Filter by program"
+            >
+              <option value="">Program</option>
+              {programs.map(p => (
+                <option key={p.id} value={p.code}>{p.code}</option>
               ))}
-            </div>
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
           </div>
 
-          {hasFilters && (
-            <button type="button" className={styles.filterClearAll} onClick={clearFilters}>
-              Clear all
-            </button>
-          )}
         </div>
       </div>
 
@@ -122,8 +90,8 @@ export default function PostingComplianceBoard({ terms, offerings }) {
               ? 'When teachers post grades, they will appear here for review and approval.'
               : 'Try adjusting your filters to see more submissions.'}
           </p>
-          {hasFilters && (
-            <button className={styles.btnCancel} onClick={clearFilters}>
+          {(termFilter !== '' || programFilter !== '') && (
+            <button className={styles.btnCancel} onClick={() => { setTermFilter(''); setProgramFilter('') }}>
               Clear filters
             </button>
           )}
@@ -205,6 +173,14 @@ export default function PostingComplianceBoard({ terms, offerings }) {
 }
 
 /* ── Icons ── */
+
+function ChevronDownIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  )
+}
 
 function ChecklistIcon() {
   return (

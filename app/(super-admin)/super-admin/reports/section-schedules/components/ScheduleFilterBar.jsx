@@ -11,113 +11,85 @@ export default function ScheduleFilterBar({
   onFilterYear,
   onSelectSection,
 }) {
-  const bothSet = filterProgram !== "" && filterYear !== null;
-
-  const filteredSections = bothSet
-    ? sections.filter(
-        (s) => s.programs?.code === filterProgram && s.year_level === filterYear
-      )
+  const filteredSections = (filterProgram && filterYear !== null)
+    ? sections.filter((s) => s.programs?.code === filterProgram && s.year_level === filterYear)
     : [];
 
   return (
-    <div className={styles.filterCard}>
-      <div className={styles.filterCardBody}>
+    <div className={styles.filterBar}>
+      <div className={styles.filterRow}>
 
         {/* Department */}
-        <div className={styles.filterGroup}>
-          <span className={styles.filterLabel}>Department</span>
-          <div className={styles.filterChips}>
+        <div className={`${styles.filterSelectWrap} ${filterProgram !== "" ? styles.filterSelectActive : ""}`}>
+          <select
+            className={styles.filterSelect}
+            value={filterProgram}
+            onChange={(e) => {
+              onFilterProgram(e.target.value);
+              onSelectSection("");
+            }}
+            aria-label="Filter by department"
+          >
+            <option value="">Department</option>
             {programs.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={`${styles.filterChip} ${filterProgram === p.code ? styles.filterChipActive : ""}`}
-                onClick={() => {
-                  onFilterProgram(filterProgram === p.code ? "" : p.code);
-                  onSelectSection("");
-                }}
-              >
-                {p.code}
-              </button>
+              <option key={p.id} value={p.code}>{p.code}</option>
             ))}
-          </div>
+          </select>
+          <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
         </div>
-
-        <div className={styles.filterGroupSep} />
 
         {/* Year Level */}
-        <div className={styles.filterGroup}>
-          <span className={styles.filterLabel}>Year Level</span>
-          <div className={styles.filterChips}>
-            {[1, 2, 3, 4].map((yr) => (
-              <button
-                key={yr}
-                type="button"
-                className={`${styles.filterChip} ${filterYear === yr ? styles.filterChipActive : ""}`}
-                onClick={() => {
-                  onFilterYear(filterYear === yr ? null : yr);
-                  onSelectSection("");
-                }}
-              >
-                Yr {yr}
-              </button>
-            ))}
-          </div>
+        <div className={`${styles.filterSelectWrap} ${filterYear !== null ? styles.filterSelectActive : ""}`}>
+          <select
+            className={styles.filterSelect}
+            value={filterYear ?? ""}
+            onChange={(e) => {
+              onFilterYear(e.target.value ? Number(e.target.value) : null);
+              onSelectSection("");
+            }}
+            aria-label="Filter by year level"
+          >
+            <option value="">Year</option>
+            <option value="1">1st Year</option>
+            <option value="2">2nd Year</option>
+            <option value="3">3rd Year</option>
+            <option value="4">4th Year</option>
+          </select>
+          <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
         </div>
 
-        {/* Section — appears once both filters are picked */}
-        {bothSet && (
-          <>
-            <div className={styles.filterGroupSep} />
-            <div className={`${styles.filterGroup} ${styles.filterGroupFill}`}>
-              <div className={styles.sectionPickerHeader}>
-                <span className={styles.filterLabel}>Section</span>
-                <span className={`${styles.sectionCountBadge} ${filteredSections.length === 0 ? styles.sectionCountBadgeEmpty : ""}`}>
-                  {filteredSections.length}
-                </span>
-                {selectedSectionId && (
-                  <button
-                    type="button"
-                    className={styles.sectionClearBtn}
-                    onClick={() => onSelectSection("")}
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-
-              {filteredSections.length === 0 ? (
-                <div className={styles.sectionEmptyHint}>
-                  No sections found for this combination.
-                </div>
-              ) : (
-                <div className={styles.sectionChips}>
-                  {filteredSections.map((s) => {
-                    const isActive = selectedSectionId === s.id;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        className={`${styles.sectionChip} ${isActive ? styles.sectionChipActive : ""}`}
-                        onClick={() => onSelectSection(isActive ? "" : s.id)}
-                        title={`${s.section_code} · ${s.programs?.code ?? "—"} Year ${s.year_level}`}
-                      >
-                        <span className={`${styles.sectionChipCode} ${isActive ? styles.sectionChipCodeActive : ""}`}>
-                          {s.section_code}
-                        </span>
-                        <span className={`${styles.sectionChipMeta} ${isActive ? styles.sectionChipMetaActive : ""}`}>
-                          {s.programs?.code ?? "—"} · Yr {s.year_level}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </>
-        )}
+        {/* Section */}
+        <div className={`${styles.filterSelectWrap} ${styles.filterSelectMed} ${selectedSectionId !== "" ? styles.filterSelectActive : ""}`}>
+          <select
+            className={styles.filterSelect}
+            value={selectedSectionId}
+            onChange={(e) => onSelectSection(e.target.value)}
+            disabled={filteredSections.length === 0}
+            aria-label="Select section"
+          >
+            <option value="">
+              {!filterProgram || filterYear === null
+                ? "Section"
+                : filteredSections.length === 0
+                ? "No sections found"
+                : "— Section —"}
+            </option>
+            {filteredSections.map((s) => (
+              <option key={s.id} value={s.id}>{s.section_code}</option>
+            ))}
+          </select>
+          <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
+        </div>
 
       </div>
     </div>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
   );
 }

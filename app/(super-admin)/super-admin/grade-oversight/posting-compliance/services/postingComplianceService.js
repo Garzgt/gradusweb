@@ -2,6 +2,15 @@ import { supabaseAdmin } from '../../../../../../lib/supabaseAdmin'
 
 export const SEMESTER_LABEL = { 1: '1st Semester', 2: '2nd Semester' }
 
+export async function fetchAllPrograms() {
+  const { data, error } = await supabaseAdmin
+    .from('programs')
+    .select('id, code, name')
+    .order('code', { ascending: true })
+  if (error) throw error
+  return data ?? []
+}
+
 export async function fetchAllTerms() {
   const { data, error } = await supabaseAdmin
     .from('academic_terms')

@@ -151,14 +151,19 @@
   background: #ffffff;
   border: 1px solid #e4eaf2;
   border-radius: 10px;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  padding: 10px 14px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
 }
 
+.filterRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .filterSearchWrap {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -166,6 +171,8 @@
   border-radius: 8px;
   background: #ffffff;
   padding: 0 12px;
+  height: 38px;
+  min-width: 180px;
   transition: border-color 80ms ease, box-shadow 80ms ease;
   color: #9aabbc;
 }
@@ -182,7 +189,8 @@
   background: transparent;
   color: #1e2f45;
   font-size: 0.86rem;
-  padding: 10px 0;
+  padding: 0;
+  height: 100%;
   outline: none;
   min-width: 0;
 }
@@ -211,10 +219,55 @@
   color: #1e2f45;
 }
 
-.filterRowDivider {
-  height: 1px;
-  background: #edf1f6;
-  margin: 2px 0;
+.filterSelectWrap {
+  position: relative;
+  flex-shrink: 0;
+  width: 130px;
+}
+
+.filterSelectMed {
+  width: 160px;
+}
+
+.filterSelect {
+  appearance: none;
+  width: 100%;
+  height: 38px;
+  border: 1px solid #d0d8e4;
+  border-radius: 8px;
+  padding: 0 30px 0 10px;
+  font-size: 0.82rem;
+  color: #4b5568;
+  background: #f9fbfd;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 80ms ease;
+}
+
+.filterSelect:focus {
+  border-color: #4a87d0;
+}
+
+.filterSelectActive .filterSelect {
+  border-color: #4a87d0;
+  background: #eff6ff;
+  color: #1c3356;
+  font-weight: 700;
+}
+
+.filterSelectIcon {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #9aabbc;
+  display: flex;
+  align-items: center;
+}
+
+.filterSelectActive .filterSelectIcon {
+  color: #4a87d0;
 }
 
 .filterChipRows {

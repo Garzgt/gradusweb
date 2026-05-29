@@ -70,7 +70,6 @@ export default function StudentAccountList({ initialStudents, programs = [] }) {
   }, [students, filters, search]);
 
   const linkedCount = students.filter((s) => s.user_id).length;
-  const hasFilters = search !== "" || filters.program !== "" || filters.year_level !== "" || filters.account !== "all";
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const effectivePage = Math.min(page, totalPages);
   const paged = filtered.slice((effectivePage - 1) * PAGE_SIZE, effectivePage * PAGE_SIZE);
@@ -142,47 +141,42 @@ export default function StudentAccountList({ initialStudents, programs = [] }) {
 
       {/* Filter bar */}
       <div className={styles.filterBar}>
-        <div className={styles.filterSearchWrap}>
-          <SearchIcon />
-          <input className={styles.filterSearch} type="text" placeholder="Search by name, student no., email…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
-          {search && <button className={styles.filterSearchClear} onClick={() => setSearch("")} aria-label="Clear search"><ClearIcon /></button>}
-        </div>
-        <div className={styles.filterDivider} />
-        <div className={styles.filterChipRows}>
-          {/* Account filter */}
-          <div className={styles.filterChipGroup}>
-            <span className={styles.filterChipLabel}>Account</span>
-            <div className={styles.filterChips}>
-              {[{ value: "all", label: "All" }, { value: "linked", label: "Registered" }, { value: "no_account", label: "Not Yet" }].map((opt) => (
-                <button key={opt.value} type="button" className={`${styles.filterChip} ${filters.account === opt.value ? styles.filterChipActive : ""}`} onClick={() => { setFilters((f) => ({ ...f, account: opt.value })); setPage(1); }}>{opt.label}</button>
-              ))}
-            </div>
+        <div className={styles.filterRow}>
+          <div className={styles.filterSearchWrap}>
+            <SearchIcon />
+            <input className={styles.filterSearch} type="text" placeholder="Search by name, student no., email…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+            {search && <button className={styles.filterSearchClear} onClick={() => setSearch("")} aria-label="Clear search"><ClearIcon /></button>}
           </div>
-          <div className={styles.filterChipSep} aria-hidden="true" />
-          {/* Program filter */}
-          <div className={styles.filterChipGroup}>
-            <span className={styles.filterChipLabel}>Program</span>
-            <div className={styles.filterChips}>
-              <button type="button" className={`${styles.filterChip} ${filters.program === "" ? styles.filterChipActive : ""}`} onClick={() => { setFilters((f) => ({ ...f, program: "" })); setPage(1); }}>All</button>
+
+          <div className={`${styles.filterSelectWrap} ${filters.account !== "all" ? styles.filterSelectActive : ""}`}>
+            <select className={styles.filterSelect} value={filters.account} onChange={(e) => { setFilters((f) => ({ ...f, account: e.target.value })); setPage(1); }} aria-label="Filter by account status">
+              <option value="all">Account</option>
+              <option value="linked">Registered</option>
+              <option value="no_account">Not Yet</option>
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
+          </div>
+
+          <div className={`${styles.filterSelectWrap} ${filters.program !== "" ? styles.filterSelectActive : ""}`}>
+            <select className={styles.filterSelect} value={filters.program} onChange={(e) => { setFilters((f) => ({ ...f, program: e.target.value })); setPage(1); }} aria-label="Filter by program">
+              <option value="">Program</option>
               {programCodes.map((p) => (
-                <button key={p} type="button" className={`${styles.filterChip} ${filters.program === p ? styles.filterChipActive : ""}`} onClick={() => { setFilters((f) => ({ ...f, program: p })); setPage(1); }}>{p}</button>
+                <option key={p} value={p}>{p}</option>
               ))}
-            </div>
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
           </div>
-          <div className={styles.filterChipSep} aria-hidden="true" />
-          {/* Year Level filter */}
-          <div className={styles.filterChipGroup}>
-            <span className={styles.filterChipLabel}>Year</span>
-            <div className={styles.filterChips}>
-              <button type="button" className={`${styles.filterChip} ${filters.year_level === "" ? styles.filterChipActive : ""}`} onClick={() => { setFilters((f) => ({ ...f, year_level: "" })); setPage(1); }}>All</button>
-              {YEAR_LEVELS.map((y) => (
-                <button key={y} type="button" className={`${styles.filterChip} ${filters.year_level === y ? styles.filterChipActive : ""}`} onClick={() => { setFilters((f) => ({ ...f, year_level: y })); setPage(1); }}>Year {y}</button>
-              ))}
-            </div>
+
+          <div className={`${styles.filterSelectWrap} ${filters.year_level !== "" ? styles.filterSelectActive : ""}`}>
+            <select className={styles.filterSelect} value={filters.year_level} onChange={(e) => { setFilters((f) => ({ ...f, year_level: e.target.value })); setPage(1); }} aria-label="Filter by year level">
+              <option value="">Year</option>
+              <option value="1">1st Year</option>
+              <option value="2">2nd Year</option>
+              <option value="3">3rd Year</option>
+              <option value="4">4th Year</option>
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
           </div>
-          {hasFilters && (
-            <button type="button" className={styles.filterClearAll} onClick={() => { setSearch(""); setFilters({ program: "", year_level: "", account: "all" }); setPage(1); }}>Clear all</button>
-          )}
         </div>
       </div>
 
@@ -317,6 +311,7 @@ export default function StudentAccountList({ initialStudents, programs = [] }) {
 }
 
 // ── Icons ──────────────────────────────────────────────────────────────────
+function ChevronDownIcon() { return <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>; }
 function UserIcon() { return <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>; }
 function UserCheckIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><polyline points="16 11 18 13 22 9" /></svg>; }
 function UserXIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><line x1="17" y1="8" x2="23" y2="14" /><line x1="23" y1="8" x2="17" y2="14" /></svg>; }

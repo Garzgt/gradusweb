@@ -22,7 +22,20 @@
 .metaPill { display: inline-flex; align-items: center; gap: 5px; border-radius: 100px; border: 1px solid #d0e4f7; background: #eff6ff; color: #4a87d0; padding: 4px 10px; font-size: 11px; font-weight: 600; }
 .metaPillActive { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
 
-/* ── Filter card ── */
+/* ── Filter bar (dropdown) ── */
+.filterBar { background: #fff; border: 1px solid #e4eaf2; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); padding: 10px 14px; }
+.filterRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.filterSelectWrap { position: relative; display: flex; align-items: center; width: 130px; flex-shrink: 0; }
+.filterSelectMed { width: 160px; }
+.filterSelectWide { width: 240px; }
+.filterSelect { width: 100%; height: 38px; padding: 0 30px 0 10px; border: 1.5px solid #d7deea; border-radius: 8px; background: #fff; color: #6b7d94; font-size: 0.82rem; font-weight: 500; appearance: none; cursor: pointer; transition: border-color 80ms ease; outline: none; }
+.filterSelect:focus { border-color: #4a87d0; box-shadow: 0 0 0 3px rgba(74,135,208,0.12); }
+.filterSelect:disabled { opacity: 0.5; cursor: not-allowed; background: #f7f9fc; }
+.filterSelectActive .filterSelect { border-color: #4a87d0; background: #eff6ff; color: #1c3356; font-weight: 600; }
+.filterSelectIcon { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #9aabbc; display: flex; }
+.filterSelectActive .filterSelectIcon { color: #4a87d0; }
+
+/* ── Filter card (legacy, kept for print rule) ── */
 .filterCard { background: #fff; border: 1px solid #e4eaf2; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
 .filterCardBody { padding: 14px 16px; display: flex; flex-direction: row; align-items: center; gap: 14px; flex-wrap: wrap; }
 
@@ -178,7 +191,7 @@
 
 /* ── Print ── */
 @media print {
-  .pageHeader, .filterCard { display: none; }
+  .pageHeader, .filterCard, .filterBar { display: none; }
   .venueInfoBar { box-shadow: none; border-color: #ccc; }
   .tableCard { box-shadow: none; page-break-inside: avoid; }
   .usageTableWrap { page-break-inside: avoid; margin-top: 12px; }

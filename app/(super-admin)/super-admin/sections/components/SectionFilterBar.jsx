@@ -2,106 +2,111 @@
 
 import styles from "../page.module.css";
 
-const YEAR_CHIPS = [
-  { value: "1", label: "1st Year" },
-  { value: "2", label: "2nd Year" },
-  { value: "3", label: "3rd Year" },
-  { value: "4", label: "4th Year" },
-];
-
-const STATUS_CHIPS = [
-  { value: "all",      label: "All" },
-  { value: "active",   label: "Active" },
-  { value: "inactive", label: "Inactive" },
-];
-
-export default function SectionFilterBar({ filters, setFilters, programs }) {
+export default function SectionFilterBar({ search, setSearch, filters, setFilters, programs }) {
   function setFilter(key, value) {
     setFilters((f) => ({ ...f, [key]: value }));
   }
 
-  function clearFilters() {
-    setFilters({ program_id: "", year_level: "", status: "all" });
-  }
-
-  const hasFilters = filters.program_id || filters.year_level || filters.status !== "all";
-
   return (
     <div className={styles.filterBar}>
-      <div className={styles.sfFilterChipRows}>
+      <div className={styles.filterRow}>
 
-        {/* ── Year ── */}
-        <div className={styles.sfFilterChipGroup}>
-          <span className={styles.sfFilterChipLabel}>Year</span>
-          <div className={styles.sfFilterChips}>
+        {/* Search */}
+        <div className={styles.filterSearchWrap}>
+          <SearchIcon />
+          <input
+            className={styles.filterSearchInput}
+            type="text"
+            placeholder="Search section code…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search sections"
+          />
+          {search && (
             <button
               type="button"
-              className={`${styles.sfFilterChip} ${!filters.year_level ? styles.sfFilterChipActive : ""}`}
-              onClick={() => setFilter("year_level", "")}
+              className={styles.filterSearchClear}
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
             >
-              All
+              <ClearIcon />
             </button>
-            {YEAR_CHIPS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                className={`${styles.sfFilterChip} ${filters.year_level === opt.value ? styles.sfFilterChipActive : ""}`}
-                onClick={() => setFilter("year_level", filters.year_level === opt.value ? "" : opt.value)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          )}
         </div>
 
-        <div className={styles.sfFilterChipSep} aria-hidden="true" />
-
-        {/* ── Department ── */}
-        <div className={styles.sfFilterChipGroup}>
-          <span className={styles.sfFilterChipLabel}>Dept</span>
-          <div className={styles.sfFilterChips}>
-            {programs.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={`${styles.sfFilterChip} ${filters.program_id === p.id ? styles.sfFilterChipActive : ""}`}
-                onClick={() => setFilter("program_id", filters.program_id === p.id ? "" : p.id)}
-              >
-                {p.code}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className={styles.sfFilterChipSep} aria-hidden="true" />
-
-        {/* ── Status ── */}
-        <div className={styles.sfFilterChipGroup}>
-          <span className={styles.sfFilterChipLabel}>Status</span>
-          <div className={styles.sfFilterChips}>
-            {STATUS_CHIPS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                className={`${styles.sfFilterChip} ${filters.status === opt.value ? styles.sfFilterChipActive : ""}`}
-                onClick={() => setFilter("status", opt.value)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {hasFilters && (
-          <button
-            type="button"
-            className={styles.sfFilterClearAll}
-            onClick={clearFilters}
+        {/* Year Level */}
+        <div className={`${styles.filterSelectWrap} ${filters.year_level ? styles.filterSelectActive : ""}`}>
+          <select
+            className={styles.filterSelect}
+            value={filters.year_level}
+            onChange={(e) => setFilter("year_level", e.target.value)}
+            aria-label="Filter by year level"
           >
-            Clear all
-          </button>
-        )}
+            <option value="">Year</option>
+            <option value="1">1st Year</option>
+            <option value="2">2nd Year</option>
+            <option value="3">3rd Year</option>
+            <option value="4">4th Year</option>
+          </select>
+          <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
+        </div>
+
+        {/* Program */}
+        <div className={`${styles.filterSelectWrap} ${filters.program_id ? styles.filterSelectActive : ""}`}>
+          <select
+            className={styles.filterSelect}
+            value={filters.program_id}
+            onChange={(e) => setFilter("program_id", e.target.value)}
+            aria-label="Filter by program"
+          >
+            <option value="">Program</option>
+            {programs.map((p) => (
+              <option key={p.id} value={p.id}>{p.code}</option>
+            ))}
+          </select>
+          <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
+        </div>
+
+        {/* Status */}
+        <div className={`${styles.filterSelectWrap} ${filters.status !== "all" ? styles.filterSelectActive : ""}`}>
+          <select
+            className={styles.filterSelect}
+            value={filters.status}
+            onChange={(e) => setFilter("status", e.target.value)}
+            aria-label="Filter by status"
+          >
+            <option value="all">Status</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+          <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
+        </div>
+
       </div>
     </div>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+  );
+}
+
+function ClearIcon() {
+  return (
+    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
   );
 }

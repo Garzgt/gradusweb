@@ -7,6 +7,14 @@ import { getEntriesForTeacher } from "../actions/reportActions";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
+function ChevronDownIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
 function TeacherInfoBar({ teacher, entries, activeTerm }) {
   const conflictCount = entries.filter((e) => e.conflict_flag).length;
   const totalMins     = entries.reduce((acc, e) => acc + (e.duration_minutes ?? 0), 0);
@@ -76,8 +84,7 @@ export default function TeacherScheduleReport({ activeTerm, teachers, totalEntri
   const selectedTeacher = teachers.find((t) => t.id === selectedTeacherId) ?? null;
 
   function handleDeptChange(dept) {
-    const next = selectedDept === dept ? "" : dept;
-    setSelectedDept(next);
+    setSelectedDept(dept);
     setSelectedTeacherId("");
     setEntries([]);
     setFetchError(null);
@@ -142,55 +149,46 @@ export default function TeacherScheduleReport({ activeTerm, teachers, totalEntri
         </div>
       </div>
 
-      {/* Filter bar: dept chips + teacher select */}
-      <div className={styles.filterCard}>
-        <div className={styles.filterCardBody}>
+      {/* Filter bar: dept dropdown + teacher dropdown */}
+      <div className={styles.filterBar}>
+        <div className={styles.filterRow}>
 
-          <div className={styles.filterGroup}>
-            <span className={styles.filterLabel}>Department</span>
-            <div className={styles.filterChips}>
+          <div className={`${styles.filterSelectWrap} ${selectedDept !== "" ? styles.filterSelectActive : ""}`}>
+            <select
+              className={styles.filterSelect}
+              value={selectedDept}
+              onChange={(e) => handleDeptChange(e.target.value)}
+              aria-label="Filter by department"
+            >
+              <option value="">Department</option>
               {departments.map((dept) => (
-                <button
-                  key={dept}
-                  type="button"
-                  className={`${styles.filterChip} ${selectedDept === dept ? styles.filterChipActive : ""}`}
-                  onClick={() => handleDeptChange(dept)}
-                >
-                  {dept}
-                </button>
+                <option key={dept} value={dept}>{dept}</option>
               ))}
-            </div>
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
           </div>
 
-          <div className={styles.filterVertSep} />
-
-          <div className={styles.teacherSelectGroup}>
-            <span className={styles.filterLabel}>
-              Teacher
-              {filteredTeachers.length > 0 && (
-                <> · {filteredTeachers.length} available</>
-              )}
-            </span>
-            <div className={styles.teacherSelectWrap}>
-              <select
-                className={styles.teacherSelect}
-                value={selectedTeacherId}
-                onChange={(e) => handleTeacherChange(e.target.value)}
-                disabled={filteredTeachers.length === 0}
-              >
-                <option value="">
-                  {filteredTeachers.length === 0
-                    ? "No teachers in this department"
-                    : "— Select a teacher —"}
+          <div className={`${styles.filterSelectWrap} ${styles.filterSelectWide} ${selectedTeacherId !== "" ? styles.filterSelectActive : ""}`}>
+            <select
+              className={styles.filterSelect}
+              value={selectedTeacherId}
+              onChange={(e) => handleTeacherChange(e.target.value)}
+              disabled={filteredTeachers.length === 0}
+              aria-label="Select teacher"
+            >
+              <option value="">
+                {filteredTeachers.length === 0 && selectedDept
+                  ? "No teachers in this department"
+                  : "— Select a teacher —"}
+              </option>
+              {filteredTeachers.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.last_name}, {t.first_name}
+                  {t.employee_no ? ` (${t.employee_no})` : ""}
                 </option>
-                {filteredTeachers.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.last_name}, {t.first_name}
-                    {t.employee_no ? ` (${t.employee_no})` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
+              ))}
+            </select>
+            <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
           </div>
 
         </div>
