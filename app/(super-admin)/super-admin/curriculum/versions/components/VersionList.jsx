@@ -11,6 +11,8 @@ import {
   updateVersionAction,
 } from "../actions/versionActions";
 import DeleteVersionDialog from "./DeleteVersionDialog";
+import ImportSubjectsModal from "./ImportSubjectsModal";
+import PreviewVersionModal from "./PreviewVersionModal";
 import VersionForm from "./VersionForm";
 import styles from "../page.module.css";
 import {
@@ -35,6 +37,8 @@ export default function VersionList({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [liveState, setLiveState] = useState("connecting");
+  const [importTarget, setImportTarget] = useState(null);
+  const [previewTarget, setPreviewTarget] = useState(null);
 
   const refreshTimeoutRef = useRef(null);
 
@@ -334,6 +338,22 @@ export default function VersionList({
 
                 <div className={styles.cardActions}>
                   <button
+                    className={`${styles.iconBtn} ${styles.iconBtnPreview}`}
+                    onClick={() => setPreviewTarget(version)}
+                    disabled={submitting}
+                    title="Preview subjects"
+                  >
+                    <PreviewIcon />
+                  </button>
+                  <button
+                    className={`${styles.iconBtn} ${styles.iconBtnImport}`}
+                    onClick={() => setImportTarget(version)}
+                    disabled={submitting}
+                    title="Import subjects from PDF"
+                  >
+                    <ImportIcon />
+                  </button>
+                  <button
                     className={`${styles.iconBtn} ${styles.iconBtnEdit}`}
                     onClick={() => setFormState({ mode: "edit", version })}
                     disabled={submitting}
@@ -387,6 +407,25 @@ export default function VersionList({
           pending={submitting}
         />
       )}
+
+      {previewTarget && (
+        <PreviewVersionModal
+          version={previewTarget}
+          onClose={() => setPreviewTarget(null)}
+        />
+      )}
+
+      {importTarget && (
+        <ImportSubjectsModal
+          version={importTarget}
+          onClose={() => setImportTarget(null)}
+          onImported={() => {
+            setImportTarget(null);
+            setToast({ type: "success", message: "Subjects imported successfully." });
+            router.refresh();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -409,6 +448,26 @@ function TermIcon() {
       <line x1="16" y1="2" x2="16" y2="6" />
       <line x1="8" y1="2" x2="8" y2="6" />
       <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  );
+}
+
+function PreviewIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+function ImportIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <line x1="12" y1="18" x2="12" y2="12" />
+      <polyline points="9 15 12 18 15 15" />
     </svg>
   );
 }
