@@ -31,11 +31,22 @@ export async function getAllAssignments() {
 export async function getSubjects() {
   const { data, error } = await supabaseAdmin
     .from("subjects")
-    .select("id, subject_code, title, year_level, semester, credit_units, lec_units, lab_units, subject_type, program_id, color_hex, is_active")
+    .select("id, subject_code, title, year_level, semester, credit_units, lec_units, lab_units, subject_type, program_id, curriculum_version_id, color_hex, is_active")
     .eq("is_active", true)
     .order("year_level", { ascending: true })
     .order("semester", { ascending: true })
     .order("subject_code", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function getCurriculumVersions() {
+  const { data, error } = await supabaseAdmin
+    .from("curriculum_versions")
+    .select("id, name, program_id, is_active")
+    .eq("is_active", true)
+    .order("program_id")
+    .order("name");
   if (error) throw new Error(error.message);
   return data ?? [];
 }

@@ -14,44 +14,42 @@ export default function AssignmentForm({
   term,
   availableSubjects,
   programMap,
+  versions,
   onSuccess,
   onCancel,
   onError,
 }) {
   const [selectedIds, setSelectedIds] = useState(new Set());
-  const [progFilter, setProgFilter] = useState("");
+  const [versionFilter, setVersionFilter] = useState("");
   const [yearFilter, setYearFilter] = useState("");
   const [semFilter, setSemFilter] = useState("");
   const [search, setSearch] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [basketOpen, setBasketOpen] = useState(true);
 
-  const allFiltersSet = progFilter !== "" && yearFilter !== "" && semFilter !== "";
+  const allFiltersSet = versionFilter !== "" && yearFilter !== "" && semFilter !== "";
 
-  // Sorted list of program codes from the map (no hardcoding)
-  const programCodes = useMemo(
-    () => [...new Set(Object.values(programMap))].sort(),
-    [programMap]
+  // Enrich each version with its program code for chip labels
+  const versionList = useMemo(
+    () =>
+      versions.map((v) => ({
+        ...v,
+        programCode: programMap[v.program_id] ?? "—",
+      })),
+    [versions, programMap]
   );
-
-  // reverse map: code → program id
-  const codeToId = useMemo(() => {
-    const m = {};
-    for (const [id, code] of Object.entries(programMap)) m[code] = id;
-    return m;
-  }, [programMap]);
 
   const filteredSubjects = useMemo(() => {
     if (!allFiltersSet) return [];
     const q = search.trim().toLowerCase();
     return availableSubjects.filter((s) => {
-      if (s.program_id !== codeToId[progFilter]) return false;
+      if (s.curriculum_version_id !== versionFilter) return false;
       if (s.year_level !== yearFilter) return false;
       if (s.semester !== semFilter) return false;
       if (q && !s.subject_code.toLowerCase().includes(q) && !s.title.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [availableSubjects, allFiltersSet, progFilter, yearFilter, semFilter, search, codeToId]);
+  }, [availableSubjects, allFiltersSet, versionFilter, yearFilter, semFilter, search]);
 
   // Subjects selected from combos outside the current filter view
   const crossSelected = useMemo(() => {
@@ -77,21 +75,20 @@ export default function AssignmentForm({
     [filteredSubjects, selectedIds]
   );
 
-  // How many subjects are selected per program (for chip badges)
-  const selectionCountByProg = useMemo(() => {
+  // How many subjects are selected per version (for chip badges)
+  const selectionCountByVersion = useMemo(() => {
     const counts = {};
     for (const s of availableSubjects) {
       if (!selectedIds.has(s.id)) continue;
-      const code = programMap[s.program_id];
-      if (!code) continue;
-      counts[code] = (counts[code] ?? 0) + 1;
+      if (!s.curriculum_version_id) continue;
+      counts[s.curriculum_version_id] = (counts[s.curriculum_version_id] ?? 0) + 1;
     }
     return counts;
-  }, [availableSubjects, selectedIds, programMap]);
+  }, [availableSubjects, selectedIds]);
 
-  // Filter toggles — no longer reset the selection set
-  function toggleProg(p) {
-    setProgFilter((prev) => (prev === p ? "" : p));
+  // Filter toggles — switching filters keeps selections intact
+  function toggleVersion(id) {
+    setVersionFilter((prev) => (prev === id ? "" : id));
     setSearch("");
   }
 
@@ -195,22 +192,23 @@ export default function AssignmentForm({
           {/* Filters — switching combos keeps selections intact */}
           <div className={styles.assignFilters}>
             <div className={styles.assignFilterRow}>
-              <span className={`${styles.assignFilterLabel} ${progFilter ? styles.assignFilterLabelDone : ""}`}>
-                {progFilter ? <StepDoneIcon /> : <StepDotIcon />}
-                Program
+              <span className={`${styles.assignFilterLabel} ${versionFilter ? styles.assignFilterLabelDone : ""}`}>
+                {versionFilter ? <StepDoneIcon /> : <StepDotIcon />}
+                Curriculum
               </span>
               <div className={styles.chipRow}>
-                {programCodes.map((p) => (
+                {versionList.map((v) => (
                   <button
-                    key={p}
+                    key={v.id}
                     type="button"
-                    className={`${styles.chip} ${progFilter === p ? styles.chipActive : ""}`}
-                    onClick={() => toggleProg(p)}
+                    className={`${styles.chip} ${versionFilter === v.id ? styles.chipActive : ""}`}
+                    onClick={() => toggleVersion(v.id)}
                   >
-                    {p}
-                    {selectionCountByProg[p] ? (
-                      <span className={`${styles.chipBadge} ${progFilter === p ? styles.chipBadgeActive : ""}`}>
-                        {selectionCountByProg[p]}
+                    <span className={styles.chipVersionCode}>{v.programCode}</span>
+                    {v.name}
+                    {selectionCountByVersion[v.id] ? (
+                      <span className={`${styles.chipBadge} ${versionFilter === v.id ? styles.chipBadgeActive : ""}`}>
+                        {selectionCountByVersion[v.id]}
                       </span>
                     ) : null}
                   </button>
@@ -322,9 +320,9 @@ export default function AssignmentForm({
                   : "Choose a Program, Year, and Semester to browse available subjects."}
               </p>
               <div className={styles.filterStepList}>
-                <div className={`${styles.filterStepItem} ${progFilter ? styles.filterStepDone : ""}`}>
-                  {progFilter ? <MiniCheckIcon /> : <MiniCircleIcon />}
-                  <span>Program{progFilter ? `: ${progFilter}` : ""}</span>
+                <div className={`${styles.filterStepItem} ${versionFilter ? styles.filterStepDone : ""}`}>
+                  {versionFilter ? <MiniCheckIcon /> : <MiniCircleIcon />}
+                  <span>Curriculum{versionFilter ? `: ${versionList.find(v => v.id === versionFilter)?.name ?? ""}` : ""}</span>
                 </div>
                 <div className={`${styles.filterStepItem} ${yearFilter !== "" ? styles.filterStepDone : ""}`}>
                   {yearFilter !== "" ? <MiniCheckIcon /> : <MiniCircleIcon />}
@@ -452,7 +450,7 @@ export default function AssignmentForm({
               </>
             ) : (
               <span className={styles.assignSelectedHint}>
-                {allFiltersSet ? "Tap subjects above to select them." : "Apply filters to see subjects."}
+                {allFiltersSet ? "Tap subjects above to select them." : "Select a Curriculum, Year, and Semester above."}
               </span>
             )}
           </div>

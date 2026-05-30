@@ -1771,6 +1771,15 @@
   color: #1c3356;
 }
 
+/* Program code prefix inside version chips */
+.chipVersionCode {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  opacity: 0.6;
+  margin-right: 5px;
+}
+
 /* ── Cross-filter basket ── */
 .basketPanel {
   border: 1.5px solid #d0e4f7;

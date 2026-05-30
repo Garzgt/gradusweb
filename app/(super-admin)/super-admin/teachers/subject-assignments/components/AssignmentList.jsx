@@ -22,7 +22,7 @@ function buildPageNums(current, total) {
   return pages;
 }
 
-export default function AssignmentList({ terms, teachers, assignments, subjects, programs }) {
+export default function AssignmentList({ terms, teachers, assignments, subjects, programs, versions }) {
   const [search, setSearch] = useState("");
   const [deptFilter, setDeptFilter] = useState("");
   const [selectedTermId, setSelectedTermId] = useState(
@@ -320,6 +320,7 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
               term={selectedTerm}
               availableSubjects={availableSubjects}
               programMap={programMap}
+              versions={versions ?? []}
               onSuccess={(msg) => {
                 setShowAdd(false);
                 setToast({ message: msg || "Subject assigned.", type: "success" });

@@ -4,6 +4,7 @@ import {
   getAllAssignments,
   getSubjects,
   getPrograms,
+  getCurriculumVersions,
 } from "./services/assignmentService";
 import AssignmentList from "./components/AssignmentList";
 import styles from "./page.module.css";
@@ -11,12 +12,13 @@ import styles from "./page.module.css";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const [terms, teachers, assignments, subjects, programs] = await Promise.all([
+  const [terms, teachers, assignments, subjects, programs, versions] = await Promise.all([
     getTerms(),
     getTeachersSimple(),
     getAllAssignments(),
     getSubjects(),
     getPrograms(),
+    getCurriculumVersions(),
   ]);
 
   return (
@@ -27,6 +29,7 @@ export default async function Page() {
         assignments={assignments}
         subjects={subjects}
         programs={programs}
+        versions={versions}
       />
     </main>
   );

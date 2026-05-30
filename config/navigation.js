@@ -151,12 +151,6 @@ export const SUPER_ADMIN_NAVIGATION = [
     href: "/super-admin/system-settings",
     icon: "settings",
   },
-  {
-    key: "profile",
-    label: "Profile",
-    href: "/super-admin/profile",
-    icon: "profile",
-  },
 ];
 
 function normalizePathname(pathname = "") {
