@@ -21,9 +21,9 @@ const ACTIONS = [
     accent: "purple",
   },
   {
-    label: "Audit Logs",
-    description: "Review critical action history and overrides.",
-    href: "/super-admin/audit-logs",
+    label: "System Settings",
+    description: "Configure global system preferences and platform settings.",
+    href: "/super-admin/system-settings",
     accent: "slate",
   },
   {
