@@ -15,17 +15,19 @@ const DAYS = [
 ];
 
 const DEFAULTS = {
-  conflictDetection:      true,
-  requireVenueConfirm:    true,
-  allowSplitSchedule:     true,
-  autoAssignColors:       true,
-  strictLoadCap:          true,
-  allowBackToBack:        false,
-  maxTeachingLoad:        21,
-  maxClassesPerDay:       3,
-  dayStartTime:           "07:00",
-  dayEndTime:             "20:00",
-  allowedDays:            [1, 2, 3, 4, 5],
+  conflictDetection:          true,
+  requireVenueConfirm:        true,
+  allowSplitSchedule:         true,
+  autoAssignColors:           true,
+  strictLoadCap:              true,
+  allowBackToBack:            false,
+  maxTeachingLoad:            21,
+  maxClassesPerDay:           3,
+  maxTeachingHoursFullTime:    34,
+  maxTeachingHoursPartTime:    18,
+  dayStartTime:               "07:00",
+  dayEndTime:                 "20:00",
+  allowedDays:                [1, 2, 3, 4, 5],
 };
 
 export default function PolicyTogglePanel({ onSave }) {
@@ -157,6 +159,45 @@ export default function PolicyTogglePanel({ onSave }) {
                 max={10}
                 value={policies.maxClassesPerDay}
                 onChange={(e) => setField("maxClassesPerDay", Number(e.target.value))}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Teaching load limits */}
+        <div className={styles.policyGroup}>
+          <p className={styles.policyGroupTitle}>Teaching Load Limits</p>
+
+          <div className={styles.fieldRow}>
+            <div className={styles.fieldInfo}>
+              <div className={styles.fieldName}>Max Teaching Hours — Full-Time</div>
+              <div className={styles.fieldDesc}>Weekly teaching hour limit for full-time teachers. Teaching hours = lecture units + (lab units × 3).</div>
+            </div>
+            <div className={styles.fieldControl}>
+              <input
+                type="number"
+                className={styles.fieldInput}
+                min={1}
+                max={60}
+                value={policies.maxTeachingHoursFullTime}
+                onChange={(e) => setField("maxTeachingHoursFullTime", Number(e.target.value))}
+              />
+            </div>
+          </div>
+
+          <div className={styles.fieldRow}>
+            <div className={styles.fieldInfo}>
+              <div className={styles.fieldName}>Max Teaching Hours — Part-Time</div>
+              <div className={styles.fieldDesc}>Weekly teaching hour limit for part-time teachers. Teaching hours = lecture units + (lab units × 3).</div>
+            </div>
+            <div className={styles.fieldControl}>
+              <input
+                type="number"
+                className={styles.fieldInput}
+                min={1}
+                max={60}
+                value={policies.maxTeachingHoursPartTime}
+                onChange={(e) => setField("maxTeachingHoursPartTime", Number(e.target.value))}
               />
             </div>
           </div>

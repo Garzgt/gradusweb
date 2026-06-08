@@ -33,12 +33,29 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
   const [showAdd, setShowAdd] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [toast, setToast] = useState(null);
+  const [policies, setPolicies] = useState({ maxTeachingHoursFullTime: 34, maxTeachingHoursPartTime: 18 });
+  const [showHoursConfig, setShowHoursConfig] = useState(false);
+  const [configFullTime, setConfigFullTime] = useState(34);
+  const [configPartTime, setConfigPartTime] = useState(18);
 
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(t);
   }, [toast]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("gradus_scheduling_policies");
+      if (raw) {
+        const p = JSON.parse(raw);
+        setPolicies({
+          maxTeachingHoursFullTime: p.maxTeachingHoursFullTime ?? 34,
+          maxTeachingHoursPartTime: p.maxTeachingHoursPartTime ?? 18,
+        });
+      }
+    } catch {}
+  }, []);
 
   // program id → code map
   const programMap = useMemo(() => {
@@ -123,10 +140,32 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
 
   const selectedTerm = terms.find((t) => t.id === selectedTermId) ?? null;
 
-  function getTeacherLoad(teacherId) {
-    const ta = teacherAssignmentMap[teacherId] ?? [];
-    return ta.reduce((sum, a) => sum + (subjectMap[a.subject_id]?.credit_units ?? 0), 0);
+  function teachingHoursForSubject(subj) {
+    if (!subj) return 0;
+    return (subj.lec_units ?? 0) + (subj.lab_units ?? 0) * 3;
   }
+
+  function getTeacherTeachingHours(teacherId) {
+    const ta = teacherAssignmentMap[teacherId] ?? [];
+    return ta.reduce((sum, a) => sum + teachingHoursForSubject(subjectMap[a.subject_id]), 0);
+  }
+
+  function getTeachingHoursLimit(teacher) {
+    return teacher.employment_type === "full_time"
+      ? policies.maxTeachingHoursFullTime
+      : policies.maxTeachingHoursPartTime;
+  }
+
+  const focusedTeachingHours = focusedTeacher ? getTeacherTeachingHours(focusedTeacher.id) : 0;
+  const focusedLimit = focusedTeacher ? getTeachingHoursLimit(focusedTeacher) : policies.maxTeachingHoursFullTime;
+  const focusedCreditUnits = focusedTeacher
+    ? (teacherAssignmentMap[focusedTeacher.id] ?? []).reduce(
+        (sum, a) => sum + (subjectMap[a.subject_id]?.credit_units ?? 0), 0
+      )
+    : 0;
+  const focusedAtLimit =
+    focusedTeachingHours >= focusedLimit ||
+    (focusedTeacher && focusedCreditUnits >= (focusedTeacher.max_load_units ?? Infinity));
 
   function teacherDisplayName(t) {
     return `${t.last_name}, ${t.first_name}${t.middle_name ? " " + t.middle_name[0] + "." : ""}`;
@@ -141,6 +180,27 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
     } else {
       setToast({ message: result.message || "Failed to remove.", type: "error" });
     }
+  }
+
+  function openHoursConfig() {
+    setConfigFullTime(policies.maxTeachingHoursFullTime);
+    setConfigPartTime(policies.maxTeachingHoursPartTime);
+    setShowHoursConfig(true);
+  }
+
+  function saveHoursConfig() {
+    const updated = {
+      maxTeachingHoursFullTime: configFullTime,
+      maxTeachingHoursPartTime: configPartTime,
+    };
+    setPolicies(updated);
+    try {
+      const raw = localStorage.getItem("gradus_scheduling_policies");
+      const existing = raw ? JSON.parse(raw) : {};
+      localStorage.setItem("gradus_scheduling_policies", JSON.stringify({ ...existing, ...updated }));
+    } catch {}
+    setShowHoursConfig(false);
+    setToast({ message: "Teaching hour limits updated.", type: "success" });
   }
 
   function handleManage(teacherId) {
@@ -207,8 +267,14 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
               <button
                 className={styles.btnPrimary}
                 onClick={() => setShowAdd(true)}
-                disabled={availableSubjects.length === 0}
-                title={availableSubjects.length === 0 ? "All active subjects are already assigned for this term" : ""}
+                disabled={availableSubjects.length === 0 || focusedAtLimit}
+                title={
+                  focusedAtLimit
+                    ? `Teacher has reached the ${focusedLimit}-hour weekly teaching hour limit`
+                    : availableSubjects.length === 0
+                    ? "All active subjects are already assigned for this term"
+                    : ""
+                }
               >
                 + Add Subject
               </button>
@@ -218,26 +284,44 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
           {/* Load summary card */}
           {focusedAssignments.length > 0 && (
             <div className={styles.loadSummaryCard}>
-              <div className={styles.loadSummaryLeft}>
-                <span className={styles.loadSummaryLabel}>Total Load</span>
+              <div className={styles.loadSummaryBlock}>
+                <span className={styles.loadSummaryLabel}>Teaching Hours / Week</span>
                 <span className={styles.loadSummaryValue}>
-                  {getTeacherLoad(focusedTeacher.id).toFixed(1)}
+                  {focusedTeachingHours}
+                  <span className={styles.loadSummaryMax}> / {focusedLimit} hrs</span>
+                </span>
+                <div className={styles.loadBarTrack}>
+                  <div
+                    className={`${styles.loadBarFill} ${
+                      focusedTeachingHours >= focusedLimit
+                        ? styles.loadBarFull
+                        : focusedTeachingHours / focusedLimit >= 0.8
+                        ? styles.loadBarHigh
+                        : styles.loadBarOk
+                    }`}
+                    style={{ width: `${Math.min(100, (focusedTeachingHours / focusedLimit) * 100)}%` }}
+                  />
+                </div>
+              </div>
+              <div className={styles.loadSummaryDivider} />
+              <div className={styles.loadSummaryBlock}>
+                <span className={styles.loadSummaryLabel}>Credit Units</span>
+                <span className={styles.loadSummaryValue}>
+                  {focusedCreditUnits.toFixed(1)}
                   <span className={styles.loadSummaryMax}> / {focusedTeacher.max_load_units} units</span>
                 </span>
-              </div>
-              <div className={styles.loadBarTrack}>
-                <div
-                  className={`${styles.loadBarFill} ${
-                    getTeacherLoad(focusedTeacher.id) >= focusedTeacher.max_load_units
-                      ? styles.loadBarFull
-                      : getTeacherLoad(focusedTeacher.id) / focusedTeacher.max_load_units >= 0.8
-                      ? styles.loadBarHigh
-                      : styles.loadBarOk
-                  }`}
-                  style={{
-                    width: `${Math.min(100, (getTeacherLoad(focusedTeacher.id) / focusedTeacher.max_load_units) * 100)}%`,
-                  }}
-                />
+                <div className={styles.loadBarTrack}>
+                  <div
+                    className={`${styles.loadBarFill} ${
+                      focusedCreditUnits >= focusedTeacher.max_load_units
+                        ? styles.loadBarFull
+                        : focusedCreditUnits / focusedTeacher.max_load_units >= 0.8
+                        ? styles.loadBarHigh
+                        : styles.loadBarOk
+                    }`}
+                    style={{ width: `${Math.min(100, (focusedCreditUnits / focusedTeacher.max_load_units) * 100)}%` }}
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -253,7 +337,7 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
               <button
                 className={styles.btnPrimary}
                 onClick={() => setShowAdd(true)}
-                disabled={availableSubjects.length === 0}
+                disabled={availableSubjects.length === 0 || focusedAtLimit}
               >
                 Add Subject
               </button>
@@ -321,6 +405,10 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
               availableSubjects={availableSubjects}
               programMap={programMap}
               versions={versions ?? []}
+              usedTeachingHours={focusedTeachingHours}
+              maxTeachingHours={focusedLimit}
+              usedCreditUnits={focusedCreditUnits}
+              maxCreditUnits={focusedTeacher.max_load_units}
               onSuccess={(msg) => {
                 setShowAdd(false);
                 setToast({ message: msg || "Subject assigned.", type: "success" });
@@ -409,8 +497,85 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
                 </select>
                 <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
               </div>
+
+              {/* Teaching hours settings */}
+              <button
+                className={`${styles.hoursConfigBtn} ${showHoursConfig ? styles.hoursConfigBtnActive : ""}`}
+                onClick={openHoursConfig}
+                title="Configure teaching hour limits"
+                aria-label="Teaching hours settings"
+              >
+                <GearIcon />
+              </button>
             </div>
           </div>
+
+          {/* Teaching hours config popup */}
+          {showHoursConfig && (
+            <div
+              className={styles.hoursConfigOverlay}
+              onClick={(e) => e.target === e.currentTarget && setShowHoursConfig(false)}
+            >
+              <div className={styles.hoursConfigPanel}>
+                <div className={styles.hoursConfigHeader}>
+                  <div className={styles.hoursConfigHeaderLeft}>
+                    <div className={styles.hoursConfigIcon}>
+                      <ClockIcon />
+                    </div>
+                    <div>
+                      <p className={styles.hoursConfigTitle}>Teaching Hour Limits</p>
+                      <p className={styles.hoursConfigSub}>Max weekly teaching hours per employment type</p>
+                    </div>
+                  </div>
+                  <button
+                    className={styles.hoursConfigClose}
+                    onClick={() => setShowHoursConfig(false)}
+                    aria-label="Close"
+                  >
+                    <ClearIcon />
+                  </button>
+                </div>
+                <div className={styles.hoursConfigBody}>
+                  <div className={styles.hoursConfigField}>
+                    <label className={styles.hoursConfigLabel}>Full-Time Teachers</label>
+                    <div className={styles.hoursConfigInputWrap}>
+                      <input
+                        type="number"
+                        className={styles.hoursConfigInput}
+                        min={1}
+                        max={60}
+                        value={configFullTime}
+                        onChange={(e) => setConfigFullTime(Number(e.target.value))}
+                      />
+                      <span className={styles.hoursConfigUnit}>hrs / week</span>
+                    </div>
+                  </div>
+                  <div className={styles.hoursConfigField}>
+                    <label className={styles.hoursConfigLabel}>Part-Time Teachers</label>
+                    <div className={styles.hoursConfigInputWrap}>
+                      <input
+                        type="number"
+                        className={styles.hoursConfigInput}
+                        min={1}
+                        max={60}
+                        value={configPartTime}
+                        onChange={(e) => setConfigPartTime(Number(e.target.value))}
+                      />
+                      <span className={styles.hoursConfigUnit}>hrs / week</span>
+                    </div>
+                  </div>
+                </div>
+                <div className={styles.hoursConfigFooter}>
+                  <button className={styles.btnCancel} onClick={() => setShowHoursConfig(false)}>
+                    Cancel
+                  </button>
+                  <button className={styles.btnPrimary} onClick={saveHoursConfig}>
+                    Save Limits
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* No term selected prompt */}
           {!selectedTermId ? (
@@ -447,18 +612,22 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
                   {pagedTeachers.map((teacher) => {
                     const displayName = teacherDisplayName(teacher);
                     const ta = teacherAssignmentMap[teacher.id] ?? [];
+                    const usedHrs = ta.reduce(
+                      (sum, a) => sum + teachingHoursForSubject(subjectMap[a.subject_id]),
+                      0
+                    );
                     const usedUnits = ta.reduce(
                       (sum, a) => sum + (subjectMap[a.subject_id]?.credit_units ?? 0),
                       0
                     );
+                    const limitHrs = getTeachingHoursLimit(teacher);
                     const maxUnits = teacher.max_load_units;
-                    const pct = maxUnits > 0 ? Math.min(100, (usedUnits / maxUnits) * 100) : 0;
-                    const loadClass =
-                      pct >= 100
-                        ? styles.loadBarFull
-                        : pct >= 80
-                        ? styles.loadBarHigh
-                        : styles.loadBarOk;
+                    const hrsPct = limitHrs > 0 ? Math.min(100, (usedHrs / limitHrs) * 100) : 0;
+                    const unitsPct = maxUnits > 0 ? Math.min(100, (usedUnits / maxUnits) * 100) : 0;
+                    const hrsClass =
+                      hrsPct >= 100 ? styles.loadBarFull : hrsPct >= 80 ? styles.loadBarHigh : styles.loadBarOk;
+                    const unitsClass =
+                      unitsPct >= 100 ? styles.loadBarFull : unitsPct >= 80 ? styles.loadBarHigh : styles.loadBarOk;
 
                     return (
                       <tr key={teacher.id}>
@@ -498,16 +667,21 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
                           )}
                         </td>
                         <td>
-                          <div className={styles.loadWrap}>
-                            <div className={styles.loadTrack}>
-                              <div
-                                className={`${styles.loadFill} ${loadClass}`}
-                                style={{ width: `${pct}%` }}
-                              />
+                          <div className={styles.loadDual}>
+                            <div className={styles.loadDualRow}>
+                              <span className={styles.loadDualLabel}>Hrs</span>
+                              <div className={styles.loadTrack}>
+                                <div className={`${styles.loadFill} ${hrsClass}`} style={{ width: `${hrsPct}%` }} />
+                              </div>
+                              <span className={styles.loadDualValue}>{usedHrs}/{limitHrs}</span>
                             </div>
-                            <span className={styles.loadLabel}>
-                              {usedUnits.toFixed(1)} / {maxUnits}
-                            </span>
+                            <div className={styles.loadDualRow}>
+                              <span className={styles.loadDualLabel}>Units</span>
+                              <div className={styles.loadTrack}>
+                                <div className={`${styles.loadFill} ${unitsClass}`} style={{ width: `${unitsPct}%` }} />
+                              </div>
+                              <span className={styles.loadDualValue}>{usedUnits.toFixed(1)}/{maxUnits}</span>
+                            </div>
                           </div>
                         </td>
                         <td style={{ textAlign: "right" }}>
@@ -572,6 +746,24 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
 }
 
 // ── Icons ──────────────────────────────────────────────────────────────────
+
+function ClockIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
+    </svg>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  );
+}
 
 function SearchIcon() {
   return (
@@ -680,10 +872,3 @@ function ToastCloseIcon() {
   );
 }
 
-function TermIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
-    </svg>
-  );
-}

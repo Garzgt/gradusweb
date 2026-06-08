@@ -15,11 +15,16 @@ export default function AssignmentForm({
   availableSubjects,
   programMap,
   versions,
+  usedTeachingHours,
+  maxTeachingHours,
+  usedCreditUnits = 0,
+  maxCreditUnits = 21,
   onSuccess,
   onCancel,
   onError,
 }) {
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const [programFilter, setProgramFilter] = useState("");
   const [versionFilter, setVersionFilter] = useState("");
   const [yearFilter, setYearFilter] = useState("");
   const [semFilter, setSemFilter] = useState("");
@@ -27,9 +32,9 @@ export default function AssignmentForm({
   const [submitting, setSubmitting] = useState(false);
   const [basketOpen, setBasketOpen] = useState(true);
 
-  const allFiltersSet = versionFilter !== "" && yearFilter !== "" && semFilter !== "";
+  const allFiltersSet = programFilter !== "" && versionFilter !== "" && yearFilter !== "" && semFilter !== "";
 
-  // Enrich each version with its program code for chip labels
+  // Enrich each version with its program code
   const versionList = useMemo(
     () =>
       versions.map((v) => ({
@@ -37,6 +42,24 @@ export default function AssignmentForm({
         programCode: programMap[v.program_id] ?? "—",
       })),
     [versions, programMap]
+  );
+
+  // Unique programs derived from available curriculum versions
+  const programList = useMemo(() => {
+    const seen = new Set();
+    return versionList.reduce((acc, v) => {
+      if (!seen.has(v.program_id)) {
+        seen.add(v.program_id);
+        acc.push({ id: v.program_id, code: v.programCode });
+      }
+      return acc;
+    }, []);
+  }, [versionList]);
+
+  // Versions filtered by selected program
+  const filteredVersionList = useMemo(
+    () => (programFilter ? versionList.filter((v) => v.program_id === programFilter) : []),
+    [versionList, programFilter]
   );
 
   const filteredSubjects = useMemo(() => {
@@ -86,23 +109,51 @@ export default function AssignmentForm({
     return counts;
   }, [availableSubjects, selectedIds]);
 
-  // Filter toggles — switching filters keeps selections intact
-  function toggleVersion(id) {
-    setVersionFilter((prev) => (prev === id ? "" : id));
-    setSearch("");
+  function chForSubj(s) {
+    if (!s) return 0;
+    return (s.lec_units ?? 0) + (s.lab_units ?? 0) * 3;
   }
 
-  function toggleYear(y) {
-    setYearFilter((prev) => (prev === y ? "" : y));
-    setSearch("");
-  }
+  const selectedTeachingHours = useMemo(
+    () => [...selectedIds].reduce((sum, id) => {
+      const s = availableSubjects.find((sub) => sub.id === id);
+      return sum + chForSubj(s);
+    }, 0),
+    [selectedIds, availableSubjects]
+  );
 
-  function toggleSem(s) {
-    setSemFilter((prev) => (prev === s ? "" : s));
-    setSearch("");
-  }
+  const selectedCreditUnits = useMemo(
+    () => [...selectedIds].reduce((sum, id) => {
+      const s = availableSubjects.find((sub) => sub.id === id);
+      return sum + (s?.credit_units ?? 0);
+    }, 0),
+    [selectedIds, availableSubjects]
+  );
+
+  const remainingHours = maxTeachingHours - usedTeachingHours;
+  const projectedHours = usedTeachingHours + selectedTeachingHours;
+  const projectedUnits = usedCreditUnits + selectedCreditUnits;
+  const wouldExceedLimit = projectedHours > maxTeachingHours;
+
+  const alreadyAtHoursLimit = usedTeachingHours >= maxTeachingHours;
+  const alreadyAtUnitsLimit = maxCreditUnits > 0 && usedCreditUnits >= maxCreditUnits;
+  const alreadyAtLimit = alreadyAtHoursLimit || alreadyAtUnitsLimit;
+
+  // Bar percentages — base = already used, added = selected in this session
+  const hrsBasePct  = maxTeachingHours > 0 ? Math.min(100, (usedTeachingHours / maxTeachingHours) * 100) : 0;
+  const hrsTotalPct = maxTeachingHours > 0 ? (projectedHours / maxTeachingHours) * 100 : 0;
+  const hrsAddedPct = Math.max(0, Math.min(100 - hrsBasePct, hrsTotalPct - hrsBasePct));
+  const hrsExceeds  = hrsTotalPct > 100;
+  const hrsHigh     = hrsTotalPct >= 80 && !hrsExceeds;
+
+  const uBasePct  = maxCreditUnits > 0 ? Math.min(100, (usedCreditUnits / maxCreditUnits) * 100) : 0;
+  const uTotalPct = maxCreditUnits > 0 ? (projectedUnits / maxCreditUnits) * 100 : 0;
+  const uAddedPct = Math.max(0, Math.min(100 - uBasePct, uTotalPct - uBasePct));
+  const uExceeds  = uTotalPct > 100;
+  const uHigh     = uTotalPct >= 80 && !uExceeds;
 
   function toggleSubject(id) {
+    if (alreadyAtLimit && !selectedIds.has(id)) return;
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -121,6 +172,7 @@ export default function AssignmentForm({
 
   // Adds all currently filtered subjects to the selection (additive)
   function selectAll() {
+    if (alreadyAtLimit) return;
     setSelectedIds((prev) => {
       const next = new Set(prev);
       for (const s of filteredSubjects) next.add(s.id);
@@ -189,69 +241,168 @@ export default function AssignmentForm({
         {/* ── Body ── */}
         <div className={styles.assignModalBody}>
 
-          {/* Filters — switching combos keeps selections intact */}
+          {/* ── Fixed top: indicator + filters + basket ── */}
+          <div className={styles.assignBodyFixed}>
+
+          {/* Load indicator */}
+          <div className={styles.assignLoadIndicator}>
+            {/* Teaching Hours */}
+            <div className={styles.assignLoadRow}>
+              <span className={styles.assignLoadLabel}>Teaching Hours</span>
+              <div className={styles.assignLoadBarWrap}>
+                <div className={styles.assignLoadTrack}>
+                  <div
+                    className={`${styles.assignLoadBase} ${hrsExceeds ? styles.assignLoadBaseDanger : ""}`}
+                    style={{ width: `${hrsBasePct}%` }}
+                  />
+                  {selectedTeachingHours > 0 && (
+                    <div
+                      className={`${styles.assignLoadAdded} ${
+                        hrsExceeds ? styles.assignLoadAddedDanger : hrsHigh ? styles.assignLoadAddedHigh : ""
+                      }`}
+                      style={{ width: `${hrsAddedPct}%`, left: `${hrsBasePct}%` }}
+                    />
+                  )}
+                </div>
+              </div>
+              <span className={`${styles.assignLoadValue} ${hrsExceeds ? styles.assignLoadValueDanger : ""}`}>
+                {projectedHours} / {maxTeachingHours} hrs
+                {selectedTeachingHours > 0 && (
+                  <span className={`${styles.assignLoadDelta} ${hrsExceeds ? styles.assignLoadDeltaDanger : hrsHigh ? styles.assignLoadDeltaHigh : ""}`}>
+                    {" "}+{selectedTeachingHours}
+                  </span>
+                )}
+              </span>
+            </div>
+
+            {/* Credit Units */}
+            <div className={styles.assignLoadRow}>
+              <span className={styles.assignLoadLabel}>Credit Units</span>
+              <div className={styles.assignLoadBarWrap}>
+                <div className={styles.assignLoadTrack}>
+                  <div
+                    className={`${styles.assignLoadBase} ${uExceeds ? styles.assignLoadBaseDanger : ""}`}
+                    style={{ width: `${uBasePct}%` }}
+                  />
+                  {selectedCreditUnits > 0 && (
+                    <div
+                      className={`${styles.assignLoadAdded} ${
+                        uExceeds ? styles.assignLoadAddedDanger : uHigh ? styles.assignLoadAddedHigh : ""
+                      }`}
+                      style={{ width: `${uAddedPct}%`, left: `${uBasePct}%` }}
+                    />
+                  )}
+                </div>
+              </div>
+              <span className={`${styles.assignLoadValue} ${uExceeds ? styles.assignLoadValueDanger : ""}`}>
+                {projectedUnits.toFixed(1)} / {maxCreditUnits} units
+                {selectedCreditUnits > 0 && (
+                  <span className={`${styles.assignLoadDelta} ${uExceeds ? styles.assignLoadDeltaDanger : uHigh ? styles.assignLoadDeltaHigh : ""}`}>
+                    {" "}+{selectedCreditUnits}
+                  </span>
+                )}
+              </span>
+            </div>
+          </div>
+
+          {/* Filters */}
           <div className={styles.assignFilters}>
-            <div className={styles.assignFilterRow}>
-              <span className={`${styles.assignFilterLabel} ${versionFilter ? styles.assignFilterLabelDone : ""}`}>
-                {versionFilter ? <StepDoneIcon /> : <StepDotIcon />}
-                Curriculum
-              </span>
-              <div className={styles.chipRow}>
-                {versionList.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    className={`${styles.chip} ${versionFilter === v.id ? styles.chipActive : ""}`}
-                    onClick={() => toggleVersion(v.id)}
-                  >
-                    <span className={styles.chipVersionCode}>{v.programCode}</span>
-                    {v.name}
-                    {selectionCountByVersion[v.id] ? (
-                      <span className={`${styles.chipBadge} ${versionFilter === v.id ? styles.chipBadgeActive : ""}`}>
-                        {selectionCountByVersion[v.id]}
-                      </span>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <div className={styles.assignFilterGrid}>
 
-            <div className={styles.assignFilterRow}>
-              <span className={`${styles.assignFilterLabel} ${yearFilter !== "" ? styles.assignFilterLabelDone : ""}`}>
-                {yearFilter !== "" ? <StepDoneIcon /> : <StepDotIcon />}
-                Year
-              </span>
-              <div className={styles.chipRow}>
-                {YEARS.map((y) => (
-                  <button
-                    key={y}
-                    type="button"
-                    className={`${styles.chip} ${yearFilter === y ? styles.chipActive : ""}`}
-                    onClick={() => toggleYear(y)}
+              {/* Department / Course */}
+              <div className={styles.assignFilterField}>
+                <label className={`${styles.assignFilterFieldLabel} ${programFilter ? styles.assignFilterFieldLabelDone : ""}`}>
+                  {programFilter ? <StepDoneIcon /> : <StepDotIcon />}
+                  Department / Course
+                </label>
+                <div className={styles.assignSelectWrap}>
+                  <select
+                    className={`${styles.assignSelect} ${programFilter ? styles.assignSelectActive : ""}`}
+                    value={programFilter}
+                    onChange={(e) => {
+                      setProgramFilter(e.target.value);
+                      setVersionFilter("");
+                      setSearch("");
+                    }}
                   >
-                    {YEAR_LABEL[y]}
-                  </button>
-                ))}
+                    <option value="">— Select Department —</option>
+                    {programList.map((p) => (
+                      <option key={p.id} value={p.id}>{p.code}</option>
+                    ))}
+                  </select>
+                  <span className={styles.assignSelectChevron}><ChevronDownIcon /></span>
+                </div>
               </div>
-            </div>
 
-            <div className={styles.assignFilterRow}>
-              <span className={`${styles.assignFilterLabel} ${semFilter !== "" ? styles.assignFilterLabelDone : ""}`}>
-                {semFilter !== "" ? <StepDoneIcon /> : <StepDotIcon />}
-                Semester
-              </span>
-              <div className={styles.chipRow}>
-                {SEMESTERS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className={`${styles.chip} ${semFilter === s ? styles.chipActive : ""}`}
-                    onClick={() => toggleSem(s)}
+              {/* Curriculum — only shown after program is selected */}
+              <div className={styles.assignFilterField}>
+                <label className={`${styles.assignFilterFieldLabel} ${versionFilter ? styles.assignFilterFieldLabelDone : ""}`}>
+                  {versionFilter ? <StepDoneIcon /> : <StepDotIcon />}
+                  Curriculum
+                </label>
+                <div className={styles.assignSelectWrap}>
+                  <select
+                    className={`${styles.assignSelect} ${versionFilter ? styles.assignSelectActive : ""}`}
+                    value={versionFilter}
+                    disabled={!programFilter}
+                    onChange={(e) => { setVersionFilter(e.target.value); setSearch(""); }}
                   >
-                    {SEMESTER_SHORT[s]}
-                  </button>
-                ))}
+                    <option value="">
+                      {programFilter ? "— Select Curriculum —" : "— Select Department first —"}
+                    </option>
+                    {filteredVersionList.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}
+                        {selectionCountByVersion[v.id] ? ` (${selectionCountByVersion[v.id]} selected)` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <span className={styles.assignSelectChevron}><ChevronDownIcon /></span>
+                </div>
               </div>
+
+              {/* Year Level */}
+              <div className={styles.assignFilterField}>
+                <label className={`${styles.assignFilterFieldLabel} ${yearFilter !== "" ? styles.assignFilterFieldLabelDone : ""}`}>
+                  {yearFilter !== "" ? <StepDoneIcon /> : <StepDotIcon />}
+                  Year Level
+                </label>
+                <div className={styles.assignSelectWrap}>
+                  <select
+                    className={`${styles.assignSelect} ${yearFilter !== "" ? styles.assignSelectActive : ""}`}
+                    value={yearFilter}
+                    onChange={(e) => { setYearFilter(e.target.value === "" ? "" : Number(e.target.value)); setSearch(""); }}
+                  >
+                    <option value="">— Select Year —</option>
+                    {YEARS.map((y) => (
+                      <option key={y} value={y}>{YEAR_LABEL[y]}</option>
+                    ))}
+                  </select>
+                  <span className={styles.assignSelectChevron}><ChevronDownIcon /></span>
+                </div>
+              </div>
+
+              {/* Semester */}
+              <div className={styles.assignFilterField}>
+                <label className={`${styles.assignFilterFieldLabel} ${semFilter !== "" ? styles.assignFilterFieldLabelDone : ""}`}>
+                  {semFilter !== "" ? <StepDoneIcon /> : <StepDotIcon />}
+                  Semester
+                </label>
+                <div className={styles.assignSelectWrap}>
+                  <select
+                    className={`${styles.assignSelect} ${semFilter !== "" ? styles.assignSelectActive : ""}`}
+                    value={semFilter}
+                    onChange={(e) => { setSemFilter(e.target.value === "" ? "" : Number(e.target.value)); setSearch(""); }}
+                  >
+                    <option value="">— Select Semester —</option>
+                    {SEMESTERS.map((s) => (
+                      <option key={s} value={s}>{SEMESTER_LABEL[s]}</option>
+                    ))}
+                  </select>
+                  <span className={styles.assignSelectChevron}><ChevronDownIcon /></span>
+                </div>
+              </div>
+
             </div>
           </div>
 
@@ -307,22 +458,46 @@ export default function AssignmentForm({
             </div>
           )}
 
+          </div>{/* end assignBodyFixed */}
+
+          {/* ── Scrollable subject area ── */}
+          <div className={styles.assignBodyScroll}>
+
+          {/* ── Limit-reached banner ── */}
+          {alreadyAtLimit && (
+            <div className={styles.limitReachedBanner}>
+              <span className={styles.limitReachedIconWrap}><BlockIcon /></span>
+              <div>
+                <p className={styles.limitReachedTitle}>Teaching load limit reached</p>
+                <p className={styles.limitReachedSub}>
+                  This teacher cannot be assigned additional subjects this term.
+                  {alreadyAtHoursLimit && ` Teaching hours at capacity (${usedTeachingHours}/${maxTeachingHours} hrs).`}
+                  {alreadyAtUnitsLimit && ` Credit units at capacity (${usedCreditUnits.toFixed(1)}/${maxCreditUnits} units).`}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* ── Subject picker ── */}
           {!allFiltersSet ? (
             <div className={styles.filterRequiredPrompt}>
               <span className={styles.filterRequiredIcon}><FilterIcon /></span>
               <p className={styles.filterRequiredTitle}>
-                {selectedCount > 0 ? "Pick another section" : "Select all three filters above"}
+                {selectedCount > 0 ? "Pick another section" : "Select all four filters above"}
               </p>
               <p className={styles.filterRequiredSub}>
                 {selectedCount > 0
                   ? `${selectedCount} subject${selectedCount !== 1 ? "s" : ""} already in your selection. Change the filters to add more from a different section.`
-                  : "Choose a Program, Year, and Semester to browse available subjects."}
+                  : "Choose a Department, Curriculum, Year Level, and Semester to browse subjects."}
               </p>
               <div className={styles.filterStepList}>
+                <div className={`${styles.filterStepItem} ${programFilter ? styles.filterStepDone : ""}`}>
+                  {programFilter ? <MiniCheckIcon /> : <MiniCircleIcon />}
+                  <span>Department{programFilter ? `: ${programList.find(p => p.id === programFilter)?.code ?? ""}` : ""}</span>
+                </div>
                 <div className={`${styles.filterStepItem} ${versionFilter ? styles.filterStepDone : ""}`}>
                   {versionFilter ? <MiniCheckIcon /> : <MiniCircleIcon />}
-                  <span>Curriculum{versionFilter ? `: ${versionList.find(v => v.id === versionFilter)?.name ?? ""}` : ""}</span>
+                  <span>Curriculum{versionFilter ? `: ${filteredVersionList.find(v => v.id === versionFilter)?.name ?? ""}` : ""}</span>
                 </div>
                 <div className={`${styles.filterStepItem} ${yearFilter !== "" ? styles.filterStepDone : ""}`}>
                   {yearFilter !== "" ? <MiniCheckIcon /> : <MiniCircleIcon />}
@@ -374,17 +549,19 @@ export default function AssignmentForm({
                       <span className={styles.subjectResultSelected}> · {selectedInView} selected</span>
                     )}
                   </span>
-                  <button
-                    type="button"
-                    className={styles.selectAllBtn}
-                    onClick={allVisibleSelected ? deselectAllInView : selectAll}
-                  >
-                    {allVisibleSelected
-                      ? "Deselect all"
-                      : someVisibleSelected
-                      ? "Select remaining"
-                      : "Select all"}
-                  </button>
+                  {!alreadyAtLimit && (
+                    <button
+                      type="button"
+                      className={styles.selectAllBtn}
+                      onClick={allVisibleSelected ? deselectAllInView : selectAll}
+                    >
+                      {allVisibleSelected
+                        ? "Deselect all"
+                        : someVisibleSelected
+                        ? "Select remaining"
+                        : "Select all"}
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -397,12 +574,14 @@ export default function AssignmentForm({
                   {filteredSubjects.map((s) => {
                     const dept = programMap[s.program_id] ?? "—";
                     const isSelected = selectedIds.has(s.id);
+                    const isBlocked = alreadyAtLimit && !isSelected;
                     return (
                       <button
                         key={s.id}
                         type="button"
-                        className={`${styles.subjectCard} ${isSelected ? styles.subjectCardActive : ""}`}
+                        className={`${styles.subjectCard} ${isSelected ? styles.subjectCardActive : ""} ${isBlocked ? styles.subjectCardBlocked : ""}`}
                         onClick={() => toggleSubject(s.id)}
+                        disabled={isBlocked}
                       >
                         <span
                           className={styles.subjectColorBar}
@@ -416,7 +595,9 @@ export default function AssignmentForm({
                           <span className={styles.subjectCardMeta}>
                             <span className={styles.subjectCardDeptTag}>{dept}</span>
                             <span className={styles.subjectCardSep}>·</span>
-                            <span className={styles.subjectCardUnits}>{s.credit_units} units</span>
+                            <span className={styles.subjectCardUnits}>{s.credit_units}u</span>
+                            <span className={styles.subjectCardSep}>·</span>
+                            <span className={styles.subjectCardUnits}>{chForSubj(s)} teaching hrs</span>
                           </span>
                         </span>
                         <span className={styles.subjectCardCheckWrap}>
@@ -433,6 +614,8 @@ export default function AssignmentForm({
               )}
             </>
           )}
+
+          </div>{/* end assignBodyScroll */}
         </div>
 
         {/* ── Footer ── */}
@@ -442,7 +625,14 @@ export default function AssignmentForm({
               <>
                 <span className={styles.selectedCountBadge}>{selectedCount}</span>
                 <span className={styles.selectedCountLabel}>
-                  subject{selectedCount !== 1 ? "s" : ""} selected
+                  subject{selectedCount !== 1 ? "s" : ""}
+                </span>
+                <span
+                  className={styles.selectedCountLabel}
+                  style={{ color: wouldExceedLimit ? "#dc2626" : undefined }}
+                >
+                  &nbsp;· {selectedTeachingHours} hrs
+                  {wouldExceedLimit && ` (exceeds limit by ${projectedHours - maxTeachingHours}h)`}
                 </span>
                 <button type="button" className={styles.selectedClearLink} onClick={clearAll}>
                   Clear all
@@ -450,7 +640,9 @@ export default function AssignmentForm({
               </>
             ) : (
               <span className={styles.assignSelectedHint}>
-                {allFiltersSet ? "Tap subjects above to select them." : "Select a Curriculum, Year, and Semester above."}
+                {allFiltersSet
+                  ? `${remainingHours} teaching hrs remaining.`
+                  : "Select a Curriculum, Year, and Semester above."}
               </span>
             )}
           </div>
@@ -462,10 +654,12 @@ export default function AssignmentForm({
               type="button"
               className={styles.btnSubmit}
               onClick={handleAssign}
-              disabled={submitting || selectedCount === 0}
+              disabled={submitting || selectedCount === 0 || wouldExceedLimit}
             >
               {submitting
                 ? "Assigning…"
+                : wouldExceedLimit
+                ? "Exceeds Hour Limit"
                 : selectedCount > 0
                 ? `Assign ${selectedCount} Subject${selectedCount !== 1 ? "s" : ""}`
                 : "Assign"}
@@ -479,6 +673,15 @@ export default function AssignmentForm({
 }
 
 // ── Icons ─────────────────────────────────────────────────────────────────
+
+function BlockIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+    </svg>
+  );
+}
 
 function BookAssignIcon() {
   return (
