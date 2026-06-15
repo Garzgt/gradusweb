@@ -43,17 +43,47 @@ const ROTATION_PALETTE = [
 ];
 
 export async function parseCurriculumPdf(arrayBuffer) {
+  // pdfjs-dist references these browser globals at module evaluation time.
+  // Vercel/Node.js doesn't have them — stub them before the dynamic import
+  // so they exist when the pdfjs bundle is first evaluated by Turbopack.
+  // We only use getTextContent() so full canvas implementations are not needed.
+  if (typeof globalThis.DOMMatrix === "undefined") {
+    globalThis.DOMMatrix = class DOMMatrix {
+      constructor(init) {
+        const m = Array.isArray(init) && init.length === 6 ? init : [1, 0, 0, 1, 0, 0];
+        [this.a, this.b, this.c, this.d, this.e, this.f] = m;
+        this.m11 = this.a; this.m12 = this.b;
+        this.m21 = this.c; this.m22 = this.d;
+        this.m41 = this.e; this.m42 = this.f;
+        this.is2D = true; this.isIdentity = !init;
+      }
+      multiply() { return new globalThis.DOMMatrix(); }
+      inverse()  { return new globalThis.DOMMatrix(); }
+      translate(x = 0, y = 0) { return new globalThis.DOMMatrix([1, 0, 0, 1, x, y]); }
+      scale(sx = 1, sy = 1)  { return new globalThis.DOMMatrix([sx, 0, 0, sy, 0, 0]); }
+      transformPoint(p) { return { x: p?.x ?? 0, y: p?.y ?? 0, z: 0, w: 1 }; }
+    };
+  }
+  if (typeof globalThis.ImageData === "undefined") {
+    globalThis.ImageData = class ImageData {
+      constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); }
+    };
+  }
+  if (typeof globalThis.Path2D === "undefined") {
+    globalThis.Path2D = class Path2D {};
+  }
+
   const { getDocument, GlobalWorkerOptions } = await import(
     "pdfjs-dist/legacy/build/pdf.mjs"
   );
+
+  // Resolve worker via process.cwd()/node_modules.
+  // Locally: cwd = project root, node_modules is right there.
+  // Vercel: cwd = /var/task, worker file is included via outputFileTracingIncludes in next.config.ts.
   const { pathToFileURL } = await import("url");
   const path = await import("path");
-
   GlobalWorkerOptions.workerSrc = pathToFileURL(
-    path.resolve(
-      process.cwd(),
-      "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"
-    )
+    path.resolve(process.cwd(), "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs")
   ).href;
 
   const data = new Uint8Array(arrayBuffer);
@@ -93,7 +123,6 @@ function parseRows(rows) {
   let currentYear = null;
   let currentSem = null;
   let inSection = false;
-  // Tracks how many non-special subjects have been assigned a color per semester
   const semColorIdx = {};
 
   for (const items of rows) {
@@ -152,7 +181,6 @@ function parseRows(rows) {
 }
 
 function parseSubjectRow(items, yearLevel, semester) {
-  // Assign items to columns by X position
   const codeParts = [];
   const titleParts = [];
   let lec = null;
