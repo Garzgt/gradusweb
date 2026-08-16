@@ -24,6 +24,13 @@ function validateSectionPayload(payload) {
   }
 }
 
+function friendlySectionErrorMessage(err, payload) {
+  if (err?.code === "23505" && String(err.message || "").includes("sections_term_id_section_code_key")) {
+    return `Section code "${payload?.section_code}" already exists for this term. Please choose a different code.`;
+  }
+  return err.message;
+}
+
 export async function createSectionAction(payload) {
   try {
     validateSectionPayload(payload);
@@ -32,7 +39,7 @@ export async function createSectionAction(payload) {
     return { success: true };
   } catch (err) {
     console.error("[createSection]", err);
-    return { success: false, message: err.message };
+    return { success: false, message: friendlySectionErrorMessage(err, payload) };
   }
 }
 
@@ -44,7 +51,7 @@ export async function updateSectionAction(id, payload) {
     return { success: true };
   } catch (err) {
     console.error("[updateSection]", err);
-    return { success: false, message: err.message };
+    return { success: false, message: friendlySectionErrorMessage(err, payload) };
   }
 }
 

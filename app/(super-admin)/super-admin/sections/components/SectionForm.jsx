@@ -11,35 +11,33 @@ const YEAR_LEVEL_OPTIONS = [
   { value: 4, label: "4th" },
 ];
 
-const SEMESTER_OPTIONS = [
-  { value: 1, label: "1st Sem" },
-  { value: 2, label: "2nd Sem" },
-];
-
 const TERM_SEM_LABEL = { 1: "1st Sem", 2: "2nd Sem" };
 const VALID_YEAR_LEVELS = [1, 2, 3, 4];
-const VALID_SEMESTERS   = [1, 2];
 
 export default function SectionForm({
   section,
   programs,
   terms,
   curriculumVersions,
+  sections,
+  defaultProgramId,
+  defaultYearLevel,
   onCancel,
   onSuccess,
   onError,
 }) {
   const isEdit = !!section;
+  const activeTerm = terms.find((t) => t.is_active);
+  const initialYearLevel = section?.year_level ?? (defaultYearLevel ? Number(defaultYearLevel) : "");
 
   const [fields, setFields] = useState({
-    term_id:               section?.term_id               ?? terms.find((t) => t.is_active)?.id ?? "",
-    program_id:            section?.program_id            ?? "",
+    term_id:               section?.term_id               ?? activeTerm?.id ?? "",
+    program_id:            section?.program_id            ?? defaultProgramId ?? "",
     curriculum_version_id: section?.curriculum_version_id ?? "",
     section_code:          section?.section_code          ?? "",
-    year_level:            section?.year_level            ?? "",
-    semester:              section?.semester              ?? "",
+    year_level:            initialYearLevel,
     capacity:              section?.capacity              ?? 40,
-    saturday_blocked:      section?.saturday_blocked      ?? false,
+    saturday_blocked:      section?.saturday_blocked      ?? initialYearLevel === 1,
   });
   const [errors, setErrors]         = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -47,6 +45,7 @@ export default function SectionForm({
   const filteredVersions = fields.program_id
     ? curriculumVersions.filter((cv) => cv.program_id === fields.program_id)
     : [];
+  const selectedTerm = terms.find((t) => t.id === fields.term_id);
 
   function set(key, value) {
     setFields((f) => {
@@ -68,16 +67,25 @@ export default function SectionForm({
     if (!fields.term_id)               errs.term_id = "Term is required.";
     if (!fields.program_id)            errs.program_id = "Program is required.";
     if (!fields.curriculum_version_id) errs.curriculum_version_id = "Curriculum version is required.";
-    if (!fields.section_code.trim())   errs.section_code = "Section code is required.";
-    else if (fields.section_code.trim().length > 50) errs.section_code = "Max 50 characters.";
+    const trimmedCode = fields.section_code.trim();
+    if (!trimmedCode) {
+      errs.section_code = "Section code is required.";
+    } else if (trimmedCode.length > 50) {
+      errs.section_code = "Max 50 characters.";
+    } else {
+      const codeUpper = trimmedCode.toUpperCase();
+      const isDuplicate = sections.some(
+        (s) =>
+          s.term_id === fields.term_id &&
+          s.id !== section?.id &&
+          s.section_code.toUpperCase() === codeUpper
+      );
+      if (isDuplicate) errs.section_code = `"${codeUpper}" is already used in this term.`;
+    }
     if (!fields.year_level)
       errs.year_level = "Year level is required.";
     else if (!VALID_YEAR_LEVELS.includes(Number(fields.year_level)))
       errs.year_level = "Must be 1–4.";
-    if (!fields.semester)
-      errs.semester = "Semester is required.";
-    else if (!VALID_SEMESTERS.includes(Number(fields.semester)))
-      errs.semester = "Must be 1 or 2.";
     const cap = Number(fields.capacity);
     if (!fields.capacity || isNaN(cap) || cap < 1) errs.capacity = "At least 1.";
     else if (cap > 200) errs.capacity = "Max 200.";
@@ -96,7 +104,7 @@ export default function SectionForm({
       curriculum_version_id: fields.curriculum_version_id,
       section_code:          fields.section_code.trim().toUpperCase(),
       year_level:            Number(fields.year_level),
-      semester:              Number(fields.semester),
+      semester:              selectedTerm.semester,
       capacity:              Number(fields.capacity),
       saturday_blocked:      fields.saturday_blocked,
     };
@@ -113,7 +121,6 @@ export default function SectionForm({
   const isYear1        = Number(fields.year_level) === 1;
   const codePreview    = fields.section_code.trim().toUpperCase() || "—";
   const selectedProgram = programs.find((p) => p.id === fields.program_id);
-  const selectedTerm    = terms.find((t) => t.id === fields.term_id);
 
   return (
     <div className={styles.formOverlay}>
@@ -253,48 +260,25 @@ export default function SectionForm({
               {errors.section_code && <span className={styles.fieldError}>{errors.section_code}</span>}
             </div>
 
-            <div className={styles.sfGrid2}>
-              {/* Year Level pills */}
-              <div className={styles.formField}>
-                <label className={styles.formLabel}>
-                  Year Level <span className={styles.sfReq}>*</span>
-                </label>
-                <div className={styles.sfPillRow}>
-                  {YEAR_LEVEL_OPTIONS.map((o) => (
-                    <button
-                      key={o.value}
-                      type="button"
-                      className={`${styles.sfPill} ${Number(fields.year_level) === o.value ? styles.sfPillActive : ""}`}
-                      onClick={() => set("year_level", o.value)}
-                      disabled={submitting}
-                    >
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-                {errors.year_level && <span className={styles.fieldError}>{errors.year_level}</span>}
+            {/* Year Level pills */}
+            <div className={styles.formField}>
+              <label className={styles.formLabel}>
+                Year Level <span className={styles.sfReq}>*</span>
+              </label>
+              <div className={styles.sfPillRow}>
+                {YEAR_LEVEL_OPTIONS.map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    className={`${styles.sfPill} ${Number(fields.year_level) === o.value ? styles.sfPillActive : ""}`}
+                    onClick={() => set("year_level", o.value)}
+                    disabled={submitting}
+                  >
+                    {o.label}
+                  </button>
+                ))}
               </div>
-
-              {/* Semester pills */}
-              <div className={styles.formField}>
-                <label className={styles.formLabel}>
-                  Semester <span className={styles.sfReq}>*</span>
-                </label>
-                <div className={styles.sfPillRow}>
-                  {SEMESTER_OPTIONS.map((o) => (
-                    <button
-                      key={o.value}
-                      type="button"
-                      className={`${styles.sfPill} ${Number(fields.semester) === o.value ? styles.sfPillActive : ""}`}
-                      onClick={() => set("semester", o.value)}
-                      disabled={submitting}
-                    >
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-                {errors.semester && <span className={styles.fieldError}>{errors.semester}</span>}
-              </div>
+              {errors.year_level && <span className={styles.fieldError}>{errors.year_level}</span>}
             </div>
           </div>
 

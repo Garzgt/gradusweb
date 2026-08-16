@@ -362,6 +362,9 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
           programs={programs}
           terms={terms}
           curriculumVersions={curriculumVersions}
+          sections={sections}
+          defaultProgramId={filters.program_id}
+          defaultYearLevel={filters.year_level}
           onCancel={closeForm}
           onSuccess={() => {
             closeForm();
