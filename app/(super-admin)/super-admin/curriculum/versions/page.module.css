@@ -1296,7 +1296,7 @@
 }
 
 /* Fixed column widths — same across every semester table */
-.importTable colgroup col:nth-child(1) { width: 110px; }  /* Subject Code */
+.importTable colgroup col:nth-child(1) { width: 150px; }  /* Subject Code */
 .importTable colgroup col:nth-child(2) { width: auto;   }  /* Title — takes remaining space */
 .importTable colgroup col:nth-child(3) { width: 44px;   }  /* Lec */
 .importTable colgroup col:nth-child(4) { width: 44px;   }  /* Lab */
@@ -1323,6 +1323,8 @@
 	color: #1e2f45;
 	vertical-align: middle;
 	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .importTdTitle {

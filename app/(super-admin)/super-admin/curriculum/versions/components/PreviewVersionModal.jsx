@@ -118,7 +118,7 @@ export default function PreviewVersionModal({ version, onClose }) {
                             const prereqs = prereqMap[s.id];
                             return (
                               <tr key={s.id} className={styles.importTr}>
-                                <td className={styles.importTd}>{s.subject_code}</td>
+                                <td className={styles.importTd} title={s.subject_code}>{s.subject_code}</td>
                                 <td className={`${styles.importTd} ${styles.importTdTitle}`}>{s.title}</td>
                                 <td className={`${styles.importTd} ${styles.importTdNum}`}>{s.lec_units}</td>
                                 <td className={`${styles.importTd} ${styles.importTdNum}`}>{s.lab_units}</td>
