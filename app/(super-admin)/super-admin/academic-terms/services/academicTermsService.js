@@ -132,70 +132,71 @@ export async function carryOverTermData(sourceTermId, targetTermId, { availabili
   return results;
 }
 
+async function deleteRowsByColumn(table, column, value) {
+  const { error } = await supabaseAdmin.from(table).delete().eq(column, value);
+  if (error) throw new Error(`Failed to delete from ${table}: ${error.message}`);
+}
+
+async function deleteRowsByColumnIn(table, column, values) {
+  if (!values.length) return;
+  const { error } = await supabaseAdmin.from(table).delete().in(column, values);
+  if (error) throw new Error(`Failed to delete from ${table}: ${error.message}`);
+}
+
 export async function deleteTermCascade(id) {
-  // 1. Get class offering IDs for this term (needed to cascade into grades)
-  const { data: offerings } = await supabaseAdmin
+  // Row ids needed to scope deletes on tables not directly keyed by term_id
+  const { data: offerings, error: offeringsErr } = await supabaseAdmin
     .from("class_offerings")
     .select("id")
     .eq("term_id", id);
-
+  if (offeringsErr) throw offeringsErr;
   const offeringIds = offerings?.map((o) => o.id) ?? [];
 
-  // 2. Delete grades linked to those offerings
-  if (offeringIds.length > 0) {
-    const { error } = await supabaseAdmin
-      .from("grades")
-      .delete()
-      .in("class_offering_id", offeringIds);
-    if (error) throw error;
-  }
-
-  // 3. Delete class offerings
-  const { error: coErr } = await supabaseAdmin
-    .from("class_offerings")
-    .delete()
+  const { data: entries, error: entriesErr } = await supabaseAdmin
+    .from("schedule_entries")
+    .select("id")
     .eq("term_id", id);
-  if (coErr) throw coErr;
+  if (entriesErr) throw entriesErr;
+  const entryIds = entries?.map((e) => e.id) ?? [];
 
-  // 4. Delete schedule conflicts
-  const { error: scErr } = await supabaseAdmin
-    .from("schedule_conflicts")
-    .delete()
-    .eq("term_id", id);
-  if (scErr) throw scErr;
+  // Grandchildren of class_offerings must go before class_offerings itself
+  await deleteRowsByColumnIn("grades", "class_offering_id", offeringIds);
+  await deleteRowsByColumnIn("grade_sheet_settings", "class_offering_id", offeringIds);
+  await deleteRowsByColumnIn("grade_attendance_entries", "class_offering_id", offeringIds);
+  await deleteRowsByColumnIn("grade_components", "class_offering_id", offeringIds);
+  await deleteRowsByColumnIn("grade_audit_logs", "class_offering_id", offeringIds);
+  await deleteRowsByColumnIn("class_students", "class_offering_id", offeringIds);
+  await deleteRowsByColumnIn("classlist_import_logs", "class_offering_id", offeringIds);
+  await deleteRowsByColumnIn("grade_export_logs", "class_offering_id", offeringIds);
+  await deleteRowsByColumnIn("grade_period_settings", "class_offering_id", offeringIds);
 
-  // 5. Delete schedule publications
-  const { error: spErr } = await supabaseAdmin
-    .from("schedule_publications")
-    .delete()
-    .eq("term_id", id);
-  if (spErr) throw spErr;
+  await deleteRowsByColumn("class_offerings", "term_id", id);
 
-  // 6. Delete letters of intent
-  const { error: loiErr } = await supabaseAdmin
-    .from("letters_of_intent")
-    .delete()
-    .eq("term_id", id);
-  if (loiErr) throw loiErr;
+  // Children of schedule_entries / schedule_publications must go before either
+  await deleteRowsByColumnIn("schedule_publication_items", "schedule_entry_id", entryIds);
+  await deleteRowsByColumn("schedule_conflicts", "term_id", id);
+  await deleteRowsByColumn("schedule_entries", "term_id", id);
+  await deleteRowsByColumn("schedule_publications", "term_id", id);
+  await deleteRowsByColumn("schedule_generation_logs", "term_id", id);
 
-  // 7. Delete irregular plans
-  const { error: ipErr } = await supabaseAdmin
-    .from("irregular_plans")
-    .delete()
-    .eq("term_id", id);
-  if (ipErr) throw ipErr;
+  // Other direct children of academic_terms
+  await deleteRowsByColumn("teacher_availability", "term_id", id);
+  await deleteRowsByColumn("teacher_subject_assignments", "term_id", id);
+  await deleteRowsByColumn("academic_honors", "term_id", id);
+  await deleteRowsByColumn("advising_plans", "term_id", id);
 
-  // 8. Delete sections
-  const { error: secErr } = await supabaseAdmin
-    .from("sections")
-    .delete()
-    .eq("term_id", id);
-  if (secErr) throw secErr;
+  // curriculum_versions may optionally point back at a term; unlink instead of deleting
+  // the curriculum (deleting it would cascade into subjects, which is not intended here)
+  const { error: cvErr } = await supabaseAdmin
+    .from("curriculum_versions")
+    .update({ effective_from_term_id: null })
+    .eq("effective_from_term_id", id);
+  if (cvErr) throw cvErr;
 
-  // 9. Finally delete the term itself
-  const { error } = await supabaseAdmin
-    .from("academic_terms")
-    .delete()
-    .eq("id", id);
+  // Sections depend on class_offerings and schedule_entries being gone first
+  await deleteRowsByColumn("sections", "term_id", id);
+
+  // Finally, the term itself
+  const { error } = await supabaseAdmin.from("academic_terms").delete().eq("id", id);
   if (error) throw error;
 }
