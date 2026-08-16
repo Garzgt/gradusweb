@@ -1326,6 +1326,7 @@
   background: #f7f9fc;
   border: 1px solid #e4eaf2;
   border-radius: 10px;
+  flex-shrink: 0;
 }
 
 .assignLoadRow {
@@ -1470,27 +1471,20 @@
   padding: 14px 20px 0;
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 12px;
   min-height: 0;
 }
 
-/* Fixed top area — indicator + filters + basket */
-.assignBodyFixed {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  flex-shrink: 0;
-  padding-bottom: 10px;
-}
-
-/* Scrollable subject area — takes all remaining height */
+/* Scroll region for filters + basket + subject list — the list always gets
+   whatever space is actually left, instead of being squeezed by a separately
+   reserved block above it that grows whenever filters/basket get taller. */
 .assignBodyScroll {
   flex: 1;
   overflow-y: auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   padding-bottom: 14px;
 }
 
@@ -2239,6 +2233,7 @@
   border-radius: 10px;
   background: #f4f9ff;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .basketToggle {
@@ -2304,7 +2299,14 @@
   gap: 8px;
   border-top: 1px solid #d0e4f7;
   padding-top: 10px;
+  max-height: 130px;
+  overflow-y: auto;
 }
+
+.basketBody::-webkit-scrollbar { width: 4px; }
+.basketBody::-webkit-scrollbar-track { background: transparent; }
+.basketBody::-webkit-scrollbar-thumb { background: #b7d3ef; border-radius: 4px; }
+.basketBody::-webkit-scrollbar-thumb:hover { background: #8bb8e3; }
 
 .basketGroup {
   display: flex;

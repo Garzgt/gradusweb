@@ -241,10 +241,7 @@ export default function AssignmentForm({
         {/* ── Body ── */}
         <div className={styles.assignModalBody}>
 
-          {/* ── Fixed top: indicator + filters + basket ── */}
-          <div className={styles.assignBodyFixed}>
-
-          {/* Load indicator */}
+          {/* Load indicator — pinned, always visible while browsing */}
           <div className={styles.assignLoadIndicator}>
             {/* Teaching Hours */}
             <div className={styles.assignLoadRow}>
@@ -304,6 +301,61 @@ export default function AssignmentForm({
               </span>
             </div>
           </div>
+
+          {/* ── Cross-filter basket — subjects selected from other combos; pinned so it stays visible while browsing ── */}
+          {hasCrossSelected && (
+            <div className={styles.basketPanel}>
+              <button
+                type="button"
+                className={styles.basketToggle}
+                onClick={() => setBasketOpen((v) => !v)}
+              >
+                <span className={styles.basketToggleLeft}>
+                  <span className={styles.basketBadge}>{crossSelected.length}</span>
+                  <span className={styles.basketToggleLabel}>
+                    Selected from other sections
+                  </span>
+                </span>
+                <span className={`${styles.basketChevron} ${basketOpen ? styles.basketChevronOpen : ""}`}>
+                  <ChevronDownIcon />
+                </span>
+              </button>
+
+              {basketOpen && (
+                <div className={styles.basketBody}>
+                  {Object.entries(basketGroups).map(([groupKey, groupSubjects]) => (
+                    <div key={groupKey} className={styles.basketGroup}>
+                      <div className={styles.basketGroupLabel}>{groupKey}</div>
+                      <div className={styles.basketGroupItems}>
+                        {groupSubjects.map((s) => (
+                          <div key={s.id} className={styles.basketItem}>
+                            <span
+                              className={styles.basketItemDot}
+                              style={{ background: s.color_hex ?? "#3b82f6" }}
+                            />
+                            <span className={styles.basketItemCode}>{s.subject_code}</span>
+                            <span className={styles.basketItemTitle}>{s.title}</span>
+                            <span className={styles.basketItemUnits}>{s.credit_units}u</span>
+                            <button
+                              type="button"
+                              className={styles.basketItemRemove}
+                              onClick={() => removeFromBasket(s.id)}
+                              aria-label={`Remove ${s.subject_code}`}
+                            >
+                              <ClearIcon />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── Scroll region: filters + subject picker ── */}
+          <div className={styles.assignBodyScroll}>
 
           {/* Filters */}
           <div className={styles.assignFilters}>
@@ -405,63 +457,6 @@ export default function AssignmentForm({
 
             </div>
           </div>
-
-          {/* ── Cross-filter basket — subjects selected from other combos ── */}
-          {hasCrossSelected && (
-            <div className={styles.basketPanel}>
-              <button
-                type="button"
-                className={styles.basketToggle}
-                onClick={() => setBasketOpen((v) => !v)}
-              >
-                <span className={styles.basketToggleLeft}>
-                  <span className={styles.basketBadge}>{crossSelected.length}</span>
-                  <span className={styles.basketToggleLabel}>
-                    Selected from other sections
-                  </span>
-                </span>
-                <span className={`${styles.basketChevron} ${basketOpen ? styles.basketChevronOpen : ""}`}>
-                  <ChevronDownIcon />
-                </span>
-              </button>
-
-              {basketOpen && (
-                <div className={styles.basketBody}>
-                  {Object.entries(basketGroups).map(([groupKey, groupSubjects]) => (
-                    <div key={groupKey} className={styles.basketGroup}>
-                      <div className={styles.basketGroupLabel}>{groupKey}</div>
-                      <div className={styles.basketGroupItems}>
-                        {groupSubjects.map((s) => (
-                          <div key={s.id} className={styles.basketItem}>
-                            <span
-                              className={styles.basketItemDot}
-                              style={{ background: s.color_hex ?? "#3b82f6" }}
-                            />
-                            <span className={styles.basketItemCode}>{s.subject_code}</span>
-                            <span className={styles.basketItemTitle}>{s.title}</span>
-                            <span className={styles.basketItemUnits}>{s.credit_units}u</span>
-                            <button
-                              type="button"
-                              className={styles.basketItemRemove}
-                              onClick={() => removeFromBasket(s.id)}
-                              aria-label={`Remove ${s.subject_code}`}
-                            >
-                              <ClearIcon />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          </div>{/* end assignBodyFixed */}
-
-          {/* ── Scrollable subject area ── */}
-          <div className={styles.assignBodyScroll}>
 
           {/* ── Limit-reached banner ── */}
           {alreadyAtLimit && (
