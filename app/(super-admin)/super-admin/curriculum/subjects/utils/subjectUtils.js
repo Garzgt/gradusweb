@@ -72,13 +72,13 @@ export const SUBJECT_PAGE_SIZE_OPTIONS = [10, 20, 40];
 
 export const SUBJECT_TYPE_PRESETS = {
   pe: {
-    lec_units: 0,
+    lec_units: 2,
     lab_units: 0,
     credit_units: 2,
     delivery_pattern: "single_day",
   },
   nstp: {
-    lec_units: 0,
+    lec_units: 3,
     lab_units: 0,
     credit_units: 3,
     delivery_pattern: "single_day",

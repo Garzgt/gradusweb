@@ -540,11 +540,11 @@ export function formatSubjectError(error, fallbackMessage) {
 
   if (error.code === "23514") {
     if (error.message?.includes("subjects_nstp_rule_chk")) {
-      return "NSTP must use 0 lec, 0 lab, 3 credit units, and single-day delivery.";
+      return "NSTP must use 3 lec, 0 lab, 3 credit units, and single-day delivery.";
     }
 
     if (error.message?.includes("subjects_pe_rule_chk")) {
-      return "PE must use 0 lec, 0 lab, 2 credit units, and single-day delivery.";
+      return "PE must use 2 lec, 0 lab, 2 credit units, and single-day delivery.";
     }
 
     if (error.message?.includes("subjects_color_hex_chk")) {

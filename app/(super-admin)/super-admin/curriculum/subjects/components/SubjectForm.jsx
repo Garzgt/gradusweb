@@ -60,7 +60,7 @@ const FORM_TYPE_PRESET_OVERRIDES = {
     required_venue_subtype: "PE Area",
   },
   nstp: {
-    lec_units: 0,
+    lec_units: 3,
     lab_units: 0,
     credit_units: 3,
     delivery_pattern: "single_day",
