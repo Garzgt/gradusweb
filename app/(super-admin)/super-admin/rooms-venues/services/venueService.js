@@ -4,7 +4,7 @@ export async function getVenues() {
   const { data, error } = await supabaseAdmin
     .from("venues")
     .select(
-      "id, name, venue_type, venue_subtype, capacity, is_active, created_at, venue_program_restrictions(program_id, is_allowed)"
+      "id, name, venue_type, venue_subtype, capacity, is_active, created_at, lecture_fallback_enabled, venue_program_restrictions(program_id, is_allowed, restriction_type)"
     )
     .order("created_at", { ascending: false });
   if (error) throw error;
@@ -20,11 +20,12 @@ export async function getPrograms() {
   return data ?? [];
 }
 
-export async function setVenueAllowedPrograms(venueId, programIds = []) {
+export async function setVenueAllowedPrograms(venueId, programIds = [], restrictionType = "lecture") {
   const { error: delErr } = await supabaseAdmin
     .from("venue_program_restrictions")
     .delete()
-    .eq("venue_id", venueId);
+    .eq("venue_id", venueId)
+    .eq("restriction_type", restrictionType);
   if (delErr) throw delErr;
 
   if (programIds.length === 0) return;
@@ -33,6 +34,7 @@ export async function setVenueAllowedPrograms(venueId, programIds = []) {
     venue_id: venueId,
     program_id,
     is_allowed: true,
+    restriction_type: restrictionType,
   }));
   const { error: insErr } = await supabaseAdmin.from("venue_program_restrictions").insert(rows);
   if (insErr) throw insErr;

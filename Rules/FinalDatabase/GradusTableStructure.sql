@@ -131,10 +131,10 @@ CREATE TABLE public.sections (
   semester smallint NOT NULL CHECK (semester = ANY (ARRAY[1, 2])),
   capacity integer NOT NULL DEFAULT 40 CHECK (capacity > 0),
   enrolled_count integer NOT NULL DEFAULT 0 CHECK (enrolled_count >= 0),
-  blocked_days ARRAY NOT NULL DEFAULT '{}'::smallint[],
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  blocked_days ARRAY NOT NULL DEFAULT '{}'::smallint[] CHECK (blocked_days <@ ARRAY[1::smallint, 2::smallint, 3::smallint, 4::smallint, 5::smallint, 6::smallint]),
   CONSTRAINT sections_pkey PRIMARY KEY (id),
   CONSTRAINT sections_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
   CONSTRAINT sections_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id),
@@ -149,6 +149,7 @@ CREATE TABLE public.venues (
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  lecture_fallback_enabled boolean NOT NULL DEFAULT false,
   CONSTRAINT venues_pkey PRIMARY KEY (id)
 );
 CREATE TABLE public.venue_program_restrictions (
@@ -158,6 +159,7 @@ CREATE TABLE public.venue_program_restrictions (
   is_allowed boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  restriction_type text NOT NULL DEFAULT 'lecture'::text CHECK (restriction_type = ANY (ARRAY['lecture'::text, 'pe'::text])),
   CONSTRAINT venue_program_restrictions_pkey PRIMARY KEY (id),
   CONSTRAINT venue_program_restrictions_venue_id_fkey FOREIGN KEY (venue_id) REFERENCES public.venues(id),
   CONSTRAINT venue_program_restrictions_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id)

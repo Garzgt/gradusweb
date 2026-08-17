@@ -22,24 +22,41 @@ const HEADER_GRADIENT = "linear-gradient(135deg, #1c3356 0%, #2a4d7f 100%)";
 export default function VenueForm({ venue, programs = [], onCancel, onSuccess, onError }) {
   const isEdit = !!venue;
 
+  const restrictionRows = venue?.venue_program_restrictions ?? [];
+
   const [fields, setFields] = useState({
     name:         venue?.name         ?? "",
     venue_type:   venue?.venue_type   ?? "",
     venue_subtype: venue?.venue_subtype ?? "",
     capacity:     venue?.capacity     ?? "",
     is_active:    venue?.is_active    ?? true,
-    allowed_program_ids: venue?.venue_program_restrictions?.map((r) => r.program_id) ?? [],
+    allowed_program_ids: restrictionRows
+      .filter((r) => (r.restriction_type ?? "lecture") === "lecture")
+      .map((r) => r.program_id),
+    allowed_pe_program_ids: restrictionRows
+      .filter((r) => r.restriction_type === "pe")
+      .map((r) => r.program_id),
+    lecture_fallback_enabled: venue?.lecture_fallback_enabled ?? false,
   });
   const [errors, setErrors]         = useState({});
   const [submitting, setSubmitting] = useState(false);
 
-  function toggleAllowedProgram(programId) {
+  function toggleProgramInList(listKey, programId) {
     setFields((prev) => {
-      const allowed_program_ids = prev.allowed_program_ids.includes(programId)
-        ? prev.allowed_program_ids.filter((id) => id !== programId)
-        : [...prev.allowed_program_ids, programId];
-      return { ...prev, allowed_program_ids };
+      const current = prev[listKey];
+      const next = current.includes(programId)
+        ? current.filter((id) => id !== programId)
+        : [...current, programId];
+      return { ...prev, [listKey]: next };
     });
+  }
+
+  function toggleAllowedProgram(programId) {
+    toggleProgramInList("allowed_program_ids", programId);
+  }
+
+  function toggleAllowedPeProgram(programId) {
+    toggleProgramInList("allowed_pe_program_ids", programId);
   }
 
   const subtypeOptions = getVenueSubtypeOptions(fields.venue_type);
@@ -93,6 +110,8 @@ export default function VenueForm({ venue, programs = [], onCancel, onSuccess, o
       capacity:      fields.capacity !== "" ? Number(fields.capacity) : null,
       is_active:     fields.is_active,
       allowed_program_ids: fields.allowed_program_ids,
+      allowed_pe_program_ids: fields.allowed_pe_program_ids,
+      lecture_fallback_enabled: fields.lecture_fallback_enabled,
     };
 
     const result = isEdit
@@ -263,11 +282,11 @@ export default function VenueForm({ venue, programs = [], onCancel, onSuccess, o
             </div>
           </div>
 
-          {/* ── Allowed Programs ── */}
+          {/* ── Allowed Programs (lecture role) ── */}
           <div className={styles.vfSection}>
             <div className={styles.vfSectionHead}>
               <span className={styles.vfSectionIcon}><ProgramsIcon /></span>
-              Allowed Programs
+              {fields.venue_type === "open_area" ? "Allowed Programs — Lecture Fallback" : "Allowed Programs"}
             </div>
             {programs.length > 0 ? (
               <>
@@ -288,12 +307,76 @@ export default function VenueForm({ venue, programs = [], onCancel, onSuccess, o
                     );
                   })}
                 </div>
-                <p className={styles.vfToggleSub}>Leave empty to allow every program.</p>
+                <p className={styles.vfToggleSub}>
+                  {fields.venue_type === "open_area"
+                    ? "Governs the Lecture Fallback role below — independent from the PE list. Leave empty to allow every program."
+                    : "Leave empty to allow every program."}
+                </p>
               </>
             ) : (
               <p className={styles.vfToggleSub}>No programs found.</p>
             )}
           </div>
+
+          {/* ── Allowed Programs (PE role) — open_area venues only ── */}
+          {fields.venue_type === "open_area" && (
+            <div className={styles.vfSection}>
+              <div className={styles.vfSectionHead}>
+                <span className={styles.vfSectionIcon}><ProgramsIcon /></span>
+                Allowed Programs — PE
+              </div>
+              {programs.length > 0 ? (
+                <>
+                  <div className={styles.vfPillRow}>
+                    {programs.map((p) => {
+                      const active = fields.allowed_pe_program_ids.includes(p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className={`${styles.vfPill} ${active ? styles.vfPillActive : ""}`}
+                          onClick={() => toggleAllowedPeProgram(p.id)}
+                          disabled={submitting}
+                          title={p.name}
+                        >
+                          {p.code}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className={styles.vfToggleSub}>
+                    Governs PE use of this venue — independent from the Lecture Fallback
+                    list above. Leave empty to allow every program.
+                  </p>
+                </>
+              ) : (
+                <p className={styles.vfToggleSub}>No programs found.</p>
+              )}
+            </div>
+          )}
+
+          {/* ── Lecture fallback toggle (open_area venues only) ── */}
+          {fields.venue_type === "open_area" && (
+            <div className={styles.vfToggleRow}>
+              <div>
+                <p className={styles.vfToggleLabel}>Lecture Fallback</p>
+                <p className={styles.vfToggleSub}>
+                  Allow this venue to be used as a last-resort lecture room when no
+                  regular lecture room, COMLAB, or Library slot is available.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={fields.lecture_fallback_enabled}
+                className={`${styles.vfToggle} ${fields.lecture_fallback_enabled ? styles.vfToggleOn : styles.vfToggleOff}`}
+                onClick={() => set("lecture_fallback_enabled", !fields.lecture_fallback_enabled)}
+                disabled={submitting}
+              >
+                <span className={styles.vfToggleThumb} />
+              </button>
+            </div>
+          )}
 
           {/* ── Status toggle ── */}
           <div className={styles.vfToggleRow}>

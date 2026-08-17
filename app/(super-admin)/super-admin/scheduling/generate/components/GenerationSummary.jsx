@@ -58,6 +58,13 @@ function formatSlotDiagnosticsLines(diagnostics) {
     ];
   }
 
+  if (diagnostics.pattern === 'split_lec_lab') {
+    return [
+      `     Diagnostics (lecture): ${formatSlotCounts(diagnostics.slot_counts_lecture)}`,
+      `     Diagnostics (lab): ${formatSlotCounts(diagnostics.slot_counts_lab)}`,
+    ];
+  }
+
   const duration = diagnostics.duration_hours ? `${diagnostics.duration_hours}h` : diagnostics.pattern;
   return [`     Diagnostics (${duration}): ${formatSlotCounts(diagnostics.slot_counts)}`];
 }
@@ -69,6 +76,12 @@ function formatSlotDiagnosticsSummary(diagnostics) {
     const three = formatSlotCounts(diagnostics.slot_counts_3h);
     const split = formatSlotCounts(diagnostics.slot_counts_1_5h);
     return `3h { ${three} } | 1.5h { ${split} }`;
+  }
+
+  if (diagnostics.pattern === 'split_lec_lab') {
+    const lecture = formatSlotCounts(diagnostics.slot_counts_lecture);
+    const lab = formatSlotCounts(diagnostics.slot_counts_lab);
+    return `lecture { ${lecture} } | lab { ${lab} }`;
   }
 
   const duration = diagnostics.duration_hours ? `${diagnostics.duration_hours}h` : diagnostics.pattern;
@@ -117,6 +130,8 @@ function pickDominantSlotCounts(diagnostics) {
   if (diagnostics.slot_counts) candidates.push(diagnostics.slot_counts);
   if (diagnostics.slot_counts_3h) candidates.push(diagnostics.slot_counts_3h);
   if (diagnostics.slot_counts_1_5h) candidates.push(diagnostics.slot_counts_1_5h);
+  if (diagnostics.slot_counts_lecture) candidates.push(diagnostics.slot_counts_lecture);
+  if (diagnostics.slot_counts_lab) candidates.push(diagnostics.slot_counts_lab);
   if (candidates.length === 0) return null;
 
   return candidates.reduce((best, current) => {
