@@ -383,6 +383,17 @@ function buildAIDiagnosticReport(job) {
       }
       s('');
     }
+
+    const fullTermRescue = stratMeta.full_term_neighbor_rescue;
+    if (fullTermRescue?.attempted) {
+      h('### FULL-TERM NEIGHBOR RESCUE');
+      const nn = fullTermRescue.rebalance_neighbors ?? [];
+      s(`- Applied: ${fullTermRescue.applied} (attempts=${fullTermRescue.attempts_tried ?? 0}, candidate sets=${fullTermRescue.candidate_sets_tried ?? 0})`);
+      if (fullTermRescue.applied) {
+        s(`- Neighbors rearranged: [${nn.join(', ')}]`);
+      }
+      s('');
+    }
   }
 
   if (unscheduled > 0) {
