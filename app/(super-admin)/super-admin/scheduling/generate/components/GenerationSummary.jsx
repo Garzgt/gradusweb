@@ -76,6 +76,28 @@ function formatSlotDiagnosticsSummary(diagnostics) {
   return `${duration} { ${single} }`;
 }
 
+const DAY_SHORT_LABEL = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' };
+
+function formatSubjectMeta(item) {
+  const parts = [];
+  if (item?.subject_type) parts.push(`type=${item.subject_type}`);
+  if (item?.delivery_pattern) parts.push(`pattern=${item.delivery_pattern}`);
+  if (item?.credit_units != null) parts.push(`credits=${item.credit_units}`);
+  if (item?.lec_units != null || item?.lab_units != null) {
+    parts.push(`lec/lab=${item.lec_units ?? '—'}/${item.lab_units ?? '—'}`);
+  }
+  if (item?.required_venue_type) {
+    parts.push(`venue=${item.required_venue_type}${item.required_venue_subtype ? `/${item.required_venue_subtype}` : ''}`);
+  }
+  return parts.length > 0 ? parts.join(', ') : null;
+}
+
+function formatBlockedDays(blockedDays) {
+  const list = Array.isArray(blockedDays) ? blockedDays : [];
+  if (list.length === 0) return null;
+  return list.map((d) => DAY_SHORT_LABEL[d] ?? d).join(', ');
+}
+
 function truncateText(value, maxLen = 120) {
   const text = String(value || '').trim();
   if (!text) return '';
@@ -365,6 +387,10 @@ function buildAIDiagnosticReport(job) {
         const title = item.subject_title ? ` — ${item.subject_title}` : '';
         const yl = item.year_level != null ? ` (Yr${item.year_level} Sem${item.semester ?? '?'})` : '';
         s(`  ${i + 1}. ${prog}${item.section_code} | ${item.subject_code}${title}${yl}`);
+        const subjectMeta = formatSubjectMeta(item);
+        if (subjectMeta) s(`     Subject: ${subjectMeta}`);
+        const blockedDays = formatBlockedDays(item.blocked_days);
+        if (blockedDays) s(`     Section blocked days: ${blockedDays}`);
         s(`     Reason: ${item.reason}`);
         const diagLines = formatSlotDiagnosticsLines(item.diagnostics);
         diagLines.forEach((line) => s(line));
@@ -549,10 +575,19 @@ export default function GenerationSummary({ job }) {
 
         <div className={styles.notesWrap}>
           <div className={styles.notesHeader}>
-            <p className={styles.notesTitle}>Generation Notes</p>
-            <p className={styles.notesSub}>
-              Full run diagnostics for unscheduled subjects, conflicts, and recommended adjustments.
-            </p>
+            <div>
+              <p className={styles.notesTitle}>Generation Notes</p>
+              <p className={styles.notesSub}>
+                Full run diagnostics for unscheduled subjects, conflicts, and recommended adjustments.
+              </p>
+            </div>
+            <button
+              type="button"
+              className={copied ? styles.btnCopyDiagDone : styles.btnCopyDiag}
+              onClick={handleCopyDiag}
+            >
+              {copied ? "Copied!" : "Copy for Claude"}
+            </button>
           </div>
 
           {strategyMeta?.enabled ? (
@@ -664,6 +699,14 @@ export default function GenerationSummary({ job }) {
                             {item.subject_title ? ` (${item.subject_title})` : ""}
                           </p>
                           {metaText ? <p className={styles.notesDetailMeta}>{metaText}</p> : null}
+                          {formatSubjectMeta(item) ? (
+                            <p className={styles.notesDetailMeta}>{formatSubjectMeta(item)}</p>
+                          ) : null}
+                          {formatBlockedDays(item.blocked_days) ? (
+                            <p className={styles.notesDetailMeta}>
+                              Section blocked days: {formatBlockedDays(item.blocked_days)}
+                            </p>
+                          ) : null}
                           <p className={styles.notesDetailReason}>{item.reason}</p>
                           {item.adjustment ? (
                             <p className={styles.notesDetailAdjust}>Adjust: {item.adjustment}</p>
@@ -755,7 +798,6 @@ export default function GenerationSummary({ job }) {
           ) : null}
         </div>
 
-        {/* ── AI Diagnostic Report (hidden) ── */}
         </>
       )}
     </div>

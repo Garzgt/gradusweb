@@ -699,8 +699,10 @@
 
 .notesHeader {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 .notesTitle {
@@ -1309,10 +1311,16 @@
   .btnRetry,
   .btnCancel,
   .btnRunAgain,
-  .btnBackSetup {
+  .btnBackSetup,
+  .btnCopyDiag,
+  .btnCopyDiagDone {
     justify-content: center;
     text-align: center;
     width: 100%;
+  }
+
+  .notesHeader {
+    flex-direction: column;
   }
 
   .summaryStatsGrid {

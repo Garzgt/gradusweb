@@ -19,7 +19,7 @@ const TYPE_CONFIG = {
 
 const HEADER_GRADIENT = "linear-gradient(135deg, #1c3356 0%, #2a4d7f 100%)";
 
-export default function VenueForm({ venue, onCancel, onSuccess, onError }) {
+export default function VenueForm({ venue, programs = [], onCancel, onSuccess, onError }) {
   const isEdit = !!venue;
 
   const [fields, setFields] = useState({
@@ -28,9 +28,19 @@ export default function VenueForm({ venue, onCancel, onSuccess, onError }) {
     venue_subtype: venue?.venue_subtype ?? "",
     capacity:     venue?.capacity     ?? "",
     is_active:    venue?.is_active    ?? true,
+    allowed_program_ids: venue?.venue_program_restrictions?.map((r) => r.program_id) ?? [],
   });
   const [errors, setErrors]         = useState({});
   const [submitting, setSubmitting] = useState(false);
+
+  function toggleAllowedProgram(programId) {
+    setFields((prev) => {
+      const allowed_program_ids = prev.allowed_program_ids.includes(programId)
+        ? prev.allowed_program_ids.filter((id) => id !== programId)
+        : [...prev.allowed_program_ids, programId];
+      return { ...prev, allowed_program_ids };
+    });
+  }
 
   const subtypeOptions = getVenueSubtypeOptions(fields.venue_type);
   const typeConf = TYPE_CONFIG[fields.venue_type] ?? null;
@@ -82,6 +92,7 @@ export default function VenueForm({ venue, onCancel, onSuccess, onError }) {
       venue_subtype: fields.venue_subtype || null,
       capacity:      fields.capacity !== "" ? Number(fields.capacity) : null,
       is_active:     fields.is_active,
+      allowed_program_ids: fields.allowed_program_ids,
     };
 
     const result = isEdit
@@ -252,6 +263,38 @@ export default function VenueForm({ venue, onCancel, onSuccess, onError }) {
             </div>
           </div>
 
+          {/* ── Allowed Programs ── */}
+          <div className={styles.vfSection}>
+            <div className={styles.vfSectionHead}>
+              <span className={styles.vfSectionIcon}><ProgramsIcon /></span>
+              Allowed Programs
+            </div>
+            {programs.length > 0 ? (
+              <>
+                <div className={styles.vfPillRow}>
+                  {programs.map((p) => {
+                    const active = fields.allowed_program_ids.includes(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`${styles.vfPill} ${active ? styles.vfPillActive : ""}`}
+                        onClick={() => toggleAllowedProgram(p.id)}
+                        disabled={submitting}
+                        title={p.name}
+                      >
+                        {p.code}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className={styles.vfToggleSub}>Leave empty to allow every program.</p>
+              </>
+            ) : (
+              <p className={styles.vfToggleSub}>No programs found.</p>
+            )}
+          </div>
+
           {/* ── Status toggle ── */}
           <div className={styles.vfToggleRow}>
             <div>
@@ -326,6 +369,13 @@ function SubtypeIcon() {
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
       <line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" />
       <line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" />
+    </svg>
+  );
+}
+function ProgramsIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M22 10v6M2 10l10-5 10 5-10 5-10-5z" /><path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5" />
     </svg>
   );
 }

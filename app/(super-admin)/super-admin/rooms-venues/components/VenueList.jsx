@@ -8,7 +8,7 @@ import { toggleVenueActiveAction } from "../actions/venueActions";
 import { VENUE_TYPE_OPTIONS } from "../utils/venueUtils";
 import styles from "../page.module.css";
 
-export default function VenueList({ venues }) {
+export default function VenueList({ venues, programs }) {
   const [toast, setToast] = useState(null);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ venue_type: "", status: "all" });
@@ -193,6 +193,7 @@ export default function VenueList({ venues }) {
       {(showCreate || editTarget) && (
         <VenueForm
           venue={editTarget ?? null}
+          programs={programs}
           onCancel={closeForm}
           onSuccess={() => {
             closeForm();

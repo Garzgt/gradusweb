@@ -6,11 +6,14 @@ import {
   updateVenue,
   deleteVenue,
   toggleVenueActive,
+  setVenueAllowedPrograms,
 } from "../services/venueService";
 
 export async function createVenueAction(payload) {
   try {
-    await createVenue(payload);
+    const { allowed_program_ids, ...venuePayload } = payload;
+    const venue = await createVenue(venuePayload);
+    await setVenueAllowedPrograms(venue.id, allowed_program_ids ?? []);
     revalidatePath("/super-admin/rooms-venues");
     return { success: true };
   } catch (err) {
@@ -20,7 +23,9 @@ export async function createVenueAction(payload) {
 
 export async function updateVenueAction(id, payload) {
   try {
-    await updateVenue(id, payload);
+    const { allowed_program_ids, ...venuePayload } = payload;
+    await updateVenue(id, venuePayload);
+    await setVenueAllowedPrograms(id, allowed_program_ids ?? []);
     revalidatePath("/super-admin/rooms-venues");
     return { success: true };
   } catch (err) {
