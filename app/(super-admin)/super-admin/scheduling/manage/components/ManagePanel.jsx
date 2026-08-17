@@ -23,6 +23,8 @@ function toMins(t) {
   return h * 60 + m;
 }
 
+const DAY_SHORT_LABEL = { 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat" };
+
 // ── Stepper ───────────────────────────────────────────────────────────────────
 const STEPS = [
   { label: "Setup",        num: 1, state: "done"    },
@@ -68,7 +70,7 @@ function SectionInfoBar({ section, entries, activeTerm }) {
   const conflictCount   = entries.filter(e => e.conflict_flag).length;
   const totalMinutes    = entries.reduce((a, e) => a + (e.duration_minutes ?? 0), 0);
   const totalHours      = (totalMinutes / 60).toFixed(1);
-  const saturdayBlocked = section?.saturday_blocked ?? false;
+  const blockedDays     = section?.blocked_days ?? [];
 
   return (
     <div className={styles.sectionInfoBar}>
@@ -84,10 +86,10 @@ function SectionInfoBar({ section, entries, activeTerm }) {
         </div>
       </div>
       <div className={styles.sectionInfoStats}>
-        {saturdayBlocked && (
+        {blockedDays.length > 0 && (
           <span className={styles.satBlockedBadge}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-            Saturday blocked
+            {blockedDays.map((d) => DAY_SHORT_LABEL[d]).join(", ")} blocked
           </span>
         )}
         <div className={styles.sectionStat}>
@@ -165,7 +167,7 @@ export default function ManagePanel({
   const [liveConflicts,    setLiveConflicts]    = useState(totalConflicts ?? 0);
 
   const selectedSection  = sections.find(s => s.id === selectedSectionId) ?? null;
-  const saturdayBlocked  = selectedSection?.saturday_blocked ?? false;
+  const blockedDays      = selectedSection?.blocked_days ?? [];
   const hasEntries       = entries.length > 0;
   const hasSubjects      = subjects.length > 0;
   const selectedProgram  = programs.find(p => p.id === deleteProgramId) ?? null;
@@ -232,8 +234,7 @@ export default function ManagePanel({
         subjectId:       entry.subject_id,
         subjectType:     entry.subjects?.subject_type ?? "",
         durationMinutes: entry.duration_minutes ?? 30,
-        saturdayBlocked: saturdayBlocked,
-        yearLevel:       selectedSection?.year_level,
+        blockedDays:     blockedDays,
       });
       setDragAvailability(map);
     } catch {
@@ -754,7 +755,7 @@ export default function ManagePanel({
               <div className={styles.tableCard}>
                 <DraggableScheduleTable
                   entries={entries}
-                  saturdayBlocked={saturdayBlocked}
+                  blockedDays={blockedDays}
                   pendingChanges={pendingChanges}
                   onDrop={handleDrop}
                   onVenueEdit={handleVenueEdit}

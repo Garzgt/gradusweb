@@ -57,7 +57,7 @@ The current scheduling module already implements many core pieces:
    - print/export to PDF and XLSX
 
 6. Important domain behavior already present
-   - Year 1 Saturday restriction for regular classes
+   - Per-section blocked class days (admin picks any combination of Mon–Sat; no year-level special-casing)
    - NSTP skip in engine with reporting visibility support
    - teacher availability/load constraints
    - venue type/subtype and program restrictions
@@ -73,7 +73,7 @@ Do not break these existing behaviors while extending features:
    - section overlap
    - venue mismatch
    - invalid venue-program assignment
-   - Saturday restriction
+   - blocked-day restriction
 3. Pattern-based scheduling logic (lecture-only, lecture-lab split/combined, PE, OJT/practicum/internship/field study, NSTP handling).
 4. Scope and regeneration rules:
    - single/multiple/year/program/whole term

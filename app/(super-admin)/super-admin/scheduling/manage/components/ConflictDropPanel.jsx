@@ -6,7 +6,7 @@ const TYPE_LABELS = {
   teacher_overlap:            "Teacher Double-Booked",
   section_overlap:            "Section Overlap",
   room_overlap:               "Room Double-Booked",
-  saturday_violation:         "Saturday Blocked",
+  saturday_violation:         "Blocked Day Violation",
   venue_mismatch:             "Venue Type Mismatch",
   venue_program_restriction:  "Venue Restriction",
   subject_day_repeat:         "Same Subject Same Day",

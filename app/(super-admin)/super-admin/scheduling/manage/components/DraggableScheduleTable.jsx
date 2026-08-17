@@ -176,7 +176,7 @@ function DragGhost({ entry }) {
 // ── Main component ────────────────────────────────────────────────────────────
 export default function DraggableScheduleTable({
   entries,
-  saturdayBlocked,
+  blockedDays,
   pendingChanges,
   onDrop,
   onVenueEdit,
@@ -353,9 +353,9 @@ export default function DraggableScheduleTable({
       return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
                main: "Section already has a class here", sub: timeRange };
     }
-    if (status === "conflict-saturday") {
+    if (status === "conflict-blocked-day") {
       return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
-               main: "Saturday is blocked for this section", sub: timeRange };
+               main: "This day is blocked for this section", sub: timeRange };
     }
     if (status === "conflict") {
       return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
@@ -538,13 +538,13 @@ export default function DraggableScheduleTable({
           {/* ── Row 2: Day name headers ── */}
           {DAYS.map((day) => {
             const isSat   = day.value === 6;
-            const blocked = isSat && saturdayBlocked;
+            const blocked = (blockedDays || []).includes(day.value);
             return (
               <div
                 key={day.value}
                 className={`${styles.dayHeader} ${isSat ? styles.dayHeaderSat : ""} ${blocked ? styles.dayHeaderBlocked : ""}`}
                 style={{ gridColumn: day.col, gridRow: 2 }}
-                title={blocked ? "Saturday blocked for this section" : day.label}
+                title={blocked ? `${day.label} is blocked for this section` : day.label}
               >
                 {day.label}
               </div>
@@ -561,8 +561,7 @@ export default function DraggableScheduleTable({
                 <span className={styles.timeLabelText}>{slot.label}</span>
               </div>
               {DAYS.map((day) => {
-                const isSat   = day.value === 6;
-                const blocked = isSat && saturdayBlocked;
+                const blocked = (blockedDays || []).includes(day.value);
                 const cellId  = `cell-${day.value}-${slot.row}`;
 
                 const dz = dropZoneMap.get(cellId);

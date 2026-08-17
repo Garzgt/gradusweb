@@ -33,15 +33,16 @@ All rules are derived from the reference system and adapted to the GRADUS DB sch
 
 | Value | Label     | Notes                                                        |
 |-------|-----------|--------------------------------------------------------------|
-| 1     | Monday    | Always available                                             |
-| 2     | Tuesday   | Always available                                             |
-| 3     | Wednesday | Always available                                             |
-| 4     | Thursday  | Always available                                             |
-| 5     | Friday    | Always available                                             |
-| 6     | Saturday  | Only if `section.saturday_blocked = false` AND `year_level ≠ 1` |
+| 1     | Monday    | Available unless in `section.blocked_days`                  |
+| 2     | Tuesday   | Available unless in `section.blocked_days`                  |
+| 3     | Wednesday | Available unless in `section.blocked_days`                  |
+| 4     | Thursday  | Available unless in `section.blocked_days`                  |
+| 5     | Friday    | Available unless in `section.blocked_days`                  |
+| 6     | Saturday  | Available unless in `section.blocked_days`                  |
 
-Year 1 sections are always Saturday-blocked regardless of the `saturday_blocked` flag
-(Saturday is reserved for NSTP).
+The admin selects, per section, any combination of days (1–6) to block via
+`section.blocked_days` (`smallint[]`). There is no year-level special-casing —
+Year 1 sections are configured the same way as any other year.
 
 DB stores day as integer 1–6.
 
@@ -145,10 +146,9 @@ instead of the default above (except for `lecture_lab` lecture sessions, which a
 ## 7. Section Constraints
 
 1. A section cannot have two overlapping slots on the same day (**section_overlap** rule).
-2. If `section.saturday_blocked = true`, no entries may be placed on Saturday (day 6).
-3. Year level 1 sections are always blocked from Saturday regardless of `saturday_blocked`.
-4. Section `year_level` must match subject `year_level`.
-5. Section `semester` must match the active term's `semester`.
+2. No entries may be placed on any day listed in `section.blocked_days`.
+3. Section `year_level` must match subject `year_level`.
+4. Section `semester` must match the active term's `semester`.
 
 ---
 
@@ -164,8 +164,10 @@ instead of the default above (except for `lecture_lab` lecture sessions, which a
 1. Call `shouldSkipSubject(subject)` — returns true for `nstp`. Skip if true.
 2. Call `resolvePattern(subject)` to get the list of sessions required (each with `session_part` and `duration_mins`).
 3. For each session:
-   a. Determine allowed days: Mon–Fri always; add Sat only if `isSaturdayAllowedForSection(section)`.
-   b. Iterate days in order: Mon (1), Tue (2), Wed (3), Thu (4), Fri (5), Sat (6 if allowed).
+   a. Determine allowed days: `getAllowedDaysForSection(section)` — all of Mon–Sat except
+      whatever is in `section.blocked_days`.
+   b. Iterate days in order: Mon (1), Tue (2), Wed (3), Thu (4), Fri (5), Sat (6), skipping
+      any day not in the allowed set.
    c. For each day, iterate start times in ascending order (07:00 first).
    d. Skip any slot where:
       - The section is already booked (section_overlap).
@@ -225,7 +227,7 @@ and writes rows to `schedule_conflicts`.
 | teacher_overlap           | 1        | Teacher assigned to two overlapping entries on the same day    |
 | section_overlap           | 1        | Section has two overlapping entries on the same day            |
 | room_overlap              | 2        | Same venue booked for two entries at the same time             |
-| saturday_violation        | 2        | Entry placed on Saturday for a Saturday-blocked section        |
+| saturday_violation        | 2        | Entry placed on a day listed in the section's `blocked_days`   |
 | venue_mismatch            | 3        | Entry's venue type does not match subject's required_venue_type|
 | venue_program_restriction | 3        | Entry's venue is not allowed for the section's program         |
 | other                     | 4        | Any other constraint violation                                 |

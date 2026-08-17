@@ -11,7 +11,7 @@ export async function getSections() {
     .select(
       `id, term_id, program_id, curriculum_version_id,
        section_code, year_level, semester, capacity,
-       enrolled_count, saturday_blocked, is_active, created_at,
+       enrolled_count, blocked_days, is_active, created_at,
        programs (id, code, name),
        curriculum_versions (id, name),
        academic_terms (id, school_year, semester)`

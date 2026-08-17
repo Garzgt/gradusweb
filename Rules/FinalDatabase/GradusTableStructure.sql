@@ -131,7 +131,7 @@ CREATE TABLE public.sections (
   semester smallint NOT NULL CHECK (semester = ANY (ARRAY[1, 2])),
   capacity integer NOT NULL DEFAULT 40 CHECK (capacity > 0),
   enrolled_count integer NOT NULL DEFAULT 0 CHECK (enrolled_count >= 0),
-  saturday_blocked boolean NOT NULL DEFAULT false,
+  blocked_days ARRAY NOT NULL DEFAULT '{}'::smallint[],
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),

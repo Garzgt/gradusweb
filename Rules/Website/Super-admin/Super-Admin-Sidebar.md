@@ -79,7 +79,7 @@ What Super Admin can do:
 - create/edit/delete sections
 - set year level and program alignment
 - monitor section status and capacity
-- ensure Year 1 Saturday blocking rules are respected
+- manage each section's blocked class days (any combination of Monday–Saturday)
 
 ### 2.5 Teachers
 

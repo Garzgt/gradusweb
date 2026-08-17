@@ -7,7 +7,7 @@ const TYPE_LABELS = {
   section_overlap:          "Section Overlap",
   venue_mismatch:           "Venue Mismatch",
   venue_program_restriction:"Venue Restriction",
-  saturday_violation:       "Saturday Violation",
+  saturday_violation:       "Blocked Day Violation",
   other:                    "Other",
 };
 

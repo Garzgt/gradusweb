@@ -22,6 +22,7 @@ import styles from "../page.module.css";
 
 const SEMESTER_LABEL = { 1: "1st Sem", 2: "2nd Sem" };
 const YEAR_LEVEL_LABEL = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th" };
+const DAY_SHORT_LABEL = { 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat" };
 
 export default function SectionList({ sections, programs, terms, curriculumVersions }) {
   const [toast, setToast] = useState(null);
@@ -129,7 +130,7 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
           <span className={styles.pageEyebrow}>Master Data</span>
           <h1 className={styles.pageTitle}>Sections</h1>
           <p className={styles.pageSubtitle}>
-            Manage class sections per term and program. Monitor capacity and Saturday blocking.
+            Manage class sections per term and program. Monitor capacity and blocked class days.
           </p>
           <div className={styles.metaRow}>
             <span className={styles.metaPill}>{sections.length} total</span>
@@ -182,7 +183,7 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
                 <th>Term</th>
                 <th>Year / Sem</th>
                 <th>Capacity</th>
-                <th>Saturday</th>
+                <th>Blocked Days</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -242,10 +243,10 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
                     </td>
 
                     <td>
-                      {section.saturday_blocked ? (
+                      {section.blocked_days?.length > 0 ? (
                         <span className={`${styles.badge} ${styles.badgeSaturday}`}>
                           <BlockIcon />
-                          Blocked
+                          {[...section.blocked_days].sort((a, b) => a - b).map((d) => DAY_SHORT_LABEL[d]).join(", ")}
                         </span>
                       ) : (
                         <span className={styles.dashCell}>—</span>

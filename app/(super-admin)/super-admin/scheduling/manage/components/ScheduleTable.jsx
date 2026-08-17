@@ -41,7 +41,7 @@ function timeToGridRow(timeStr) {
   return Math.max(3, Math.min(slotIndex + 3, 24));
 }
 
-export default function ScheduleTable({ entries, saturdayBlocked, onEntryClick }) {
+export default function ScheduleTable({ entries, blockedDays, onEntryClick }) {
   return (
     <div className={styles.tableWrap}>
       <div className={styles.grid}>
@@ -57,13 +57,13 @@ export default function ScheduleTable({ entries, saturdayBlocked, onEntryClick }
         {/* ── Row 2: Day name headers ── */}
         {DAYS.map((day) => {
           const isSat   = day.value === 6;
-          const blocked = isSat && saturdayBlocked;
+          const blocked = (blockedDays || []).includes(day.value);
           return (
             <div
               key={day.value}
               className={`${styles.dayHeader} ${isSat ? styles.dayHeaderSat : ""} ${blocked ? styles.dayHeaderBlocked : ""}`}
               style={{ gridColumn: day.col, gridRow: 2 }}
-              title={blocked ? "Saturday blocked for this section" : day.label}
+              title={blocked ? `${day.label} is blocked for this section` : day.label}
             >
               {day.label}
             </div>
@@ -80,8 +80,7 @@ export default function ScheduleTable({ entries, saturdayBlocked, onEntryClick }
               <span className={styles.timeLabelText}>{slot.label}</span>
             </div>
             {DAYS.map((day) => {
-              const isSat   = day.value === 6;
-              const blocked = isSat && saturdayBlocked;
+              const blocked = (blockedDays || []).includes(day.value);
               return (
                 <div
                   key={`bg-${slot.row}-${day.value}`}

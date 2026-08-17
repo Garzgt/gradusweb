@@ -11,6 +11,8 @@ import {
 const VALID_YEAR_LEVELS = new Set([1, 2, 3, 4]);
 const VALID_SEMESTERS = new Set([1, 2]);
 
+const VALID_DAYS = new Set([1, 2, 3, 4, 5, 6]);
+
 function validateSectionPayload(payload) {
   const yearLevel = Number(payload?.year_level);
   const semester = Number(payload?.semester);
@@ -21,6 +23,16 @@ function validateSectionPayload(payload) {
 
   if (!VALID_SEMESTERS.has(semester)) {
     throw new Error("Semester must be 1 or 2.");
+  }
+
+  const blockedDays = payload?.blocked_days;
+  if (blockedDays !== undefined) {
+    if (!Array.isArray(blockedDays) || blockedDays.some((d) => !VALID_DAYS.has(Number(d)))) {
+      throw new Error("Blocked days must be integers between 1 (Monday) and 6 (Saturday).");
+    }
+    if (new Set(blockedDays.map(Number)).size >= 6) {
+      throw new Error("At least one class day must remain unblocked.");
+    }
   }
 }
 

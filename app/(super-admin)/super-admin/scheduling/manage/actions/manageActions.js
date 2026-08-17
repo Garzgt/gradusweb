@@ -280,16 +280,14 @@ export async function checkDropConflicts({ entryId, termId, newDayOfWeek, newSta
     }
   }
 
-  // Saturday violation
-  if (newDayOfWeek === 6) {
-    const { data: sec } = await supabaseAdmin
-      .from("sections")
-      .select("saturday_blocked, year_level")
-      .eq("id", movedEntry.section_id)
-      .single();
-    if (sec && (Number(sec.year_level) === 1 || sec.saturday_blocked)) {
-      conflicts.push({ type: "saturday_violation", severity: 2, description: "Saturday is blocked for this section" });
-    }
+  // Blocked-day violation
+  const { data: sec } = await supabaseAdmin
+    .from("sections")
+    .select("blocked_days")
+    .eq("id", movedEntry.section_id)
+    .single();
+  if (sec?.blocked_days?.map(Number).includes(newDayOfWeek)) {
+    conflicts.push({ type: "saturday_violation", severity: 2, description: "This day is blocked for this section" });
   }
 
   // Teacher availability + max teaching days checks
@@ -418,16 +416,16 @@ export async function batchSaveEntryMoves({ termId, moves }) {
 // ── Pre-drag availability map ─────────────────────────────────────────────────
 // Returns { "day-startRow": { status, currentVenueFree } } for all 126 slots.
 // status: "available" | "warn" | "venue-conflict" |
-//         "conflict-teacher" | "conflict-section" | "conflict-saturday" |
+//         "conflict-teacher" | "conflict-section" | "conflict-blocked-day" |
 //         "conflict-teacher-unavail" | "conflict-teacher-maxday" | "overflow"
 export async function getEntryAvailabilityMap({
   termId, entryId, teacherId, venueId, sectionId, subjectId,
-  subjectType, durationMinutes, saturdayBlocked, yearLevel,
+  subjectType, durationMinutes, blockedDays,
 }) {
-  const durMins     = durationMinutes ?? 30;
-  const GRID_START  = 3;
-  const MAX_MINS    = 17 * 60 + 30;
-  const satBlocked  = saturdayBlocked || Number(yearLevel) === 1;
+  const durMins       = durationMinutes ?? 30;
+  const GRID_START    = 3;
+  const MAX_MINS      = 17 * 60 + 30;
+  const blockedDaySet = new Set((blockedDays || []).map(Number));
 
   function minsToTimeStr(m) {
     return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -496,8 +494,8 @@ export async function getEntryAvailabilityMap({
         continue;
       }
 
-      if (day === 6 && satBlocked) {
-        slots[`${day}-${startRow}`] = { status: "conflict-saturday", currentVenueFree: false };
+      if (blockedDaySet.has(day)) {
+        slots[`${day}-${startRow}`] = { status: "conflict-blocked-day", currentVenueFree: false };
         continue;
       }
 

@@ -11,6 +11,15 @@ const YEAR_LEVEL_OPTIONS = [
   { value: 4, label: "4th" },
 ];
 
+const DAY_OPTIONS = [
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+];
+
 const TERM_SEM_LABEL = { 1: "1st Sem", 2: "2nd Sem" };
 const VALID_YEAR_LEVELS = [1, 2, 3, 4];
 
@@ -37,7 +46,7 @@ export default function SectionForm({
     section_code:          section?.section_code          ?? "",
     year_level:            initialYearLevel,
     capacity:              section?.capacity              ?? 40,
-    saturday_blocked:      section?.saturday_blocked      ?? initialYearLevel === 1,
+    blocked_days:          section?.blocked_days          ?? [],
   });
   const [errors, setErrors]         = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -51,10 +60,19 @@ export default function SectionForm({
     setFields((f) => {
       const next = { ...f, [key]: value };
       if (key === "program_id") next.curriculum_version_id = "";
-      if (key === "year_level" && (value === 1 || value === "1")) next.saturday_blocked = true;
       return next;
     });
     setErrors((e) => ({ ...e, [key]: undefined }));
+  }
+
+  function toggleBlockedDay(day) {
+    setFields((f) => {
+      const blocked_days = f.blocked_days.includes(day)
+        ? f.blocked_days.filter((d) => d !== day)
+        : [...f.blocked_days, day];
+      return { ...f, blocked_days };
+    });
+    setErrors((e) => ({ ...e, blocked_days: undefined }));
   }
 
   function stepCapacity(delta) {
@@ -89,6 +107,7 @@ export default function SectionForm({
     const cap = Number(fields.capacity);
     if (!fields.capacity || isNaN(cap) || cap < 1) errs.capacity = "At least 1.";
     else if (cap > 200) errs.capacity = "Max 200.";
+    if (fields.blocked_days.length >= 6) errs.blocked_days = "At least one day must remain open.";
     return errs;
   }
 
@@ -106,7 +125,7 @@ export default function SectionForm({
       year_level:            Number(fields.year_level),
       semester:              selectedTerm.semester,
       capacity:              Number(fields.capacity),
-      saturday_blocked:      fields.saturday_blocked,
+      blocked_days:          [...fields.blocked_days].sort((a, b) => a - b),
     };
 
     const result = isEdit
@@ -118,7 +137,6 @@ export default function SectionForm({
     else onError(result.message);
   }
 
-  const isYear1        = Number(fields.year_level) === 1;
   const codePreview    = fields.section_code.trim().toUpperCase() || "—";
   const selectedProgram = programs.find((p) => p.id === fields.program_id);
 
@@ -325,29 +343,26 @@ export default function SectionForm({
               </div>
             </div>
 
-            {/* Saturday block toggle */}
-            <div className={styles.sfToggleRow}>
-              <div>
-                <p className={styles.sfToggleLabel}>
-                  Block Saturday Scheduling
-                  {isYear1 && <span className={styles.sfAutoTag}>Auto</span>}
-                </p>
-                <p className={styles.sfToggleSub}>
-                  {isYear1
-                    ? "Required for 1st year sections per scheduling policy."
-                    : "Prevent this section from being scheduled on Saturdays."}
-                </p>
+            {/* Blocked class days */}
+            <div className={styles.formField}>
+              <label className={styles.formLabel}>Block Class Days</label>
+              <p className={styles.sfToggleSub}>
+                Select the days this section cannot be scheduled on.
+              </p>
+              <div className={styles.sfPillRow}>
+                {DAY_OPTIONS.map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    className={`${styles.sfPill} ${fields.blocked_days.includes(o.value) ? styles.sfPillActive : ""}`}
+                    onClick={() => toggleBlockedDay(o.value)}
+                    disabled={submitting}
+                  >
+                    {o.label}
+                  </button>
+                ))}
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={fields.saturday_blocked}
-                className={`${styles.sfToggle} ${fields.saturday_blocked ? styles.sfToggleOn : styles.sfToggleOff}`}
-                onClick={() => !isYear1 && set("saturday_blocked", !fields.saturday_blocked)}
-                disabled={submitting || isYear1}
-              >
-                <span className={styles.sfToggleThumb} />
-              </button>
+              {errors.blocked_days && <span className={styles.fieldError}>{errors.blocked_days}</span>}
             </div>
           </div>
 
