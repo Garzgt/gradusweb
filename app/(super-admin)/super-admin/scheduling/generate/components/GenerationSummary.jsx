@@ -445,6 +445,18 @@ function buildAIDiagnosticReport(job) {
       s('');
     }
 
+    const congestionRescue = stratMeta.venue_congestion_rescue;
+    if (congestionRescue?.attempted) {
+      h('### VENUE CONGESTION RESCUE');
+      s(`- Applied: ${congestionRescue.applied}`);
+      if (congestionRescue.applied && Array.isArray(congestionRescue.swaps)) {
+        congestionRescue.swaps.forEach((swap) => {
+          s(`- Displaced ${swap.displaced_subject} (${swap.displaced_section}) to free a room for ${swap.subject} (${swap.section})`);
+        });
+      }
+      s('');
+    }
+
     const quotaRebalance = stratMeta.quota_rebalance_rescue;
     if (quotaRebalance?.attempted) {
       h('### QUOTA REBALANCE RESCUE');
