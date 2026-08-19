@@ -36,6 +36,15 @@ function formatTeacherBlockReasons(counts) {
   return entries.map(([key, value]) => `${key}=${value}`).join(', ');
 }
 
+// Section's own day-cap context — e.g. "BEED Year 4 capped at 1 day/week" —
+// folded into the same line so a tight cap is visible right where the
+// venue_slots=0 count is, instead of requiring a cross-reference against the
+// separate day-cap table at the top of the report.
+function formatSectionDayCap(counts) {
+  if (counts?.section_max_days_per_week == null) return null;
+  return `section day-cap=${counts.section_max_days_per_week}/wk (using ${counts.section_scheduled_day_count})`;
+}
+
 function formatSlotCounts(counts) {
   if (!counts) return null;
   const base = `slots section=${counts.section_slots}, teacher=${counts.teacher_slots}, venue=${counts.venue_slots}; days section=${counts.section_days}, teacher=${counts.teacher_days}, venue=${counts.venue_days}`;
@@ -45,7 +54,29 @@ function formatSlotCounts(counts) {
   const teacherMeta = teacherMetaParts.length > 0 ? `; teachers ${teacherMetaParts.join(', ')}` : '';
   const blockers = formatTeacherBlockReasons(counts);
   const blockerText = blockers ? `; blockers ${blockers}` : '';
-  return `${base}${teacherMeta}${blockerText}`;
+  const dayCap = formatSectionDayCap(counts);
+  const dayCapText = dayCap ? `; ${dayCap}` : '';
+  return `${base}${teacherMeta}${blockerText}${dayCapText}`;
+}
+
+// Named, per-teacher load snapshot — answers "who exactly is the bottleneck,
+// and how full is their week" directly in the report, which previously
+// required a separate database lookup to find out.
+function formatTeacherSummaries(counts) {
+  const list = counts?.teacher_summaries;
+  if (!list || list.length === 0) return null;
+  return list
+    .map((t) => {
+      const cap = t.max_teaching_days != null ? `${t.scheduled_day_count}/${t.max_teaching_days}` : `${t.scheduled_day_count}`;
+      const days = (t.scheduled_days || []).map((d) => DAY_SHORT_LABEL[d] ?? d).join(',') || 'none yet';
+      return `${t.name} (${cap} days used: ${days})`;
+    })
+    .join(' | ');
+}
+
+function formatTeacherSummaryLine(counts) {
+  const summary = formatTeacherSummaries(counts);
+  return summary ? [`     Teachers: ${summary}`] : [];
 }
 
 function formatSlotDiagnosticsLines(diagnostics) {
@@ -54,19 +85,26 @@ function formatSlotDiagnosticsLines(diagnostics) {
   if (diagnostics.pattern === 'flexible') {
     return [
       `     Diagnostics (3h): ${formatSlotCounts(diagnostics.slot_counts_3h)}`,
+      ...formatTeacherSummaryLine(diagnostics.slot_counts_3h),
       `     Diagnostics (1.5h): ${formatSlotCounts(diagnostics.slot_counts_1_5h)}`,
+      ...formatTeacherSummaryLine(diagnostics.slot_counts_1_5h),
     ];
   }
 
   if (diagnostics.pattern === 'split_lec_lab') {
     return [
       `     Diagnostics (lecture): ${formatSlotCounts(diagnostics.slot_counts_lecture)}`,
+      ...formatTeacherSummaryLine(diagnostics.slot_counts_lecture),
       `     Diagnostics (lab): ${formatSlotCounts(diagnostics.slot_counts_lab)}`,
+      ...formatTeacherSummaryLine(diagnostics.slot_counts_lab),
     ];
   }
 
   const duration = diagnostics.duration_hours ? `${diagnostics.duration_hours}h` : diagnostics.pattern;
-  return [`     Diagnostics (${duration}): ${formatSlotCounts(diagnostics.slot_counts)}`];
+  return [
+    `     Diagnostics (${duration}): ${formatSlotCounts(diagnostics.slot_counts)}`,
+    ...formatTeacherSummaryLine(diagnostics.slot_counts),
+  ];
 }
 
 function formatSlotDiagnosticsSummary(diagnostics) {
