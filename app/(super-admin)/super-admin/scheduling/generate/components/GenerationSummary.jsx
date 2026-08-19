@@ -432,6 +432,30 @@ function buildAIDiagnosticReport(job) {
       }
       s('');
     }
+
+    const swapRescue = stratMeta.single_entry_swap_rescue;
+    if (swapRescue?.attempted) {
+      h('### SINGLE-ENTRY SWAP RESCUE');
+      s(`- Applied: ${swapRescue.applied}`);
+      if (swapRescue.applied && Array.isArray(swapRescue.swaps)) {
+        swapRescue.swaps.forEach((swap) => {
+          s(`- Moved ${swap.evicted_subject} (${swap.evicted_section}) to make room for ${swap.target_subject} (${swap.target_section})`);
+        });
+      }
+      s('');
+    }
+
+    const quotaRebalance = stratMeta.quota_rebalance_rescue;
+    if (quotaRebalance?.attempted) {
+      h('### QUOTA REBALANCE RESCUE');
+      s(`- Applied: ${quotaRebalance.applied}`);
+      if (quotaRebalance.applied && Array.isArray(quotaRebalance.swaps)) {
+        quotaRebalance.swaps.forEach((swap) => {
+          s(`- Reassigned ${swap.subject} (${swap.section}) from ${swap.from_teacher} to ${swap.to_teacher}`);
+        });
+      }
+      s('');
+    }
   }
 
   if (unscheduled > 0) {
