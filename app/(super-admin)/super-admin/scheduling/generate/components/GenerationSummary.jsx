@@ -456,6 +456,18 @@ function buildAIDiagnosticReport(job) {
       }
       s('');
     }
+
+    const roomRescue = stratMeta.room_preference_rescue;
+    if (roomRescue?.attempted) {
+      h('### ROOM PREFERENCE RESCUE');
+      s(`- Applied: ${roomRescue.applied}`);
+      if (roomRescue.applied && Array.isArray(roomRescue.swaps)) {
+        roomRescue.swaps.forEach((swap) => {
+          s(`- Moved ${swap.subject} (${swap.section}, ${swap.teacher}) into their preferred room by displacing ${swap.displaced_subject} (${swap.displaced_section})`);
+        });
+      }
+      s('');
+    }
   }
 
   if (unscheduled > 0) {
