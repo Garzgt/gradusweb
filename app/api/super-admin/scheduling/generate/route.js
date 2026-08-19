@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { runScheduleGeneration } from "../../../../../lib/scheduling/engine";
 
+// Vercel Hobby plan caps this at 60s regardless of the value set here — this
+// is the maximum runway available on that plan. Full generation currently
+// runs ~78-90s locally with all rescue tiers enabled, which is still over
+// this ceiling; see PROJECT_NOTES.md for the follow-up needed to close that gap.
+export const maxDuration = 60;
+
 
 export async function GET() {
   return NextResponse.json({ message: "Use POST to run generation" }, { status: 405 });

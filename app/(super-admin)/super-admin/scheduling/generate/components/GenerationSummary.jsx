@@ -360,6 +360,35 @@ function buildAIDiagnosticReport(job) {
   }
   h(`- Duration : ${durationStr}`);
 
+  const timings = summary.timings;
+  if (timings && typeof timings === 'object') {
+    const phaseLabels = {
+      context_load_ms: 'Context load',
+      primary_strategy_ms: 'Primary strategy pass',
+      variant_search_ms: 'Variant search (multi-signal / flex_rescue)',
+      blocker_focus_ms: 'Blocker-focus retry',
+      local_rebalance_ms: 'Local section rebalance',
+      full_term_neighbor_rescue_ms: 'Full-term neighbor rescue',
+      single_entry_swap_rescue_ms: 'Single-entry swap rescue',
+      venue_congestion_rescue_ms: 'Venue congestion rescue',
+      quota_rebalance_rescue_ms: 'Quota rebalance rescue',
+      room_preference_rescue_ms: 'Room preference rescue',
+      finalization_ms: 'Finalization',
+      db_commit_ms: 'DB commit + conflict detection',
+    };
+    const entries = Object.entries(timings)
+      .filter(([, ms]) => Number.isFinite(ms) && ms > 0)
+      .sort((a, b) => b[1] - a[1]);
+    if (entries.length > 0) {
+      h('### PHASE TIMINGS (diagnostic — slowest first)');
+      for (const [key, ms] of entries) {
+        const label = phaseLabels[key] || key;
+        s(`- ${label.padEnd(42)} : ${(ms / 1000).toFixed(1)}s`);
+      }
+      s('');
+    }
+  }
+
   if (weeklyDayLines.length > 0) {
     h('### WEEKLY CLASS DAYS CAP (per program · per year level)');
     const source = capRules.length > 0 ? '(from this run)' : '(from setup cache — may differ from run)';
