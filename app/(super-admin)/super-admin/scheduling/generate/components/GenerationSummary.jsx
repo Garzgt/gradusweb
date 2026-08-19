@@ -464,6 +464,9 @@ function buildAIDiagnosticReport(job) {
       if (quotaRebalance.applied && Array.isArray(quotaRebalance.swaps)) {
         quotaRebalance.swaps.forEach((swap) => {
           s(`- Reassigned ${swap.subject} (${swap.section}) from ${swap.from_teacher} to ${swap.to_teacher}`);
+          if (swap.reshuffled) {
+            s(`  (made room by moving ${swap.reshuffled.subject} (${swap.reshuffled.section}) elsewhere for ${swap.reshuffled.teacher})`);
+          }
         });
       }
       s('');
