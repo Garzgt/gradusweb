@@ -1,7 +1,12 @@
 "use client";
 import { useState, useMemo, useEffect } from "react";
 import AssignmentForm from "./AssignmentForm";
-import { deleteAssignmentAction } from "../actions/assignmentActions";
+import PreferredRoomPopover from "./PreferredRoomPopover";
+import {
+  deleteAssignmentAction,
+  updateAssignmentAction,
+  getSectionsForCoverageAction,
+} from "../actions/assignmentActions";
 import styles from "../page.module.css";
 
 const PAGE_SIZE = 10;
@@ -22,7 +27,10 @@ function buildPageNums(current, total) {
   return pages;
 }
 
-export default function AssignmentList({ terms, teachers, assignments, subjects, programs, versions }) {
+export default function AssignmentList({
+  terms, teachers, assignments, subjects, programs, versions,
+  initialSections = [], initialSectionsTermId = null, venues = [],
+}) {
   const [search, setSearch] = useState("");
   const [deptFilter, setDeptFilter] = useState("");
   const [selectedTermId, setSelectedTermId] = useState(
@@ -37,6 +45,26 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
   const [showHoursConfig, setShowHoursConfig] = useState(false);
   const [configFullTime, setConfigFullTime] = useState(34);
   const [configPartTime, setConfigPartTime] = useState(18);
+
+  // Sections for the selected term — used only to compute the "N of M
+  // sections covered" quota badge. Re-fetched when the term dropdown
+  // changes, since coverage is meaningless mixed across terms.
+  const [sections, setSections] = useState(initialSections);
+  const [sectionsTermId, setSectionsTermId] = useState(initialSectionsTermId);
+  const [roomPopover, setRoomPopover] = useState(null); // { assignmentId, subject, rect, currentVenueId }
+  const [savingIds, setSavingIds] = useState(new Set());
+
+  useEffect(() => {
+    if (!selectedTermId || selectedTermId === sectionsTermId) return;
+    let cancelled = false;
+    getSectionsForCoverageAction(selectedTermId).then((rows) => {
+      if (!cancelled) {
+        setSections(rows);
+        setSectionsTermId(selectedTermId);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [selectedTermId, sectionsTermId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -70,6 +98,13 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
     for (const s of subjects) m[s.id] = s;
     return m;
   }, [subjects]);
+
+  // venue id → venue map (for showing the current preferred room's name)
+  const venueMap = useMemo(() => {
+    const m = {};
+    for (const v of venues) m[v.id] = v;
+    return m;
+  }, [venues]);
 
   // assignments for the selected term
   const termAssignments = useMemo(() => {
@@ -128,6 +163,108 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
     if (!focusedTeacher) return [];
     return subjects.filter((s) => !assignedSubjectIds.has(s.id));
   }, [focusedTeacher, subjects, assignedSubjectIds]);
+
+  // ── Section-quota coverage (§5.5) — computed from ALL teachers' assignments
+  // for this term, not just the one currently in focus, since coverage is a
+  // subject-level fact regardless of which teacher's row you're looking at.
+
+  // subjectId -> count of active sections this term whose curriculum/year/sem
+  // matches the subject — same matching rule the engine uses to decide which
+  // sections need which subjects.
+  const sectionsNeedingBySubject = useMemo(() => {
+    const m = new Map();
+    for (const subj of subjects) {
+      const count = sections.filter(
+        (s) =>
+          s.curriculum_version_id === subj.curriculum_version_id &&
+          s.year_level === subj.year_level &&
+          s.semester === subj.semester
+      ).length;
+      m.set(subj.id, count);
+    }
+    return m;
+  }, [subjects, sections]);
+
+  const quotaSumBySubject = useMemo(() => {
+    const m = new Map();
+    for (const a of termAssignments) {
+      if (a.max_sections == null) continue;
+      m.set(a.subject_id, (m.get(a.subject_id) || 0) + Number(a.max_sections));
+    }
+    return m;
+  }, [termAssignments]);
+
+  const teacherCountBySubject = useMemo(() => {
+    const m = new Map();
+    for (const a of termAssignments) {
+      if (!m.has(a.subject_id)) m.set(a.subject_id, new Set());
+      m.get(a.subject_id).add(a.teacher_id);
+    }
+    return m;
+  }, [termAssignments]);
+
+  function renderCoverageBadge(subjectId) {
+    const anyQuotaSet = quotaSumBySubject.has(subjectId);
+    if (!anyQuotaSet) return null;
+
+    const teacherCount = teacherCountBySubject.get(subjectId)?.size ?? 0;
+    if (teacherCount <= 1) {
+      return (
+        <span className={`${styles.coverageBadge} ${styles.coverageBadgeWarn}`} title="Only one teacher is assigned to this subject — the quota can't limit placement since there's no one else to give a section to. They'll be tried for every section that needs it regardless.">
+          Only teacher — quota has no effect
+        </span>
+      );
+    }
+
+    const needed = sectionsNeedingBySubject.get(subjectId) ?? 0;
+    const covered = quotaSumBySubject.get(subjectId) ?? 0;
+    const ok = needed > 0 && covered >= needed;
+    return (
+      <span className={`${styles.coverageBadge} ${ok ? styles.coverageBadgeOk : styles.coverageBadgeWarn}`}>
+        {ok ? `Fully covered — ${covered} of ${needed}` : `Covers ${covered} of ${needed} sections`}
+      </span>
+    );
+  }
+
+  // ── Max Sections / Preferred Room handlers ──────────────────────────────
+
+  async function handleQuotaBlur(assignment, rawValue) {
+    const trimmed = String(rawValue ?? "").trim();
+    const nextValue = trimmed === "" ? null : Number(trimmed);
+    if (nextValue === (assignment.max_sections ?? null)) return; // unchanged
+    if (nextValue !== null && (!Number.isFinite(nextValue) || nextValue <= 0)) {
+      setToast({ message: "Max sections must be a positive number.", type: "error" });
+      return;
+    }
+    setSavingIds((prev) => new Set(prev).add(assignment.id));
+    const result = await updateAssignmentAction(assignment.id, { max_sections: nextValue });
+    setSavingIds((prev) => { const n = new Set(prev); n.delete(assignment.id); return n; });
+    if (!result.success) {
+      setToast({ message: result.message || "Failed to update max sections.", type: "error" });
+    }
+  }
+
+  function openRoomPopover(assignment, subject, event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setRoomPopover({
+      assignmentId: assignment.id,
+      subject,
+      rect,
+      currentVenueId: assignment.preferred_venue_id ?? null,
+    });
+  }
+
+  async function saveRoomPreference(venueId) {
+    if (!roomPopover) return;
+    const assignmentId = roomPopover.assignmentId;
+    setRoomPopover(null);
+    setSavingIds((prev) => new Set(prev).add(assignmentId));
+    const result = await updateAssignmentAction(assignmentId, { preferred_venue_id: venueId });
+    setSavingIds((prev) => { const n = new Set(prev); n.delete(assignmentId); return n; });
+    if (!result.success) {
+      setToast({ message: result.message || "Failed to update preferred room.", type: "error" });
+    }
+  }
 
   // Dept chips: DB programs + any orphaned tags in teacher data
   const deptCodes = useMemo(() => {
@@ -352,6 +489,8 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
                     <th>Year / Sem</th>
                     <th>Department</th>
                     <th style={{ textAlign: "center" }}>Units</th>
+                    <th>Max Sections</th>
+                    <th>Preferred Room</th>
                     <th style={{ textAlign: "right" }}>Actions</th>
                   </tr>
                 </thead>
@@ -360,6 +499,8 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
                     const subj = subjectMap[a.subject_id];
                     if (!subj) return null;
                     const dept = programMap[subj.program_id] ?? "—";
+                    const isSaving = savingIds.has(a.id);
+                    const preferredVenue = a.preferred_venue_id ? venueMap[a.preferred_venue_id] : null;
                     return (
                       <tr key={a.id}>
                         <td>
@@ -378,6 +519,34 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
                         </td>
                         <td style={{ textAlign: "center" }}>
                           <span className={styles.unitsBadge}>{subj.credit_units}</span>
+                        </td>
+                        <td>
+                          <div className={styles.quotaCell}>
+                            <input
+                              key={`ms-${a.id}-${a.max_sections ?? "none"}`}
+                              type="number"
+                              min={1}
+                              className={styles.quotaInput}
+                              defaultValue={a.max_sections ?? ""}
+                              placeholder="Any"
+                              disabled={isSaving}
+                              onBlur={(e) => handleQuotaBlur(a, e.target.value)}
+                              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                              title="How many sections of this subject this teacher should teach — a soft cap, the engine can exceed it rather than leave a section unscheduled"
+                            />
+                            {isSaving ? <span className={styles.quotaSaving}>Saving…</span> : renderCoverageBadge(a.subject_id)}
+                          </div>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className={`${styles.roomBtn} ${!preferredVenue ? styles.roomBtnEmpty : ""}`}
+                            onClick={(e) => openRoomPopover(a, subj, e)}
+                            disabled={isSaving}
+                            title={preferredVenue ? `${preferredVenue.name} — tried first, falls back automatically if busy` : "No preference — click to set one"}
+                          >
+                            {preferredVenue ? preferredVenue.name : "Any room"}
+                          </button>
                         </td>
                         <td style={{ textAlign: "right" }}>
                           <button
@@ -420,6 +589,14 @@ export default function AssignmentList({ terms, teachers, assignments, subjects,
               }}
             />
           )}
+
+          <PreferredRoomPopover
+            state={roomPopover}
+            venues={venues}
+            onSelect={(venue) => saveRoomPreference(venue.id)}
+            onClear={() => saveRoomPreference(null)}
+            onClose={() => setRoomPopover(null)}
+          />
         </>
       ) : (
         <>

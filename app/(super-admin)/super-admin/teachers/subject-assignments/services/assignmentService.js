@@ -23,7 +23,32 @@ export async function getTeachersSimple() {
 export async function getAllAssignments() {
   const { data, error } = await supabaseAdmin
     .from("teacher_subject_assignments")
-    .select("id, teacher_id, subject_id, term_id, program_id");
+    .select("id, teacher_id, subject_id, term_id, program_id, max_sections, preferred_venue_id");
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+// Sections for this term — used to compute how many sections actually need
+// a given subject, for the "N of M sections covered" quota badge.
+export async function getSectionsForCoverage(termId) {
+  if (!termId) return [];
+  const { data, error } = await supabaseAdmin
+    .from("sections")
+    .select("id, section_code, curriculum_version_id, year_level, semester, is_active")
+    .eq("term_id", termId)
+    .eq("is_active", true);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+// Active venues for the Preferred Room picker — filtered client-side per
+// subject's required_venue_type/subtype, same as the engine does.
+export async function getVenuesForRoomPicker() {
+  const { data, error } = await supabaseAdmin
+    .from("venues")
+    .select("id, name, venue_type, venue_subtype, is_active, lecture_fallback_enabled")
+    .eq("is_active", true)
+    .order("name");
   if (error) throw new Error(error.message);
   return data ?? [];
 }
@@ -101,6 +126,39 @@ export async function deleteAssignment(id) {
     .from("teacher_subject_assignments")
     .delete()
     .eq("id", id);
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}
+
+// Optional per-assignment preferences — both nullable, both default to "no
+// preference" (today's behavior). max_sections is a soft cap the engine
+// prefers but can exceed rather than leave a subject unscheduled;
+// preferred_venue_id is a room the engine tries first, falling back to the
+// normal search if it's busy or doesn't match the subject's venue type.
+export async function updateAssignment(id, { max_sections, preferred_venue_id } = {}) {
+  // Partial update — only touches fields explicitly passed (undefined = leave
+  // alone), so setting one field never silently clears the other. Pass
+  // `null` explicitly to clear a field.
+  const patch = {};
+
+  if (max_sections !== undefined) {
+    if (max_sections !== null && (!Number.isFinite(max_sections) || max_sections <= 0)) {
+      return { success: false, message: "Max sections must be a positive number." };
+    }
+    patch.max_sections = max_sections;
+  }
+
+  if (preferred_venue_id !== undefined) {
+    patch.preferred_venue_id = preferred_venue_id;
+  }
+
+  if (Object.keys(patch).length === 0) return { success: true };
+
+  const { error } = await supabaseAdmin
+    .from("teacher_subject_assignments")
+    .update(patch)
+    .eq("id", id);
+
   if (error) return { success: false, message: error.message };
   return { success: true };
 }
