@@ -10,6 +10,15 @@ function timeOverlap(s1, e1, s2, e2) {
   return toMins(s1) < toMins(e2) && toMins(s2) < toMins(e1);
 }
 
+// Excludes 0, 1, or many ids from a schedule_entries query — used everywhere
+// a candidate/availability check must ignore a subject's own row(s), e.g. a
+// pool part's still-physically-present-but-pending-deletion source rows.
+function excludeIdsFromQuery(query, excludeIds) {
+  if (excludeIds.length === 1) return query.neq("id", excludeIds[0]);
+  if (excludeIds.length > 1)  return query.not("id", "in", `(${excludeIds.join(",")})`);
+  return query;
+}
+
 function addMins(timeStr, mins) {
   const total = toMins(timeStr) + mins;
   const h = Math.floor(total / 60);
@@ -238,26 +247,30 @@ export async function deleteSchedulesByScope({ termId, scope, programId, section
 
 // ── Drag & Drop server actions ────────────────────────────────────────────────
 
-export async function checkDropConflicts({ entryId, termId, newDayOfWeek, newStartTime, newEndTime }) {
-  // Load the moved entry's teacher, venue, section
-  const { data: movedEntry, error: meErr } = await supabaseAdmin
-    .from("schedule_entries")
-    .select("id, teacher_id, venue_id, section_id, subject_id, subjects!subject_id(subject_type)")
-    .eq("id", entryId)
-    .single();
-  if (meErr) throw meErr;
+// Shared by checkDropConflicts (existing entry, looked up by id) and
+// checkNewEntryConflicts (a not-yet-saved entry, e.g. a pool part being
+// placed) — takes the candidate's identity directly instead of looking it
+// up, and excludes a list of entry ids rather than just one (a split pair
+// being placed needs to exclude both original rows, not just one).
+async function computeConflictsForCandidate({
+  termId, teacherId, venueId, sectionId, subjectType, excludeEntryIds,
+  newDayOfWeek, newStartTime, newEndTime,
+}) {
+  const excludeIds = excludeEntryIds ?? [];
 
   // Build OR filter: candidates sharing teacher, venue, or section
-  const orParts = [`section_id.eq.${movedEntry.section_id}`];
-  if (movedEntry.teacher_id) orParts.push(`teacher_id.eq.${movedEntry.teacher_id}`);
-  if (movedEntry.venue_id)   orParts.push(`venue_id.eq.${movedEntry.venue_id}`);
+  const orParts = [`section_id.eq.${sectionId}`];
+  if (teacherId) orParts.push(`teacher_id.eq.${teacherId}`);
+  if (venueId)   orParts.push(`venue_id.eq.${venueId}`);
 
-  const { data: candidates, error: cErr } = await supabaseAdmin
+  let candidatesQuery = supabaseAdmin
     .from("schedule_entries")
     .select("id, day_of_week, start_time, end_time, teacher_id, venue_id, section_id, subjects!subject_id(subject_type, title)")
     .eq("term_id", termId)
-    .neq("id", entryId)
     .or(orParts.join(","));
+  candidatesQuery = excludeIdsFromQuery(candidatesQuery, excludeIds);
+
+  const { data: candidates, error: cErr } = await candidatesQuery;
   if (cErr) throw cErr;
 
   const conflicts = [];
@@ -265,36 +278,34 @@ export async function checkDropConflicts({ entryId, termId, newDayOfWeek, newSta
     if (c.day_of_week !== newDayOfWeek) continue;
     if (!timeOverlap(newStartTime, newEndTime, c.start_time, c.end_time)) continue;
 
-    if (movedEntry.teacher_id && c.teacher_id === movedEntry.teacher_id) {
+    if (teacherId && c.teacher_id === teacherId) {
       conflicts.push({ type: "teacher_overlap", severity: 1, description: "Teacher already has a class at this time slot" });
     }
-    if (
-      movedEntry.venue_id &&
-      c.venue_id === movedEntry.venue_id &&
-      movedEntry.subjects?.subject_type !== "ojt"
-    ) {
+    if (venueId && c.venue_id === venueId && subjectType !== "ojt") {
       conflicts.push({ type: "room_overlap", severity: 2, description: "Room is already booked at this time slot" });
     }
-    if (c.section_id === movedEntry.section_id) {
+    if (c.section_id === sectionId) {
       conflicts.push({ type: "section_overlap", severity: 1, description: "Section already has a class at this time slot" });
     }
   }
 
   // Teacher availability + max teaching days checks
-  if (movedEntry.teacher_id) {
+  if (teacherId) {
+    let teacherDaysQuery = supabaseAdmin
+      .from("schedule_entries")
+      .select("day_of_week")
+      .eq("term_id", termId)
+      .eq("teacher_id", teacherId);
+    teacherDaysQuery = excludeIdsFromQuery(teacherDaysQuery, excludeIds);
+
     const [teacherRes, teacherAvailRes, teacherDaysRes] = await Promise.all([
-      supabaseAdmin.from("teachers").select("max_teaching_days").eq("id", movedEntry.teacher_id).single(),
+      supabaseAdmin.from("teachers").select("max_teaching_days").eq("id", teacherId).single(),
       supabaseAdmin
         .from("teacher_availability")
         .select("day_of_week, start_time, end_time")
-        .eq("teacher_id", movedEntry.teacher_id)
+        .eq("teacher_id", teacherId)
         .eq("term_id", termId),
-      supabaseAdmin
-        .from("schedule_entries")
-        .select("day_of_week")
-        .eq("term_id", termId)
-        .eq("teacher_id", movedEntry.teacher_id)
-        .neq("id", entryId),
+      teacherDaysQuery,
     ]);
 
     const maxTeachingDays = teacherRes.data?.max_teaching_days ?? 6;
@@ -332,10 +343,137 @@ export async function checkDropConflicts({ entryId, termId, newDayOfWeek, newSta
   return conflicts.filter((c, i, arr) => arr.findIndex(x => x.type === c.type) === i);
 }
 
+export async function checkDropConflicts({ entryId, termId, newDayOfWeek, newStartTime, newEndTime }) {
+  // Load the moved entry's teacher, venue, section
+  const { data: movedEntry, error: meErr } = await supabaseAdmin
+    .from("schedule_entries")
+    .select("id, teacher_id, venue_id, section_id, subject_id, subjects!subject_id(subject_type)")
+    .eq("id", entryId)
+    .single();
+  if (meErr) throw meErr;
+
+  return computeConflictsForCandidate({
+    termId,
+    teacherId:   movedEntry.teacher_id,
+    venueId:     movedEntry.venue_id,
+    sectionId:   movedEntry.section_id,
+    subjectType: movedEntry.subjects?.subject_type,
+    excludeEntryIds: [entryId],
+    newDayOfWeek, newStartTime, newEndTime,
+  });
+}
+
+// Same conflict check, for a candidate placement that has no existing
+// schedule_entries row yet (e.g. a pool part being placed for the first
+// time). excludeEntryIds lets a split-pair placement exclude both of the
+// original (not-yet-deleted, not-yet-saved) sibling rows so they don't
+// register as false self-conflicts.
+export async function checkNewEntryConflicts({
+  termId, teacherId, venueId, sectionId, subjectType, excludeEntryIds,
+  dayOfWeek, startTime, endTime,
+}) {
+  return computeConflictsForCandidate({
+    termId, teacherId, venueId, sectionId, subjectType,
+    excludeEntryIds: excludeEntryIds ?? [],
+    newDayOfWeek: dayOfWeek, newStartTime: startTime, newEndTime: endTime,
+  });
+}
+
 export async function batchSaveEntryMoves({ termId, moves }) {
-  // moves = [{ entryId, dayOfWeek, startTime, endTime, hasConflict, conflicts[], venueId? }]
+  // moves = [{ type: "move"|"unschedule"|"place", ... }] — type defaults to
+  // "move" (existing entry repositioned) for callers that don't set it.
+  // "unschedule": { entryIds } — delete these rows entirely (pool pull).
+  // "place": { sectionId, subjectId, teacherId, venueId, dayOfWeek, startTime,
+  //   endTime, sessionType, hasConflict, conflicts } — insert a brand-new row
+  //   (pool part placed onto the grid for the first time).
+
+  // Pre-resolve program_id/curriculum_version_id for any "place" moves' —
+  // the client never has curriculum_version_id (manageService's sections
+  // select doesn't include it), so it's looked up here instead of trusted
+  // from the client.
+  const placeSectionIds = [...new Set(
+    moves.filter(m => (m.type ?? "move") === "place").map(m => m.sectionId)
+  )];
+  let sectionContextById = new Map();
+  if (placeSectionIds.length > 0) {
+    const { data: sectionRows, error: secErr } = await supabaseAdmin
+      .from("sections")
+      .select("id, program_id, curriculum_version_id")
+      .in("id", placeSectionIds);
+    if (secErr) throw secErr;
+    sectionContextById = new Map((sectionRows ?? []).map(s => [s.id, s]));
+  }
+
   for (const move of moves) {
-    // 1. Update entry position
+    const type = move.type ?? "move";
+
+    if (type === "unschedule") {
+      const entryIds = move.entryIds ?? [];
+      if (entryIds.length === 0) continue;
+
+      const { error: delConflictErr } = await supabaseAdmin
+        .from("schedule_conflicts")
+        .delete()
+        .eq("term_id", termId)
+        .in("schedule_entry_id", entryIds);
+      if (delConflictErr) throw delConflictErr;
+
+      const { error: delEntryErr } = await supabaseAdmin
+        .from("schedule_entries")
+        .delete()
+        .eq("term_id", termId)
+        .in("id", entryIds);
+      if (delEntryErr) throw delEntryErr;
+
+      continue;
+    }
+
+    if (type === "place") {
+      const sectionCtx = sectionContextById.get(move.sectionId);
+      if (!sectionCtx) throw new Error("Section not found for placed entry.");
+
+      const { data: inserted, error: insEntryErr } = await supabaseAdmin
+        .from("schedule_entries")
+        .insert({
+          term_id:               termId,
+          program_id:            sectionCtx.program_id,
+          curriculum_version_id: sectionCtx.curriculum_version_id,
+          section_id:            move.sectionId,
+          subject_id:            move.subjectId,
+          teacher_id:            move.teacherId ?? null,
+          venue_id:              move.venueId ?? null,
+          day_of_week:           move.dayOfWeek,
+          start_time:            move.startTime,
+          end_time:              move.endTime,
+          session_type:          move.sessionType ?? null,
+          schedule_status:       "draft",
+          is_manual:             true,
+          conflict_flag:         move.hasConflict === true,
+        })
+        .select("id")
+        .single();
+      if (insEntryErr) throw insEntryErr;
+
+      if (move.hasConflict && move.conflicts?.length > 0) {
+        const rows = move.conflicts.map(c => ({
+          term_id:           termId,
+          schedule_entry_id: inserted.id,
+          conflict_type:     c.type,
+          severity:          c.severity,
+          description:       c.description,
+          is_resolved:       false,
+          metadata:          { source: "manual_pool_placement" },
+        }));
+        const { error: insConflictErr } = await supabaseAdmin
+          .from("schedule_conflicts")
+          .insert(rows);
+        if (insConflictErr) throw insConflictErr;
+      }
+
+      continue;
+    }
+
+    // type === "move" — existing entry repositioned
     const upd = {
       day_of_week:   move.dayOfWeek,
       start_time:    move.startTime,
@@ -353,8 +491,8 @@ export async function batchSaveEntryMoves({ termId, moves }) {
       .eq("term_id", termId);
     if (updErr) throw updErr;
 
-    // 2. Delete old schedule_conflicts rows tied to this entry
-    //    (position changed — previous conflicts no longer apply)
+    // Delete old schedule_conflicts rows tied to this entry
+    // (position changed — previous conflicts no longer apply)
     const { error: delErr } = await supabaseAdmin
       .from("schedule_conflicts")
       .delete()
@@ -362,8 +500,8 @@ export async function batchSaveEntryMoves({ termId, moves }) {
       .eq("schedule_entry_id", move.entryId);
     if (delErr) throw delErr;
 
-    // 3. If admin overrode a conflict, insert fresh rows so the
-    //    Conflicts page shows them and admin can mark them resolved
+    // If admin overrode a conflict, insert fresh rows so the
+    // Conflicts page shows them and admin can mark them resolved
     if (move.hasConflict && move.conflicts?.length > 0) {
       const rows = move.conflicts.map(c => ({
         term_id:           termId,
@@ -389,12 +527,17 @@ export async function batchSaveEntryMoves({ termId, moves }) {
 //         "conflict-teacher" | "conflict-section" |
 //         "conflict-teacher-unavail" | "conflict-teacher-maxday" | "overflow"
 export async function getEntryAvailabilityMap({
-  termId, entryId, teacherId, venueId, sectionId,
+  termId, entryId, excludeEntryIds, teacherId, venueId, sectionId,
   subjectType, sessionType, programCode, deliveryPattern, durationMinutes,
 }) {
-  const durMins       = durationMinutes ?? 30;
-  const GRID_START    = 3;
-  const MAX_MINS      = 17 * 60 + 30;
+  const durMins    = durationMinutes ?? 30;
+  const GRID_START = 3;
+  const MAX_MINS   = 17 * 60 + 30;
+  // For a pool part, entryId is a synthetic id that matches no real row —
+  // excludeEntryIds carries the pool item's actual (still physically
+  // present, pending-deletion) source rows instead, so the guide doesn't
+  // show the teacher's own about-to-be-replaced session as a conflict.
+  const excludeIds = excludeEntryIds ?? (entryId ? [entryId] : []);
 
   function minsToTimeStr(m) {
     return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -404,13 +547,23 @@ export async function getEntryAvailabilityMap({
   if (teacherId) orParts.push(`teacher_id.eq.${teacherId}`);
   if (venueId)   orParts.push(`venue_id.eq.${venueId}`);
 
+  let competingQuery = supabaseAdmin
+    .from("schedule_entries")
+    .select("day_of_week, start_time, end_time, teacher_id, venue_id, section_id")
+    .eq("term_id", termId)
+    .or(orParts.join(","));
+  competingQuery = excludeIdsFromQuery(competingQuery, excludeIds);
+
+  // All venue bookings for the term — needed to check if ANY alternate room
+  // is free, not just whether the current one is busy.
+  let allBookingsQuery = supabaseAdmin
+    .from("schedule_entries")
+    .select("day_of_week, start_time, end_time, venue_id")
+    .eq("term_id", termId);
+  allBookingsQuery = excludeIdsFromQuery(allBookingsQuery, excludeIds);
+
   const [competingRes, teacherRes, teacherAvailRes, allBookingsRes, venuesRes] = await Promise.all([
-    supabaseAdmin
-      .from("schedule_entries")
-      .select("day_of_week, start_time, end_time, teacher_id, venue_id, section_id")
-      .eq("term_id", termId)
-      .neq("id", entryId)
-      .or(orParts.join(",")),
+    competingQuery,
     teacherId
       ? supabaseAdmin.from("teachers").select("max_teaching_days").eq("id", teacherId).single()
       : { data: null },
@@ -421,13 +574,7 @@ export async function getEntryAvailabilityMap({
           .eq("teacher_id", teacherId)
           .eq("term_id", termId)
       : { data: [] },
-    // All venue bookings for the term — needed to check if ANY alternate room
-    // is free, not just whether the current one is busy.
-    supabaseAdmin
-      .from("schedule_entries")
-      .select("day_of_week, start_time, end_time, venue_id")
-      .eq("term_id", termId)
-      .neq("id", entryId),
+    allBookingsQuery,
     supabaseAdmin
       .from("venues")
       .select("id, name, venue_type, venue_subtype, capacity")
@@ -621,23 +768,31 @@ export async function getAvailableVenues({
   startTime,
   endTime,
   excludeEntryId,
+  excludeEntryIds,
   subjectType,
   sessionType,
   programCode,
   deliveryPattern,
 }) {
+  // Same pool-part situation as getEntryAvailabilityMap: a not-yet-saved
+  // pool part's own source rows are still physically present and must be
+  // excluded, not just its synthetic id.
+  const excludeIds = excludeEntryIds ?? (excludeEntryId ? [excludeEntryId] : []);
+
+  let busyQuery = supabaseAdmin
+    .from("schedule_entries")
+    .select("venue_id, start_time, end_time")
+    .eq("term_id", termId)
+    .eq("day_of_week", dayOfWeek);
+  busyQuery = excludeIdsFromQuery(busyQuery, excludeIds);
+
   const [venuesRes, busyRes] = await Promise.all([
     supabaseAdmin
       .from("venues")
       .select("id, name, venue_type, venue_subtype, capacity")
       .eq("is_active", true)
       .order("name"),
-    supabaseAdmin
-      .from("schedule_entries")
-      .select("venue_id, start_time, end_time")
-      .eq("term_id", termId)
-      .eq("day_of_week", dayOfWeek)
-      .neq("id", excludeEntryId),
+    busyQuery,
   ]);
   if (venuesRes.error) throw venuesRes.error;
   if (busyRes.error)   throw busyRes.error;

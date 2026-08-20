@@ -13,6 +13,7 @@ import {
   getSubjectsForSection,
   deleteSchedulesByScope,
   checkDropConflicts,
+  checkNewEntryConflicts,
   batchSaveEntryMoves,
   getEntryAvailabilityMap,
   getAvailableVenues,
@@ -142,8 +143,16 @@ export default function ManagePanel({
   const [roomChangeToast, setRoomChangeToast] = useState(null);
   const toastTimerRef = useRef(null);
 
-  // Cleanup toast timer on unmount
-  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+  // Unscheduled pool (drag-out of the table) — lecture_only subjects only
+  const [pooledSubjects, setPooledSubjects] = useState([]);
+  const [poolToast,      setPoolToast]      = useState(null); // { message }
+  const poolToastTimerRef = useRef(null);
+
+  // Cleanup toast timers on unmount
+  useEffect(() => () => {
+    clearTimeout(toastTimerRef.current);
+    clearTimeout(poolToastTimerRef.current);
+  }, []);
 
   // Delete modal
   const [deleteScope,     setDeleteScope]     = useState("single_section");
@@ -162,6 +171,14 @@ export default function ManagePanel({
   const hasSubjects      = subjects.length > 0;
   const selectedProgram  = programs.find(p => p.id === deleteProgramId) ?? null;
 
+  // pooledSubjects holds items for every section visited this session (each
+  // tagged with sectionId) — nothing about a pooled-but-not-yet-replaced
+  // item is ever persisted until it's placed back and saved, so switching
+  // sections must only change what's *displayed*, never drop the array
+  // itself, or an unschedule-then-save-then-switch-away loses the subject
+  // with no way back.
+  const visiblePooledSubjects = pooledSubjects.filter(item => item.sectionId === selectedSectionId);
+
   // ── Section change ──────────────────────────────────────────────────────────
   function handleSectionChange(id) {
     // Discard pending changes when switching sections
@@ -174,7 +191,9 @@ export default function ManagePanel({
     setDeleteError(null);
     setDragAvailability(null);
     setRoomChangeToast(null);
+    setPoolToast(null);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    if (poolToastTimerRef.current) clearTimeout(poolToastTimerRef.current);
     if (!id) {
       setEntries([]);
       setSavedEntries([]);
@@ -215,9 +234,18 @@ export default function ManagePanel({
     setDragAvailability(null);
     if (!activeTerm?.id || !entry) return;
     try {
+      // A pool part has no real DB row of its own (entry.id is synthetic) —
+      // exclude its pool item's actual source rows instead, which are still
+      // physically present (pending deletion) until the next Save. Without
+      // this the guide sees the teacher's own about-to-be-replaced session
+      // and shows red, even at that session's own original slot.
+      const excludeEntryIds = entry._isPoolPart
+        ? (pooledSubjects.find(item => item.poolItemId === entry._poolItemId)?.sourceEntryIds ?? [])
+        : [entry.id];
       const map = await getEntryAvailabilityMap({
         termId:          activeTerm.id,
         entryId:         entry.id,
+        excludeEntryIds,
         teacherId:       entry.teacher_id,
         venueId:         entry.venue_id,
         sectionId:       entry.section_id,
@@ -243,8 +271,21 @@ export default function ManagePanel({
     toastTimerRef.current = setTimeout(() => setRoomChangeToast(null), 3800);
   }
 
+  function showPoolToast(message) {
+    if (poolToastTimerRef.current) clearTimeout(poolToastTimerRef.current);
+    setPoolToast({ message });
+    poolToastTimerRef.current = setTimeout(() => setPoolToast(null), 3200);
+  }
+
   // ── Drag & drop handler ─────────────────────────────────────────────────────
   async function handleDrop({ entry, newDayOfWeek, newStartTime, newEndTime }) {
+    // A placed-but-unsaved pool part re-dragged to a different cell — it has
+    // no DB row yet, so this goes through the same insert-shaped path as a
+    // fresh placement, not the update-shaped checkDropConflicts path below.
+    if (entry._isPoolPart) {
+      return handlePoolPlace({ part: entry, newDayOfWeek, newStartTime, newEndTime });
+    }
+
     if (!activeTerm?.id) return;
 
     const newDurMins          = toMins(newEndTime) - toMins(newStartTime);
@@ -327,7 +368,7 @@ export default function ManagePanel({
       if (conflicts.length === 0) {
         addPendingChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime, hasConflict: false });
       } else {
-        setConflictDialog({ entryId: entry.id, originalEntry: entry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose: false, originalHadConflict, existingPending });
+        setConflictDialog({ kind: "move", entryId: entry.id, originalEntry: entry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose: false, originalHadConflict, existingPending });
       }
     } catch {
       setEntries(prev => prev.map(e => e.id === entry.id ? entry : e));
@@ -335,9 +376,18 @@ export default function ManagePanel({
     }
   }
 
+  // "unschedule" changes carry entryIds (plural); "move"/"place" carry a
+  // single entryId — dedup by whichever id(s) a change touches so e.g. a
+  // block dragged then pooled in the same session doesn't leave a stale
+  // "move" queued alongside its "unschedule".
   function addPendingChange(change) {
+    const usesEntryIds = (t) => t === "unschedule" || t === "reopen";
+    const changeIds = usesEntryIds(change.type) ? change.entryIds : [change.entryId];
     setPendingChanges(prev => {
-      const filtered = prev.filter(p => p.entryId !== change.entryId);
+      const filtered = prev.filter(p => {
+        const pIds = usesEntryIds(p.type) ? p.entryIds : [p.entryId];
+        return !pIds.some(id => changeIds.includes(id));
+      });
       return [...filtered, change];
     });
   }
@@ -348,7 +398,37 @@ export default function ManagePanel({
     setConflictDialog(null);
     if (!d) return;
     const hasConflict = d.conflicts?.length > 0;
-    // Mark the entry with conflict_flag in the optimistic state so the red dot shows immediately
+
+    if (d.kind === "place") {
+      if (hasConflict) {
+        setEntries(prev => prev.map(e => e.id === d.entryId ? { ...e, conflict_flag: true } : e));
+      }
+      addPendingChange({
+        type:        "place",
+        entryId:     d.entryId,
+        poolItemId:  d.poolItemId,
+        sectionId:   d.sectionId,
+        subjectId:   d.subjectId,
+        teacherId:   d.teacherId,
+        venueId:     d.venueId,
+        dayOfWeek:   d.newDayOfWeek,
+        startTime:   d.newStartTime,
+        endTime:     d.newEndTime,
+        sessionType: d.sessionType,
+        conflicts:   d.conflicts,
+        hasConflict,
+      });
+      // NOT removed here — this placement is still only pending, not saved.
+      // Removing a pool item once all its parts are *optimistically* placed
+      // (rather than once they're actually persisted) loses the item for
+      // good if the admin Discards before Saving: nothing was ever in the
+      // DB to revert to, so there'd be no way back to it. handleSaveAll
+      // removes fully-placed items only after a real, successful save.
+      return;
+    }
+
+    // kind === "move" — mark the entry with conflict_flag in the optimistic
+    // state so the red dot shows immediately
     if (hasConflict) {
       setEntries(prev => prev.map(e =>
         e.id === d.entryId ? { ...e, conflict_flag: true } : e
@@ -361,7 +441,16 @@ export default function ManagePanel({
     const d = conflictDialog;
     setConflictDialog(null);
     if (!d) return;
-    // Revert the optimistic update to the entry's state before this drag
+
+    if (d.kind === "place") {
+      // Never had a DB row — just drop the optimistic entry and re-mark
+      // the pool part as unplaced.
+      setEntries(prev => prev.filter(e => e.id !== d.entryId));
+      markPoolPartPlaced(d.poolItemId, d.entryId, false);
+      return;
+    }
+
+    // kind === "move" — revert the optimistic update to the entry's state before this drag
     setEntries(prev => prev.map(e => e.id === d.entryId ? d.originalEntry : e));
     // Restore or remove the pending change:
     // - If a clean pending change existed BEFORE this drag, put it back
@@ -373,6 +462,257 @@ export default function ManagePanel({
       ]);
     } else {
       setPendingChanges(prev => prev.filter(p => p.entryId !== d.entryId));
+    }
+  }
+
+  // ── Unscheduled pool handlers ───────────────────────────────────────────────
+
+  function markPoolPartPlaced(poolItemId, partId, placed) {
+    setPooledSubjects(prev => prev.map(item =>
+      item.poolItemId === poolItemId
+        ? { ...item, parts: item.parts.map(p => p.partId === partId ? { ...p, placed } : p) }
+        : item
+    ));
+  }
+
+  function handleInvalidPoolDrop() {
+    showPoolToast("Only Lecture-Only subjects can be unscheduled this way.");
+  }
+
+  function handleTogglePoolPattern(poolItemId, nextPattern) {
+    setPooledSubjects(prev => prev.map(item => {
+      if (item.poolItemId !== poolItemId) return item;
+      if (item.pattern === nextPattern) return item;
+      if (item.parts.some(p => p.placed)) return item; // guarded in the UI too
+      const parts = nextPattern === "split"
+        ? [
+            { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 90, placed: false },
+            { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 90, placed: false },
+          ]
+        : [
+            { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 180, placed: false },
+          ];
+      return { ...item, pattern: nextPattern, parts };
+    }));
+  }
+
+  // Dragging a block out of the grid: either a genuine DB-backed entry being
+  // unscheduled for the first time (pulls its split sibling along, if any),
+  // or a re-drag of a pool part that was placed earlier this session but
+  // never saved (nothing to delete server-side — just goes back to unplaced).
+  function handleDropToPool(entry) {
+    if (entry._isPoolPart) {
+      setEntries(prev => prev.filter(e => e.id !== entry.id));
+      markPoolPartPlaced(entry._poolItemId, entry.id, false);
+      setPendingChanges(prev => prev.filter(p => p.entryId !== entry.id));
+      return;
+    }
+
+    // A pool part that was placed, saved (a save refresh replaces its
+    // synthetic id with a real DB id and drops all the _isPoolPart/
+    // _poolItemId markers, so the branch above no longer recognizes it),
+    // then dragged out again — this must re-merge into its existing pool
+    // item (whichever part is currently marked placed), not spawn a
+    // duplicate card for the same subject.
+    const existingPoolItem = pooledSubjects.find(item =>
+      item.sectionId === entry.section_id && item.subject?.id === entry.subject_id
+    );
+    const reopenedPart = existingPoolItem?.parts.find(p => p.placed);
+    if (existingPoolItem && reopenedPart) {
+      setEntries(prev => prev.filter(e => e.id !== entry.id));
+      setPooledSubjects(prev => prev.map(item =>
+        item.poolItemId === existingPoolItem.poolItemId
+          ? {
+              ...item,
+              sourceEntryIds: [...new Set([...item.sourceEntryIds, entry.id])],
+              parts: item.parts.map(p => p.partId === reopenedPart.partId ? { ...p, placed: false } : p),
+            }
+          : item
+      ));
+      // "reopen", not "unschedule" — this deletes a real row on Save just
+      // like an unschedule does, but on Discard it must only put THIS part
+      // back to placed:true, not delete the whole pool item (which may
+      // still be legitimately tracking an unrelated, never-placed sibling
+      // part that has nothing to do with this action).
+      addPendingChange({
+        type:       "reopen",
+        entryIds:   [entry.id],
+        poolItemId: existingPoolItem.poolItemId,
+        partId:     reopenedPart.partId,
+      });
+      return;
+    }
+
+    const siblings       = entries.filter(e => e.subject_id === entry.subject_id);
+    const sourceEntryIds = siblings.map(e => e.id);
+    const pattern         = siblings.length >= 2 ? "split" : "single_day";
+
+    setEntries(prev => prev.filter(e => !sourceEntryIds.includes(e.id)));
+
+    const parts = pattern === "split"
+      ? [
+          { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 90, placed: false },
+          { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 90, placed: false },
+        ]
+      : [
+          { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 180, placed: false },
+        ];
+
+    const poolItemId = crypto.randomUUID();
+    setPooledSubjects(prev => [...prev, {
+      poolItemId,
+      subject:    entry.subjects,
+      sectionId:  entry.section_id,
+      teacherId:  entry.teacher_id,
+      teacher:    entry.teachers,
+      venueId:    entry.venue_id,
+      venue:      entry.venues,
+      pattern,
+      sourceEntryIds,
+      parts,
+    }]);
+
+    // poolItemId lets handleDiscardAll tell "still pending, not yet saved"
+    // pool items (which it should undo) apart from ones a previous save
+    // already committed (which it must leave alone).
+    addPendingChange({ type: "unschedule", entryIds: sourceEntryIds, poolItemId });
+
+    if (siblings.length >= 2) {
+      showPoolToast(`Pulled both sessions of ${entry.subjects?.subject_code ?? "this subject"} into the pool.`);
+    }
+  }
+
+  // Placing a pool part onto the grid — mirrors handleDrop, but the entry
+  // doesn't exist in the DB yet (checkNewEntryConflicts + an insert-shaped
+  // pending change, instead of checkDropConflicts + an update).
+  async function handlePoolPlace({ part, newDayOfWeek, newStartTime, newEndTime }) {
+    if (!activeTerm?.id) return;
+    const poolItemId = part._poolItemId;
+    const poolItem    = pooledSubjects.find(item => item.poolItemId === poolItemId);
+    if (!poolItem) return;
+
+    const newDurMins  = toMins(newEndTime) - toMins(newStartTime);
+    const syntheticId = part.id;
+
+    const optimisticEntry = {
+      ...part,
+      day_of_week:      newDayOfWeek,
+      start_time:        newStartTime,
+      end_time:          newEndTime,
+      duration_minutes: newDurMins,
+    };
+    // Handles both a fresh placement from the pool AND a re-drag of an
+    // already-placed-but-unsaved part to a different cell (same code path,
+    // routed here from handleDrop below) — replace if already present.
+    setEntries(prev => prev.some(e => e.id === syntheticId)
+      ? prev.map(e => e.id === syntheticId ? optimisticEntry : e)
+      : [...prev, optimisticEntry]);
+    markPoolPartPlaced(poolItemId, syntheticId, true);
+
+    try {
+      const conflicts = await checkNewEntryConflicts({
+        termId:          activeTerm.id,
+        teacherId:       part.teacher_id,
+        venueId:         part.venue_id,
+        sectionId:       part.section_id,
+        subjectType:     part.subjects?.subject_type,
+        excludeEntryIds: poolItem.sourceEntryIds,
+        dayOfWeek:       newDayOfWeek,
+        startTime:       newStartTime,
+        endTime:         newEndTime,
+      });
+
+      const maxSeverity = conflicts.length > 0
+        ? Math.min(...conflicts.map(c => c.severity))
+        : 999;
+
+      const hasOnlyRoomConflict =
+        conflicts.length > 0 &&
+        conflicts.every(c => c.type === "room_overlap") &&
+        maxSeverity === 2;
+
+      if (hasOnlyRoomConflict && part.venue_id) {
+        const programCode = selectedSection?.programs?.code ?? "";
+        try {
+          const venues = await getAvailableVenues({
+            termId:          activeTerm.id,
+            dayOfWeek:       newDayOfWeek,
+            startTime:       newStartTime,
+            endTime:         newEndTime,
+            excludeEntryIds: poolItem.sourceEntryIds,
+            subjectType:     part.subjects?.subject_type ?? "",
+            sessionType:     part.session_type ?? "",
+            deliveryPattern: part.subjects?.delivery_pattern ?? "",
+            programCode,
+          });
+          const freeVenue = venues.find(v => v.isAvailable && v.id !== part.venue_id);
+
+          if (freeVenue) {
+            setEntries(prev => prev.map(e =>
+              e.id === syntheticId
+                ? { ...e, venue_id: freeVenue.id, venues: { id: freeVenue.id, name: freeVenue.name, venue_type: freeVenue.venue_type } }
+                : e
+            ));
+            addPendingChange({
+              type:        "place",
+              entryId:     syntheticId,
+              poolItemId,
+              sectionId:   part.section_id,
+              subjectId:   part.subject_id,
+              teacherId:   part.teacher_id,
+              venueId:     freeVenue.id,
+              dayOfWeek:   newDayOfWeek,
+              startTime:   newStartTime,
+              endTime:     newEndTime,
+              sessionType: part.session_type,
+              hasConflict: false,
+            });
+            // Not removed here — only pending, not saved yet (see note above).
+            showRoomChangeToast(part.venues?.name ?? "Previous room", freeVenue.name);
+            return;
+          }
+        } catch {
+          // Venue fetch failed → fall through to conflict dialog
+        }
+      }
+
+      if (conflicts.length === 0) {
+        addPendingChange({
+          type:        "place",
+          entryId:     syntheticId,
+          poolItemId,
+          sectionId:   part.section_id,
+          subjectId:   part.subject_id,
+          teacherId:   part.teacher_id,
+          venueId:     part.venue_id,
+          dayOfWeek:   newDayOfWeek,
+          startTime:   newStartTime,
+          endTime:     newEndTime,
+          sessionType: part.session_type,
+          hasConflict: false,
+        });
+        // Not removed here — only pending, not saved yet (see note above).
+      } else {
+        setConflictDialog({
+          kind:        "place",
+          entryId:     syntheticId,
+          poolItemId,
+          sectionId:   part.section_id,
+          subjectId:   part.subject_id,
+          teacherId:   part.teacher_id,
+          venueId:     part.venue_id,
+          sessionType: part.session_type,
+          conflicts,
+          maxSeverity,
+          newDayOfWeek,
+          newStartTime,
+          newEndTime,
+          autoClose:   false,
+        });
+      }
+    } catch {
+      setEntries(prev => prev.filter(e => e.id !== syntheticId));
+      markPoolPartPlaced(poolItemId, syntheticId, false);
     }
   }
 
@@ -424,15 +764,38 @@ export default function ManagePanel({
     setSaveError(null);
     setIsSaving(true);
     try {
-      const moves = pendingChanges.map(p => ({
-        entryId:     p.entryId,
-        dayOfWeek:   p.dayOfWeek,
-        startTime:   p.startTime,
-        endTime:     p.endTime,
-        hasConflict: p.hasConflict ?? false,
-        conflicts:   p.conflicts ?? [],
-        ...(p.venueId !== undefined ? { venueId: p.venueId } : {}),
-      }));
+      const moves = pendingChanges.map(p => {
+        if (p.type === "unschedule" || p.type === "reopen") {
+          // Same server effect either way: delete these real rows. The two
+          // types only differ in how the client undoes them on Discard.
+          return { type: "unschedule", entryIds: p.entryIds };
+        }
+        if (p.type === "place") {
+          return {
+            type:        "place",
+            sectionId:   p.sectionId,
+            subjectId:   p.subjectId,
+            teacherId:   p.teacherId,
+            venueId:     p.venueId,
+            dayOfWeek:   p.dayOfWeek,
+            startTime:   p.startTime,
+            endTime:     p.endTime,
+            sessionType: p.sessionType,
+            hasConflict: p.hasConflict ?? false,
+            conflicts:   p.conflicts ?? [],
+          };
+        }
+        return {
+          type:        "move",
+          entryId:     p.entryId,
+          dayOfWeek:   p.dayOfWeek,
+          startTime:   p.startTime,
+          endTime:     p.endTime,
+          hasConflict: p.hasConflict ?? false,
+          conflicts:   p.conflicts ?? [],
+          ...(p.venueId !== undefined ? { venueId: p.venueId } : {}),
+        };
+      });
       await batchSaveEntryMoves({ termId: activeTerm.id, moves });
 
       // Refresh from DB
@@ -442,6 +805,12 @@ export default function ManagePanel({
       setEntries(entryData);
       setSavedEntries(entryData);
       setPendingChanges([]);
+      // Only now is it safe to drop a fully-placed pool item — every part's
+      // placement just became real, persisted rows, so there's nothing left
+      // to lose. Doing this before a successful save (e.g. at placement
+      // time) would delete the item's only record the moment Discard ran
+      // instead of Save.
+      setPooledSubjects(prev => prev.filter(item => !item.parts.every(p => p.placed)));
     } catch (err) {
       setSaveError(err.message ?? "Failed to save changes.");
     } finally {
@@ -451,6 +820,53 @@ export default function ManagePanel({
 
   function handleDiscardAll() {
     setEntries(savedEntries);
+
+    // A pool item is only "undo-able" if it still has a pending change
+    // attached — an "unschedule" that was already saved in an earlier
+    // Save click has no pending change left by the time a *later* Discard
+    // runs, so it must be left alone (its subject is genuinely, permanently
+    // unscheduled — the pool tray is the only place left to see/replace it).
+    //
+    // Only a genuinely fresh "unschedule" (the pool item didn't exist
+    // before this drag-out) removes the whole item — its original entries
+    // are already restored above by setEntries, so there's nothing left
+    // for the pool to track. A "reopen" (re-dragging an already-saved part
+    // of an EXISTING pool item back out — see handleDropToPool) must NOT
+    // remove the item wholesale: that item may still be legitimately
+    // tracking an unrelated, never-placed sibling part, so discarding a
+    // reopen only puts that one part back to placed:true. A still-pending
+    // "place" on any part similarly just un-places that one part.
+    const poolItemIdsToRemove = new Set(
+      pendingChanges.filter(p => p.type === "unschedule").map(p => p.poolItemId).filter(Boolean)
+    );
+    setPooledSubjects(prev => prev
+      .filter(item => !poolItemIdsToRemove.has(item.poolItemId))
+      .map(item => {
+        let nextParts = item.parts;
+
+        const reopenPartIds = new Set(
+          pendingChanges
+            .filter(p => p.type === "reopen" && p.poolItemId === item.poolItemId)
+            .map(p => p.partId)
+        );
+        if (reopenPartIds.size > 0) {
+          nextParts = nextParts.map(p => reopenPartIds.has(p.partId) ? { ...p, placed: true } : p);
+        }
+
+        const placedIds = new Set(
+          pendingChanges
+            .filter(p => p.type === "place" && p.poolItemId === item.poolItemId)
+            .map(p => p.entryId)
+        );
+        if (placedIds.size > 0) {
+          nextParts = nextParts.map(p => placedIds.has(p.partId) ? { ...p, placed: false } : p);
+        }
+
+        if (nextParts === item.parts) return item;
+        return { ...item, parts: nextParts };
+      })
+    );
+
     setPendingChanges([]);
     setConflictDialog(null);
     setSaveError(null);
@@ -749,6 +1165,11 @@ export default function ManagePanel({
                   availabilityMap={dragAvailability}
                   onDragStarted={handleDragStarted}
                   onDragEnded={handleDragEnded}
+                  pooledSubjects={visiblePooledSubjects}
+                  onDropToPool={handleDropToPool}
+                  onInvalidPoolDrop={handleInvalidPoolDrop}
+                  onTogglePoolPattern={handleTogglePoolPattern}
+                  onPlacePoolPart={handlePoolPlace}
                 />
               </div>
             </>
@@ -804,6 +1225,13 @@ export default function ManagePanel({
           <span className={styles.roomChangeToastFrom}>{roomChangeToast.from}</span>
           <span className={styles.roomChangeToastArrow}>→</span>
           <span className={styles.roomChangeToastTo}>{roomChangeToast.to}</span>
+        </div>
+      )}
+
+      {/* ── Pool action toast (unschedule/invalid-drop notices) ── */}
+      {poolToast && (
+        <div className={styles.poolActionToast}>
+          {poolToast.message}
         </div>
       )}
 

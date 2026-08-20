@@ -12,6 +12,9 @@ import {
 } from "@dnd-kit/core";
 import styles from "../page.module.css";
 import ScheduleBlock, { colorForSubject } from "./ScheduleBlock";
+import ManualSubjectPool from "./ManualSubjectPool";
+
+export const UNSCHEDULE_POOL_ID = "unschedule-pool";
 
 // ── Grid constants ────────────────────────────────────────────────────────────
 const GRID_ROW_START = 3;
@@ -182,6 +185,11 @@ export default function DraggableScheduleTable({
   availabilityMap,   // { "day-startRow": { status, currentVenueFree } } | null
   onDragStarted,     // (entry) => void
   onDragEnded,       // () => void
+  pooledSubjects,    // [{ poolItemId, subject, pattern, parts: [...] }]
+  onDropToPool,      // (entry) => void — native drag ended on the pool zone
+  onInvalidPoolDrop, // () => void — wrong subject type dropped on the pool zone
+  onTogglePoolPattern, // (poolItemId) => void
+  onPlacePoolPart,   // ({ part, newDayOfWeek, newStartTime, newEndTime }) => void
 }) {
   // ── State ─────────────────────────────────────────────────────────────────
   const [activeId,        setActiveId]        = useState(null);  // dnd-kit drag id
@@ -426,6 +434,16 @@ export default function DraggableScheduleTable({
 
     if (toMins(newEndTime) > toMins("17:30")) return;
 
+    // A pool part being placed for the first time — no prior position to
+    // compare against, and it goes through onPlacePoolPart (insert), not
+    // onDrop (update an existing entry).
+    if (clickMoveEntry._isPoolPart) {
+      const part = clickMoveEntry;
+      cancelClickMove();
+      onPlacePoolPart?.({ part, newDayOfWeek: newDay, newStartTime, newEndTime });
+      return;
+    }
+
     // Same position → just cancel
     if (newDay === clickMoveEntry.day_of_week && newStartTime === clickMoveEntry.start_time) {
       cancelClickMove();
@@ -469,6 +487,16 @@ export default function DraggableScheduleTable({
     if (onDragEnded) onDragEnded();
 
     if (!over || !activeEntry) return;
+
+    if (over.id === UNSCHEDULE_POOL_ID) {
+      if (activeEntry.subjects?.subject_type === "lecture_only") {
+        onDropToPool?.(activeEntry);
+      } else {
+        onInvalidPoolDrop?.();
+      }
+      return;
+    }
+
     const parts = over.id.split("-");
     if (parts.length < 3) return;
     const newDay       = Number(parts[1]);
@@ -624,6 +652,17 @@ export default function DraggableScheduleTable({
 
         </div>
       </div>
+
+      {/* ── Unscheduled pool — lives inside DndContext so the drag-out gesture works ── */}
+      <ManualSubjectPool
+        items={pooledSubjects}
+        onTogglePattern={onTogglePoolPattern}
+        onArmPart={startClickMove}
+        armedPartId={clickMoveEntry?._isPoolPart ? clickMoveEntry.id : null}
+        isDragActive={Boolean(activeId)}
+        isValidDropTarget={Boolean(activeId) && activeEntry?.subjects?.subject_type === "lecture_only"}
+        isHovering={overId === UNSCHEDULE_POOL_ID}
+      />
 
       {/* ── Ghost that follows cursor during native drag ── */}
       <DragOverlay dropAnimation={null}>

@@ -1068,6 +1068,23 @@
 .roomChangeToastArrow { opacity: 0.45; }
 .roomChangeToastTo    { color: #86efac; font-weight: 700; }
 
+.poolActionToast {
+  position: fixed;
+  bottom: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 260;
+  background: #1c3356;
+  border-radius: 10px;
+  padding: 9px 16px;
+  box-shadow: 0 8px 28px rgba(28,51,86,0.35), 0 2px 8px rgba(0,0,0,0.14);
+  animation: saveBarIn 0.25s cubic-bezier(0.16,1,0.3,1);
+  font-size: 0.80rem;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+}
+
 /* ── Drag ghost / overlay ── */
 .dragOverlay {
   border-radius: 3px;
@@ -1323,3 +1340,113 @@
   display: flex; flex-direction: column; align-items: center; gap: 8px;
 }
 .venuePopEmpty { padding: 18px 14px; text-align: center; font-size: 0.80rem; color: #9aabbc; }
+
+/* ── Unscheduled pool tray ── */
+.poolTray {
+  margin-top: 14px;
+  background: #fff;
+  border: 1.5px dashed #d0d8e4;
+  border-radius: 10px;
+  padding: 14px 16px;
+  transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+.poolTrayValidTarget { border-color: #4a87d0; background: #f5f9ff; }
+.poolTrayHovering {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  box-shadow: 0 0 0 4px rgba(22,163,74,0.12);
+}
+
+.poolTrayHeader {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.poolTrayTitle {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #1e2f45;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.poolTraySub { font-size: 0.76rem; color: #9aabbc; }
+
+.poolTrayEmpty { font-size: 0.8rem; color: #b0bbc9; padding: 10px 2px; }
+
+.poolTrayList { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.poolItem {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 220px;
+  padding: 10px 12px;
+  border: 1px solid #e4eaf2;
+  border-radius: 8px;
+  background: #f7f9fc;
+}
+
+.poolItemHeader { display: flex; align-items: center; gap: 8px; }
+.poolItemCode {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.poolItemMeta { display: flex; flex-direction: column; min-width: 0; }
+.poolItemTitle {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1e2f45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.poolItemTeacher { font-size: 0.70rem; color: #9aabbc; }
+
+.poolItemToggle { display: flex; gap: 4px; }
+.poolToggleBtn {
+  flex: 1;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 5px 8px;
+  border: 1.5px solid #d0d8e4;
+  border-radius: 6px;
+  background: #fff;
+  color: #6b7c93;
+  cursor: pointer;
+  transition: border-color 100ms ease, background 100ms ease, color 100ms ease;
+}
+.poolToggleBtn:hover:not(:disabled) { border-color: #4a87d0; color: #4a87d0; }
+.poolToggleBtn:disabled { cursor: not-allowed; opacity: 0.55; }
+.poolToggleBtnActive { background: #4a87d0; border-color: #4a87d0; color: #fff; }
+
+.poolItemParts { display: flex; flex-wrap: wrap; gap: 6px; }
+.poolPartChip {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 5px 9px;
+  border: 1.5px dashed #4a87d0;
+  border-radius: 100px;
+  background: #eff6ff;
+  color: #2563eb;
+  cursor: pointer;
+  transition: border-color 100ms ease, background 100ms ease, color 100ms ease;
+}
+.poolPartChip:hover:not(:disabled) { background: #dbeafe; }
+.poolPartChipArmed {
+  border-style: solid;
+  background: #4a87d0;
+  color: #fff;
+  animation: clickPulse 1.3s ease-in-out infinite;
+}
+.poolPartChipPlaced {
+  border-style: solid;
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+  cursor: default;
+}

@@ -62,7 +62,7 @@ export default function ConflictDropPanel({ dialog, onConfirm, onCancel }) {
           <p className={`${styles.conflictPanelSub} ${isCritical ? styles.conflictPanelSubCritical : styles.conflictPanelSubWarn}`}>
             {isCritical
               ? "Confirm to override. This will flag the entry."
-              : "Auto-accepting in a moment. Click Move Back to cancel."}
+              : `Auto-accepting in a moment. Click ${dialog.kind === "place" ? "Back to Pool" : "Move Back"} to cancel.`}
           </p>
         </div>
       </div>
@@ -111,7 +111,7 @@ export default function ConflictDropPanel({ dialog, onConfirm, onCancel }) {
           onClick={onCancel}
           type="button"
         >
-          Move Back
+          {dialog.kind === "place" ? "Back to Pool" : "Move Back"}
         </button>
         {isCritical && (
           <button
