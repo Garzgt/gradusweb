@@ -24,7 +24,7 @@ export async function getEntriesForSection(sectionId, termId) {
       id, day_of_week, start_time, end_time, duration_minutes,
       section_id, subject_id, teacher_id, venue_id,
       schedule_status, is_manual, conflict_flag, session_type,
-      subjects!subject_id(id, subject_code, title, color_hex, subject_type, lec_units, lab_units, credit_units),
+      subjects!subject_id(id, subject_code, title, color_hex, subject_type, delivery_pattern, lec_units, lab_units, credit_units),
       teachers!teacher_id(id, first_name, last_name),
       venues!venue_id(id, name, venue_type)
     `)
@@ -280,16 +280,6 @@ export async function checkDropConflicts({ entryId, termId, newDayOfWeek, newSta
     }
   }
 
-  // Blocked-day violation
-  const { data: sec } = await supabaseAdmin
-    .from("sections")
-    .select("blocked_days")
-    .eq("id", movedEntry.section_id)
-    .single();
-  if (sec?.blocked_days?.map(Number).includes(newDayOfWeek)) {
-    conflicts.push({ type: "saturday_violation", severity: 2, description: "This day is blocked for this section" });
-  }
-
   // Teacher availability + max teaching days checks
   if (movedEntry.teacher_id) {
     const [teacherRes, teacherAvailRes, teacherDaysRes] = await Promise.all([
@@ -334,26 +324,6 @@ export async function checkDropConflicts({ entryId, termId, newDayOfWeek, newSta
         type:        "teacher_max_days_violation",
         severity:    2,
         description: `Teacher already teaches on ${teacherDays.size} day(s) — max is ${maxTeachingDays}`,
-      });
-    }
-  }
-
-  // Same subject already on this day for this section (soft warning)
-  if (movedEntry.subjects?.subject_type !== "ojt" && movedEntry.subject_id) {
-    const { data: sameDayRows, error: sdErr } = await supabaseAdmin
-      .from("schedule_entries")
-      .select("id")
-      .eq("term_id", termId)
-      .eq("section_id", movedEntry.section_id)
-      .eq("subject_id", movedEntry.subject_id)
-      .eq("day_of_week", newDayOfWeek)
-      .neq("id", entryId);
-    if (sdErr) throw sdErr;
-    if ((sameDayRows ?? []).length > 0) {
-      conflicts.push({
-        type:        "subject_day_repeat",
-        severity:    3,
-        description: "This subject is already scheduled on this day for this section",
       });
     }
   }
@@ -415,17 +385,16 @@ export async function batchSaveEntryMoves({ termId, moves }) {
 
 // ── Pre-drag availability map ─────────────────────────────────────────────────
 // Returns { "day-startRow": { status, currentVenueFree } } for all 126 slots.
-// status: "available" | "warn" | "venue-conflict" |
-//         "conflict-teacher" | "conflict-section" | "conflict-blocked-day" |
+// status: "available" | "venue-conflict" | "conflict-room" |
+//         "conflict-teacher" | "conflict-section" |
 //         "conflict-teacher-unavail" | "conflict-teacher-maxday" | "overflow"
 export async function getEntryAvailabilityMap({
-  termId, entryId, teacherId, venueId, sectionId, subjectId,
-  subjectType, durationMinutes, blockedDays,
+  termId, entryId, teacherId, venueId, sectionId,
+  subjectType, sessionType, programCode, deliveryPattern, durationMinutes,
 }) {
   const durMins       = durationMinutes ?? 30;
   const GRID_START    = 3;
   const MAX_MINS      = 17 * 60 + 30;
-  const blockedDaySet = new Set((blockedDays || []).map(Number));
 
   function minsToTimeStr(m) {
     return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -435,22 +404,13 @@ export async function getEntryAvailabilityMap({
   if (teacherId) orParts.push(`teacher_id.eq.${teacherId}`);
   if (venueId)   orParts.push(`venue_id.eq.${venueId}`);
 
-  const [competingRes, sameDayRes, teacherRes, teacherAvailRes] = await Promise.all([
+  const [competingRes, teacherRes, teacherAvailRes, allBookingsRes, venuesRes] = await Promise.all([
     supabaseAdmin
       .from("schedule_entries")
       .select("day_of_week, start_time, end_time, teacher_id, venue_id, section_id")
       .eq("term_id", termId)
       .neq("id", entryId)
       .or(orParts.join(",")),
-    subjectId
-      ? supabaseAdmin
-          .from("schedule_entries")
-          .select("day_of_week")
-          .eq("term_id", termId)
-          .eq("section_id", sectionId)
-          .eq("subject_id", subjectId)
-          .neq("id", entryId)
-      : { data: [] },
     teacherId
       ? supabaseAdmin.from("teachers").select("max_teaching_days").eq("id", teacherId).single()
       : { data: null },
@@ -461,13 +421,47 @@ export async function getEntryAvailabilityMap({
           .eq("teacher_id", teacherId)
           .eq("term_id", termId)
       : { data: [] },
+    // All venue bookings for the term — needed to check if ANY alternate room
+    // is free, not just whether the current one is busy.
+    supabaseAdmin
+      .from("schedule_entries")
+      .select("day_of_week, start_time, end_time, venue_id")
+      .eq("term_id", termId)
+      .neq("id", entryId),
+    supabaseAdmin
+      .from("venues")
+      .select("id, name, venue_type, venue_subtype, capacity")
+      .eq("is_active", true),
   ]);
 
   if (competingRes.error) throw competingRes.error;
 
   const competing       = competingRes.data ?? [];
-  const sameDayDays     = new Set((sameDayRes.data ?? []).map((r) => r.day_of_week));
   const isOjt           = String(subjectType).toLowerCase() === "ojt";
+
+  // Eligible alternate venues for this subject/session/program context.
+  const eligibleVenueIds = filterVenuesByContext(
+    venuesRes.data ?? [],
+    subjectType,
+    sessionType,
+    programCode,
+    deliveryPattern
+  ).map(v => v.id).filter(id => id !== venueId);
+
+  const bookingsByDay = new Map();
+  for (const b of allBookingsRes.data ?? []) {
+    if (!b.venue_id) continue;
+    if (!bookingsByDay.has(b.day_of_week)) bookingsByDay.set(b.day_of_week, []);
+    bookingsByDay.get(b.day_of_week).push(b);
+  }
+
+  function hasAlternateVenue(day, startTime, endTime) {
+    if (eligibleVenueIds.length === 0) return false;
+    const dayBookings = bookingsByDay.get(day) ?? [];
+    return eligibleVenueIds.some(vId =>
+      !dayBookings.some(b => b.venue_id === vId && timeOverlap(startTime, endTime, b.start_time, b.end_time))
+    );
+  }
 
   // Teacher constraints
   const maxTeachingDays = teacherRes.data?.max_teaching_days ?? 6;
@@ -491,11 +485,6 @@ export async function getEntryAvailabilityMap({
 
       if (endMins > MAX_MINS) {
         slots[`${day}-${startRow}`] = { status: "overflow", currentVenueFree: false };
-        continue;
-      }
-
-      if (blockedDaySet.has(day)) {
-        slots[`${day}-${startRow}`] = { status: "conflict-blocked-day", currentVenueFree: false };
         continue;
       }
 
@@ -540,9 +529,7 @@ export async function getEntryAvailabilityMap({
       } else if (teacherMaxDayViolation) {
         status = "conflict-teacher-maxday";
       } else if (venueBusy && !isOjt) {
-        status = "venue-conflict";
-      } else if (sameDayDays.has(day) && !isOjt) {
-        status = "warn";
+        status = hasAlternateVenue(day, startTime, endTime) ? "venue-conflict" : "conflict-room";
       } else {
         status = "available";
       }
@@ -558,17 +545,30 @@ export async function getEntryAvailabilityMap({
 const BSIT_COMLAB_NAMES = new Set([
   "COMLAB 1", "COMLAB 2", "COM LAB 1", "COM LAB 2", "CL 1", "CL 2", "CL1", "CL2",
 ]);
-const BSHM_LAB_NAMES = new Set(["KITCHEN", "FUNCTION HALL"]);
-const LIBRARY_NAMES  = new Set(["LIBRARY", "LIB", "LIBRARY ROOM", "SCHOOL LIBRARY"]);
+const BSHM_LAB_NAMES     = new Set(["KITCHEN", "FUNCTION HALL"]);
+const BSHM_LECTURE_NAMES = new Set(["OLD CANTEEN"]);
 
 function normVenueName(n) {
   return String(n || "").trim().toUpperCase().replace(/\s+/g, " ");
 }
 
-function filterVenuesByContext(venues, subjectType, sessionType, programCode) {
-  const prog   = normVenueName(programCode);
-  const sType  = String(sessionType  || "").toLowerCase();
-  const subjT  = String(subjectType  || "").toLowerCase();
+// Lecture rooms only, excluding program-restricted venues.
+// OLD CANTEEN is a lecture room reserved exclusively for BSHM. The library is
+// a normal lecture room available to every program.
+function getGeneralLectureVenues(venues, prog) {
+  return venues.filter(v => {
+    if (v.venue_type !== "lecture") return false;
+    const key = normVenueName(v.name);
+    if (BSHM_LECTURE_NAMES.has(key) && prog !== "BSHM") return false;
+    return !BSIT_COMLAB_NAMES.has(key) && !BSHM_LAB_NAMES.has(key);
+  });
+}
+
+function filterVenuesByContext(venues, subjectType, sessionType, programCode, deliveryPattern) {
+  const prog    = normVenueName(programCode);
+  const sType   = String(sessionType  || "").toLowerCase();
+  const subjT   = String(subjectType  || "").toLowerCase();
+  const pattern = String(deliveryPattern || "").toLowerCase();
 
   // OJT never needs a venue
   if (subjT === "ojt") return [];
@@ -583,7 +583,14 @@ function filterVenuesByContext(venues, subjectType, sessionType, programCode) {
       return venues.filter(v => BSIT_COMLAB_NAMES.has(normVenueName(v.name)));
     }
     if (prog === "BSHM") {
-      return venues.filter(v => BSHM_LAB_NAMES.has(normVenueName(v.name)));
+      const labVenues = venues.filter(v => BSHM_LAB_NAMES.has(normVenueName(v.name)));
+      // BSHM's split lec/lab pattern schedules the lab half (typically 3h) as
+      // its own session — unlike a combined lab block, it can also run in a
+      // general lecture room instead of being locked to KITCHEN/FUNCTION HALL.
+      if (pattern === "split_lec_lab") {
+        return [...labVenues, ...getGeneralLectureVenues(venues, prog)];
+      }
+      return labVenues;
     }
     // Other programs → all lab venues (excluding BSIT/BSHM-restricted ones)
     return venues.filter(v =>
@@ -593,12 +600,19 @@ function filterVenuesByContext(venues, subjectType, sessionType, programCode) {
     );
   }
 
-  // Lecture (default) → lecture rooms only, excluding program-restricted venues and the library
-  return venues.filter(v => {
-    if (v.venue_type !== "lecture") return false;
-    const key = normVenueName(v.name);
-    return !BSIT_COMLAB_NAMES.has(key) && !BSHM_LAB_NAMES.has(key) && !LIBRARY_NAMES.has(key);
-  });
+  // Lecture (default)
+  const lectureVenues = getGeneralLectureVenues(venues, prog);
+  // BSIT's split lec/lab pattern (subject_type "lecture_lab") schedules the
+  // lecture half (typically 2h) as its own session — it can also run in
+  // COMLAB 1/2 instead of being locked to general lecture rooms. NOTE: for
+  // subject_type "lecture_only", delivery_pattern "split_lec_lab" means
+  // something unrelated — splitting a pure lecture subject into two 1.5h
+  // lecture blocks — so subjT must be checked, not just the pattern string.
+  if (prog === "BSIT" && subjT === "lecture_lab" && pattern === "split_lec_lab") {
+    const comlabVenues = venues.filter(v => BSIT_COMLAB_NAMES.has(normVenueName(v.name)));
+    return [...lectureVenues, ...comlabVenues];
+  }
+  return lectureVenues;
 }
 
 export async function getAvailableVenues({
@@ -610,6 +624,7 @@ export async function getAvailableVenues({
   subjectType,
   sessionType,
   programCode,
+  deliveryPattern,
 }) {
   const [venuesRes, busyRes] = await Promise.all([
     supabaseAdmin
@@ -639,7 +654,8 @@ export async function getAvailableVenues({
     venuesRes.data ?? [],
     subjectType,
     sessionType,
-    programCode
+    programCode,
+    deliveryPattern
   );
 
   return filtered.map(v => ({ ...v, isAvailable: !busyIds.has(v.id) }));

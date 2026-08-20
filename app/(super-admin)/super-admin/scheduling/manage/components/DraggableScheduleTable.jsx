@@ -176,7 +176,6 @@ function DragGhost({ entry }) {
 // ── Main component ────────────────────────────────────────────────────────────
 export default function DraggableScheduleTable({
   entries,
-  blockedDays,
   pendingChanges,
   onDrop,
   onVenueEdit,
@@ -243,8 +242,7 @@ export default function DraggableScheduleTable({
     const rowSpan = Math.max(1, Math.round(durMins / 30));
 
     function statusScore(s) {
-      if (s === "available")                                return 4;
-      if (s === "warn")                                     return 3;
+      if (s === "available")                                return 3;
       if (s === "venue-conflict")                           return 2;
       if (s === "conflict" || s?.startsWith("conflict-"))  return 1;
       return 0; // overflow / unknown
@@ -301,17 +299,6 @@ export default function DraggableScheduleTable({
       break;
     }
 
-    if (state === "valid" && activeEntry.subject_id) {
-      for (const e of entries) {
-        if (e.id === activeEntry.id) continue;
-        if (e.day_of_week !== overDay) continue;
-        if (e.subject_id === activeEntry.subject_id) {
-          state = "warn";
-          break;
-        }
-      }
-    }
-
     for (let r = overRow; r < overRow + rowSpan; r++) {
       map.set(`cell-${overDay}-${r}`, state);
     }
@@ -353,9 +340,9 @@ export default function DraggableScheduleTable({
       return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
                main: "Section already has a class here", sub: timeRange };
     }
-    if (status === "conflict-blocked-day") {
+    if (status === "conflict-room") {
       return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
-               main: "This day is blocked for this section", sub: timeRange };
+               main: "No room available at this time", sub: timeRange };
     }
     if (status === "conflict") {
       return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
@@ -368,11 +355,6 @@ export default function DraggableScheduleTable({
     if (status === "venue-conflict") {
       return { state: "auto",     icon: "↻", iconClass: styles.dragTooltipIconAuto,    bgClass: styles.dragTooltipAutoState,
                main: timeRange,   sub: "Room busy — will auto-assign a free room" };
-    }
-    if (status === "warn") {
-      const sub = currentVenueFree && venueName ? venueName : "Auto-assign room";
-      return { state: "warn",     icon: "⚠", iconClass: styles.dragTooltipIconWarn,    bgClass: styles.dragTooltipWarnState,
-               main: timeRange,   sub: `Same subject already on this day · ${sub}` };
     }
     // available
     const sub = currentVenueFree && venueName ? venueName : (venueName ? "Auto-assign room" : null);
@@ -398,24 +380,19 @@ export default function DraggableScheduleTable({
     const slotStatus = availabilityMap?.[`${overDay}-${overRow}`]?.status ?? "available";
     if (slotStatus === "overflow") return null;
 
-    const isHardBlock   = slotStatus === "conflict" || slotStatus.startsWith("conflict-");
-    const isRoomSwitch  = slotStatus === "venue-conflict";
-    const isSameDayWarn = slotStatus === "warn";
+    const isHardBlock  = slotStatus === "conflict" || slotStatus.startsWith("conflict-");
+    const isRoomSwitch = slotStatus === "venue-conflict";
 
     return {
       gridRow:      `${overRow} / span ${rowSpan}`,
       gridColumn:   overDay + 1,
-      color:        isHardBlock   ? "rgba(220,38,38,0.52)"
-                  : isRoomSwitch  ? "rgba(217,119,6,0.55)"
-                  : isSameDayWarn ? "rgba(124,58,237,0.40)"
+      color:        isHardBlock  ? "rgba(220,38,38,0.52)"
+                  : isRoomSwitch ? "rgba(217,119,6,0.55)"
                   : colorForSubject(activeEntry.subjects).bg,
-      borderColor:  isHardBlock   ? "#dc2626"
-                  : isRoomSwitch  ? "#d97706"
-                  : isSameDayWarn ? "#7c3aed"
+      borderColor:  isHardBlock  ? "#dc2626"
+                  : isRoomSwitch ? "#d97706"
                   : "rgba(0,0,0,0.30)",
-      borderStyle:  (isHardBlock || isRoomSwitch) ? "solid"
-                  : isSameDayWarn                 ? "dashed"
-                  : "dashed",
+      borderStyle:  (isHardBlock || isRoomSwitch) ? "solid" : "dashed",
     };
   }, [activeEntry, effectiveOverId, availabilityMap]);
 
@@ -537,14 +514,13 @@ export default function DraggableScheduleTable({
 
           {/* ── Row 2: Day name headers ── */}
           {DAYS.map((day) => {
-            const isSat   = day.value === 6;
-            const blocked = (blockedDays || []).includes(day.value);
+            const isSat = day.value === 6;
             return (
               <div
                 key={day.value}
-                className={`${styles.dayHeader} ${isSat ? styles.dayHeaderSat : ""} ${blocked ? styles.dayHeaderBlocked : ""}`}
+                className={`${styles.dayHeader} ${isSat ? styles.dayHeaderSat : ""}`}
                 style={{ gridColumn: day.col, gridRow: 2 }}
-                title={blocked ? `${day.label} is blocked for this section` : day.label}
+                title={day.label}
               >
                 {day.label}
               </div>
@@ -561,7 +537,6 @@ export default function DraggableScheduleTable({
                 <span className={styles.timeLabelText}>{slot.label}</span>
               </div>
               {DAYS.map((day) => {
-                const blocked = (blockedDays || []).includes(day.value);
                 const cellId  = `cell-${day.value}-${slot.row}`;
 
                 const dz = dropZoneMap.get(cellId);
@@ -577,13 +552,11 @@ export default function DraggableScheduleTable({
 
                 let activeClass;
                 if (isHovered) {
-                  if (dz === "conflict" || hoverHardBlocked)       activeClass = styles.dropZoneConflict;
-                  else if (hoverServerStatus === "venue-conflict")  activeClass = styles.dropZoneWarn;
-                  else if (hoverServerStatus === "warn" || dz === "warn") activeClass = styles.dropZoneRepeat;
-                  else                                              activeClass = styles.dropZoneValid;
+                  if (dz === "conflict" || hoverHardBlocked)      activeClass = styles.dropZoneConflict;
+                  else if (hoverServerStatus === "venue-conflict") activeClass = styles.dropZoneWarn;
+                  else                                             activeClass = styles.dropZoneValid;
                 } else {
                   if (bgStatus === "available")                                          activeClass = styles.bgAvailFree;
-                  else if (bgStatus === "warn")                                          activeClass = styles.bgAvailWarn;
                   else if (bgStatus === "venue-conflict")                                activeClass = styles.bgAvailVenueConflict;
                   else if (bgStatus === "conflict" || bgStatus?.startsWith("conflict-")) activeClass = styles.bgAvailConflict;
                   else                                                                   activeClass = null;
@@ -593,7 +566,7 @@ export default function DraggableScheduleTable({
                   <DropCell
                     key={cellId}
                     id={cellId}
-                    baseClass={`${styles.bgCell} ${slot.isHour ? styles.bgCellHour : ""} ${blocked ? styles.bgCellBlocked : ""}`}
+                    baseClass={`${styles.bgCell} ${slot.isHour ? styles.bgCellHour : ""}`}
                     extraClass={activeClass}
                     style={{ gridRow: slot.row, gridColumn: day.col }}
                     clickMoveActive={isClickMoveActive}
@@ -698,14 +671,6 @@ export default function DraggableScheduleTable({
               <div className={styles.dragLegendItemBody}>
                 <span className={styles.dragLegendItemLabel}>Room auto-switch</span>
                 <span className={styles.dragLegendItemSub}>Room busy — a free room is assigned</span>
-              </div>
-            </div>
-
-            <div className={styles.dragLegendItem}>
-              <span className={styles.dragLegendSwatch} style={{ background: "rgba(124,58,237,0.32)", border: "2px dashed #7c3aed" }} />
-              <div className={styles.dragLegendItemBody}>
-                <span className={styles.dragLegendItemLabel}>Same-day repeat</span>
-                <span className={styles.dragLegendItemSub}>Subject already scheduled today</span>
               </div>
             </div>
 

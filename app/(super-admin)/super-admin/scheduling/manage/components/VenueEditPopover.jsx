@@ -26,13 +26,14 @@ export default function VenueEditPopover({ state, termId, onSelect, onClose }) {
     setLoading(true);
     getAvailableVenues({
       termId,
-      dayOfWeek:      state.entry.day_of_week,
-      startTime:      state.entry.start_time,
-      endTime:        state.entry.end_time,
-      excludeEntryId: state.entry.id,
-      subjectType:    state.entry.subjects?.subject_type ?? "",
-      sessionType:    state.entry.session_type ?? "",
-      programCode:    state.programCode ?? "",
+      dayOfWeek:       state.entry.day_of_week,
+      startTime:       state.entry.start_time,
+      endTime:         state.entry.end_time,
+      excludeEntryId:  state.entry.id,
+      subjectType:     state.entry.subjects?.subject_type ?? "",
+      sessionType:     state.entry.session_type ?? "",
+      deliveryPattern: state.entry.subjects?.delivery_pattern ?? "",
+      programCode:     state.programCode ?? "",
     })
       .then(data => {
         // Sort: available first, then current, then unavailable; alphabetical within group

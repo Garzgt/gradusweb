@@ -513,7 +513,6 @@
 .sectionStatValue { font-size: 1.15rem; font-weight: 800; color: #1e2f45; line-height: 1; }
 .sectionStatValueConflict { color: #dc2626; }
 .sectionStatLabel { font-size: 0.68rem; font-weight: 600; color: #9aabbc; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 3px; white-space: nowrap; }
-.satBlockedBadge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; background: #fef2f2; border: 1px solid #fcd5d5; color: #dc2626; border-radius: 100px; padding: 4px 10px; }
 
 /* ── Timetable card ── */
 .tableCard { background: #fff; border: 1px solid #e4eaf2; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); overflow: hidden; }
@@ -567,10 +566,6 @@
   color: #1c1c1c;
 }
 .dayHeaderSat { color: #1d1d1d; }
-.dayHeaderBlocked {
-  color: #3f3f3f;
-  background: repeating-linear-gradient(-45deg, #d3d3d3, #d3d3d3 4px, #cacaca 4px, #cacaca 8px);
-}
 
 /* Time range labels */
 .timeLabel {
@@ -592,9 +587,6 @@
   background: #e9e9e9;
 }
 .bgCellHour { border-bottom: 1px solid #4f4f4f; }
-.bgCellBlocked {
-  background: repeating-linear-gradient(-45deg, #dddddd, #dddddd 4px, #d2d2d2 4px, #d2d2d2 8px);
-}
 
 /* ── Schedule blocks ── */
 .block {
@@ -831,11 +823,6 @@
   outline: 1px solid rgba(22,163,74,0.40);
   outline-offset: -1px;
 }
-.bgAvailWarn {
-  background: rgba(124,58,237,0.20) !important;
-  outline: 1px solid rgba(124,58,237,0.38);
-  outline-offset: -1px;
-}
 .bgAvailVenueConflict {
   background: rgba(217,119,6,0.22) !important;
   outline: 1px solid rgba(217,119,6,0.35);
@@ -866,14 +853,6 @@
   outline-offset: -1px;
   z-index: 1;
 }
-/* Same-day repeat hover — purple, distinct from amber room-switch */
-.dropZoneRepeat {
-  background: rgba(124,58,237,0.32) !important;
-  outline: 2.5px solid #7c3aed;
-  outline-offset: -1px;
-  z-index: 1;
-}
-
 /* ── Click-to-move: selected block ring ── */
 .blockClickSelectedWrapper {
   outline: 3px solid #4a87d0 !important;
@@ -955,7 +934,6 @@
 }
 /* State backgrounds */
 .dragTooltipAvailable { background: #0d2218; border-color: rgba(22,163,74,0.35); }
-.dragTooltipWarnState { background: #160e2a; border-color: rgba(124,58,237,0.38); }
 .dragTooltipAutoState { background: #221a08; border-color: rgba(217,119,6,0.38); }
 .dragTooltipBlocked   { background: #200e0e; border-color: rgba(220,38,38,0.40); }
 
@@ -972,7 +950,6 @@
   line-height: 1;
 }
 .dragTooltipIconAvail   { background: rgba(22,163,74,0.22);   color: #4ade80; }
-.dragTooltipIconWarn    { background: rgba(124,58,237,0.22);  color: #c4b5fd; }
 .dragTooltipIconAuto    { background: rgba(217,119,6,0.22);   color: #fbbf24; }
 .dragTooltipIconBlocked { background: rgba(220,38,38,0.22);   color: #f87171; }
 

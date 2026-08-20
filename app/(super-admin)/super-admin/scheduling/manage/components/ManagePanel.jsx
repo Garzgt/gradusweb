@@ -23,8 +23,6 @@ function toMins(t) {
   return h * 60 + m;
 }
 
-const DAY_SHORT_LABEL = { 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat" };
-
 // ── Stepper ───────────────────────────────────────────────────────────────────
 const STEPS = [
   { label: "Setup",        num: 1, state: "done"    },
@@ -70,7 +68,6 @@ function SectionInfoBar({ section, entries, activeTerm }) {
   const conflictCount   = entries.filter(e => e.conflict_flag).length;
   const totalMinutes    = entries.reduce((a, e) => a + (e.duration_minutes ?? 0), 0);
   const totalHours      = (totalMinutes / 60).toFixed(1);
-  const blockedDays     = section?.blocked_days ?? [];
 
   return (
     <div className={styles.sectionInfoBar}>
@@ -86,12 +83,6 @@ function SectionInfoBar({ section, entries, activeTerm }) {
         </div>
       </div>
       <div className={styles.sectionInfoStats}>
-        {blockedDays.length > 0 && (
-          <span className={styles.satBlockedBadge}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-            {blockedDays.map((d) => DAY_SHORT_LABEL[d]).join(", ")} blocked
-          </span>
-        )}
         <div className={styles.sectionStat}>
           <span className={styles.sectionStatValue}>{entries.length}</span>
           <span className={styles.sectionStatLabel}>Scheduled</span>
@@ -167,7 +158,6 @@ export default function ManagePanel({
   const [liveConflicts,    setLiveConflicts]    = useState(totalConflicts ?? 0);
 
   const selectedSection  = sections.find(s => s.id === selectedSectionId) ?? null;
-  const blockedDays      = selectedSection?.blocked_days ?? [];
   const hasEntries       = entries.length > 0;
   const hasSubjects      = subjects.length > 0;
   const selectedProgram  = programs.find(p => p.id === deleteProgramId) ?? null;
@@ -231,10 +221,11 @@ export default function ManagePanel({
         teacherId:       entry.teacher_id,
         venueId:         entry.venue_id,
         sectionId:       entry.section_id,
-        subjectId:       entry.subject_id,
         subjectType:     entry.subjects?.subject_type ?? "",
+        sessionType:     entry.session_type ?? "",
+        programCode:     selectedSection?.programs?.code ?? "",
+        deliveryPattern: entry.subjects?.delivery_pattern ?? "",
         durationMinutes: entry.duration_minutes ?? 30,
-        blockedDays:     blockedDays,
       });
       setDragAvailability(map);
     } catch {
@@ -296,13 +287,14 @@ export default function ManagePanel({
         const programCode = selectedSection?.programs?.code ?? "";
         try {
           const venues    = await getAvailableVenues({
-            termId:         activeTerm.id,
-            dayOfWeek:      newDayOfWeek,
-            startTime:      newStartTime,
-            endTime:        newEndTime,
-            excludeEntryId: entry.id,
-            subjectType:    entry.subjects?.subject_type ?? "",
-            sessionType:    entry.session_type ?? "",
+            termId:          activeTerm.id,
+            dayOfWeek:       newDayOfWeek,
+            startTime:       newStartTime,
+            endTime:         newEndTime,
+            excludeEntryId:  entry.id,
+            subjectType:     entry.subjects?.subject_type ?? "",
+            sessionType:     entry.session_type ?? "",
+            deliveryPattern: entry.subjects?.delivery_pattern ?? "",
             programCode,
           });
           const freeVenue = venues.find(v => v.isAvailable && v.id !== entry.venue_id);
@@ -334,12 +326,8 @@ export default function ManagePanel({
 
       if (conflicts.length === 0) {
         addPendingChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime, hasConflict: false });
-      } else if (maxSeverity <= 2) {
-        setConflictDialog({ entryId: entry.id, originalEntry: entry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose: false, originalHadConflict, existingPending });
       } else {
-        setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, conflict_flag: true } : e));
-        addPendingChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime, conflicts, hasConflict: true });
-        setConflictDialog({ entryId: entry.id, originalEntry: entry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose: true, originalHadConflict, existingPending });
+        setConflictDialog({ entryId: entry.id, originalEntry: entry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose: false, originalHadConflict, existingPending });
       }
     } catch {
       setEntries(prev => prev.map(e => e.id === entry.id ? entry : e));
@@ -755,7 +743,6 @@ export default function ManagePanel({
               <div className={styles.tableCard}>
                 <DraggableScheduleTable
                   entries={entries}
-                  blockedDays={blockedDays}
                   pendingChanges={pendingChanges}
                   onDrop={handleDrop}
                   onVenueEdit={handleVenueEdit}
