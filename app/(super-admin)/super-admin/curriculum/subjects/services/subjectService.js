@@ -166,10 +166,10 @@ async function getPrerequisiteCatalog({ programId, curriculumVersionId }) {
   return data ?? [];
 }
 
-function buildSubjectQuery(filters) {
+function buildSubjectQuery(filters, selectClause = SUBJECT_LIST_SELECT, selectOptions = { count: "exact" }) {
   let query = supabaseAdmin
     .from("subjects")
-    .select(SUBJECT_LIST_SELECT, { count: "exact" })
+    .select(selectClause, selectOptions)
     .order("year_level", { ascending: true })
     .order("semester", { ascending: true })
     .order("normalized_subject_code", { ascending: true });
@@ -218,6 +218,14 @@ async function getSubjectsPageSlice(filters, page, pageSize) {
     rows: data ?? [],
     totalCount: Number(count ?? 0),
   };
+}
+
+// Sum of credit_units across every subject matching the current filters —
+// not just the current page, same scope as stats.totalCount.
+async function getTotalUnitsForFilters(filters) {
+  const { data, error } = await buildSubjectQuery(filters, "credit_units", {});
+  if (error) throw error;
+  return (data ?? []).reduce((sum, row) => sum + (Number(row.credit_units) || 0), 0);
 }
 
 function mapById(rows) {
@@ -600,7 +608,11 @@ export async function getCurriculumSubjectsPageData(queryState) {
   let page = filters.page;
   const pageSize = filters.pageSize;
 
-  let { rows: subjects, totalCount } = await getSubjectsPageSlice(filters, page, pageSize);
+  const [pageSlice, totalUnits] = await Promise.all([
+    getSubjectsPageSlice(filters, page, pageSize),
+    getTotalUnitsForFilters(filters),
+  ]);
+  let { rows: subjects, totalCount } = pageSlice;
 
   const computedTotalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   if (page > computedTotalPages) {
@@ -645,6 +657,7 @@ export async function getCurriculumSubjectsPageData(queryState) {
       visibleCount: enrichedSubjects.length,
       activeCount,
       totalCount,
+      totalUnits,
     },
     pagination: {
       page,

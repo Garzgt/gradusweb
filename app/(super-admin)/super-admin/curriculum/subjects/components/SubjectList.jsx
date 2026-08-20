@@ -367,6 +367,7 @@ export default function SubjectList({ initialData, initialLoadError }) {
 
           <div className={styles.heroMeta}>
             <span className={styles.metaPill}>{pageData.stats.totalCount} total subjects</span>
+            <span className={styles.metaPill}>{formatUnits(pageData.stats.totalUnits)} total units</span>
             <span className={styles.metaPill}>{pageData.stats.activeCount} active on page</span>
             <span className={styles.metaPill}>{pageData.versions.length} available versions</span>
           </div>
