@@ -57,7 +57,7 @@ export async function getSubjectsForSection(sectionId) {
 
   const { data, error } = await supabaseAdmin
     .from("subjects")
-    .select("id, subject_code, title, color_hex, subject_type, lec_units, lab_units, credit_units")
+    .select("id, subject_code, title, color_hex, subject_type, delivery_pattern, required_venue_subtype, lec_units, lab_units, credit_units")
     .eq("curriculum_version_id", section.curriculum_version_id)
     .eq("year_level", section.year_level)
     .eq("semester", section.semester)
@@ -65,6 +65,56 @@ export async function getSubjectsForSection(sectionId) {
 
   if (error) throw error;
   return data ?? [];
+}
+
+// Teachers eligible to claim an unscheduled subject (manual scheduling from
+// the pool), plus how many sections of that subject each is already
+// scheduled to teach term-wide, so the picker can hard-block anyone already
+// at their max_sections cap — same convention as the Subject Assignments
+// stepper (an unset max_sections means uncapped).
+export async function getEligibleTeachersForSubjects({ subjectIds, termId }) {
+  if (!subjectIds || subjectIds.length === 0) return {};
+
+  const [assignmentsRes, entriesRes] = await Promise.all([
+    supabaseAdmin
+      .from("teacher_subject_assignments")
+      .select("teacher_id, subject_id, max_sections, teachers!teacher_id(id, first_name, last_name, employment_type)")
+      .eq("term_id", termId)
+      .in("subject_id", subjectIds),
+    supabaseAdmin
+      .from("schedule_entries")
+      .select("teacher_id, subject_id, section_id")
+      .eq("term_id", termId)
+      .in("subject_id", subjectIds)
+      .not("teacher_id", "is", null),
+  ]);
+
+  if (assignmentsRes.error) throw assignmentsRes.error;
+  if (entriesRes.error) throw entriesRes.error;
+
+  const sectionSetByKey = new Map();
+  for (const e of entriesRes.data ?? []) {
+    const key = `${e.teacher_id}_${e.subject_id}`;
+    if (!sectionSetByKey.has(key)) sectionSetByKey.set(key, new Set());
+    sectionSetByKey.get(key).add(e.section_id);
+  }
+
+  const result = {};
+  for (const a of assignmentsRes.data ?? []) {
+    if (!a.teachers) continue;
+    const key = `${a.teacher_id}_${a.subject_id}`;
+    const currentSections = sectionSetByKey.get(key)?.size ?? 0;
+    const atCapacity = a.max_sections != null && currentSections >= a.max_sections;
+    if (!result[a.subject_id]) result[a.subject_id] = [];
+    result[a.subject_id].push({
+      teacherId: a.teacher_id,
+      teacher: a.teachers,
+      maxSections: a.max_sections,
+      currentSections,
+      atCapacity,
+    });
+  }
+  return result;
 }
 
 function chunk(list, size = 500) {

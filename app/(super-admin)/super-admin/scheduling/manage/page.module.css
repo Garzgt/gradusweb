@@ -1180,6 +1180,28 @@
   font-weight: 600;
 }
 
+.manualScheduleBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  background: #f5f9ff;
+  border: 1px solid #cfe0f5;
+  border-radius: 9px;
+  color: #3a5a80;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.manualScheduleBanner svg { flex-shrink: 0; color: #4a87d0; }
+.manualScheduleBannerLink {
+  margin: 0 4px;
+  font-weight: 700;
+  color: #2563eb;
+  text-decoration: underline;
+}
+
 /* ── Conflict drop panel ── */
 .conflictPanel {
   position: fixed;
@@ -1396,7 +1418,20 @@
   border-radius: 5px;
   white-space: nowrap;
 }
-.poolItemMeta { display: flex; flex-direction: column; min-width: 0; }
+.poolItemMeta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.poolItemUnclaimBtn {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border: 1.5px solid #d0d8e4;
+  border-radius: 100px;
+  background: #fff;
+  color: #6b7c93;
+  cursor: pointer;
+  transition: border-color 100ms ease, color 100ms ease;
+}
+.poolItemUnclaimBtn:hover { border-color: #dc2626; color: #dc2626; }
 .poolItemTitle {
   font-size: 0.78rem;
   font-weight: 700;
@@ -1406,6 +1441,22 @@
   white-space: nowrap;
 }
 .poolItemTeacher { font-size: 0.70rem; color: #9aabbc; }
+.poolItemGapLabel { font-size: 0.70rem; font-weight: 700; color: #d97706; }
+.poolItemGapHint { font-size: 0.72rem; color: #6b7c93; line-height: 1.4; margin: 0; }
+
+.poolTeacherSelect {
+  width: 100%;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 7px 9px;
+  border: 1.5px solid #d0d8e4;
+  border-radius: 6px;
+  background: #fff;
+  color: #1e2f45;
+  cursor: pointer;
+}
+.poolTeacherSelect:hover { border-color: #4a87d0; }
+.poolTeacherSelect option:disabled { color: #b0bbc9; }
 
 .poolItemToggle { display: flex; gap: 4px; }
 .poolToggleBtn {

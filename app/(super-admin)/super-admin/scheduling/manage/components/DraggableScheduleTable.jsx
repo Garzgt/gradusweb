@@ -199,6 +199,8 @@ export default function DraggableScheduleTable({
   onInvalidPoolDrop, // () => void — wrong subject type dropped on the pool zone
   onTogglePoolPattern, // (poolItemId) => void
   onPlacePoolPart,   // ({ part, newDayOfWeek, newStartTime, newEndTime }) => void
+  onClaimGapSubject, // (subject, teacher) => void — pick a teacher for a from-scratch gap card
+  onUnclaimGapSubject, // (poolItemId) => void — undo a still-unplaced claim
 }) {
   // ── State ─────────────────────────────────────────────────────────────────
   const [activeId,        setActiveId]        = useState(null);  // dnd-kit drag id
@@ -667,6 +669,8 @@ export default function DraggableScheduleTable({
         items={pooledSubjects}
         onTogglePattern={onTogglePoolPattern}
         onArmPart={startClickMove}
+        onClaimGapSubject={onClaimGapSubject}
+        onUnclaimGapSubject={onUnclaimGapSubject}
         armedPartId={clickMoveEntry?._isPoolPart ? clickMoveEntry.id : null}
         isDragActive={Boolean(activeId)}
         isValidDropTarget={Boolean(activeId) && POOL_ELIGIBLE_SUBJECT_TYPES.has(activeEntry?.subjects?.subject_type)}

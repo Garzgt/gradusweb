@@ -52,12 +52,75 @@ function PoolPart({ item, part, onArmPart, armedPartId }) {
   );
 }
 
-function PoolItem({ item, onTogglePattern, onArmPart, armedPartId }) {
+// A subject with no schedule row at all yet (either a straggler generation
+// left behind, or a subject on a section that was never generated) — has no
+// teacher attached, so it can't be placed until one's picked. Unlike venue,
+// there's no way to fix this up after the fact (no "edit teacher" UI exists
+// anywhere in Manage), so it's a hard prerequisite here.
+function GapPoolItem({ item, onClaimGapSubject }) {
+  const color = colorForSubject(item.subject);
+  const teachers = item.eligibleTeachers ?? [];
+  const allAtCapacity = teachers.length > 0 && teachers.every((t) => t.atCapacity);
+
+  function handleChange(e) {
+    const teacherId = e.target.value;
+    if (!teacherId) return;
+    const teacher = teachers.find((t) => t.teacherId === teacherId);
+    if (!teacher || teacher.atCapacity) return;
+    onClaimGapSubject?.(item.subject, teacher);
+  }
+
+  return (
+    <div className={styles.poolItem}>
+      <div className={styles.poolItemHeader}>
+        <span className={styles.poolItemCode} style={{ backgroundColor: color.bg, color: color.text }}>
+          {item.subject.subject_code}
+        </span>
+        <div className={styles.poolItemMeta}>
+          <span className={styles.poolItemTitle}>{item.subject.title}</span>
+          <span className={styles.poolItemGapLabel}>Not yet scheduled</span>
+        </div>
+      </div>
+
+      {teachers.length === 0 ? (
+        <p className={styles.poolItemGapHint}>No teacher assigned to this subject yet — add one in Subject Assignments first.</p>
+      ) : (
+        <>
+          <select className={styles.poolTeacherSelect} defaultValue="" onChange={handleChange}>
+            <option value="" disabled>Pick a teacher to configure…</option>
+            {teachers.map((t) => (
+              <option key={t.teacherId} value={t.teacherId} disabled={t.atCapacity}>
+                {t.teacher.last_name}, {t.teacher.first_name}
+                {t.maxSections != null ? ` (${t.currentSections}/${t.maxSections})` : ""}
+                {t.atCapacity ? " — At capacity" : ""}
+              </option>
+            ))}
+          </select>
+          {allAtCapacity && (
+            <p className={styles.poolItemGapHint}>All qualified teachers are at capacity for this subject.</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onClaimGapSubject, onUnclaimGapSubject }) {
+  if (item.teacherId == null) {
+    return <GapPoolItem item={item} onClaimGapSubject={onClaimGapSubject} />;
+  }
+
   const color        = colorForSubject(item.subject);
   const anyPlaced     = item.parts.some((p) => p.placed);
   const teacherName  = item.teacher
     ? `${item.teacher.last_name}, ${item.teacher.first_name}`
     : "TBA";
+  // A freshly-claimed card (handleClaimGapSubject — sourceEntryIds is
+  // always [] for these) can still have its teacher pick undone as long as
+  // nothing's been placed yet. Once a part is placed the teacher is already
+  // tied into a pending insert — same as a real entry, there's no "edit
+  // teacher" path for that; drag it back to the pool first.
+  const canUnclaim = item.sourceEntryIds.length === 0 && !anyPlaced;
   const isLectureOnly = item.subject?.subject_type === "lecture_only";
   // Each half of a split subject can be pooled independently — while the
   // other half is still a real entry on the grid (not tracked by this
@@ -79,6 +142,16 @@ function PoolItem({ item, onTogglePattern, onArmPart, armedPartId }) {
           <span className={styles.poolItemTitle}>{item.subject.title}</span>
           <span className={styles.poolItemTeacher}>{teacherName}</span>
         </div>
+        {canUnclaim && (
+          <button
+            type="button"
+            className={styles.poolItemUnclaimBtn}
+            onClick={() => onUnclaimGapSubject?.(item.poolItemId)}
+            title="Change teacher"
+          >
+            Change
+          </button>
+        )}
       </div>
 
       {canToggle ? (
@@ -124,6 +197,8 @@ export default function ManualSubjectPool({
   items,
   onTogglePattern,
   onArmPart,
+  onClaimGapSubject,
+  onUnclaimGapSubject,
   armedPartId,
   isDragActive,
   isValidDropTarget,
@@ -146,7 +221,7 @@ export default function ManualSubjectPool({
         <span className={styles.poolTraySub}>
           {isDragActive
             ? "Drop here to unschedule it"
-            : "Drag a Lecture, Lecture+Lab, PE, or OJT block here to unschedule and re-arrange it"}
+            : "Any subject without a schedule yet lands here — drag a block out to unschedule it, or pick a teacher below to configure one from scratch"}
         </span>
       </div>
 
@@ -161,6 +236,8 @@ export default function ManualSubjectPool({
               onTogglePattern={onTogglePattern}
               onArmPart={onArmPart}
               armedPartId={armedPartId}
+              onClaimGapSubject={onClaimGapSubject}
+              onUnclaimGapSubject={onUnclaimGapSubject}
             />
           ))}
         </div>

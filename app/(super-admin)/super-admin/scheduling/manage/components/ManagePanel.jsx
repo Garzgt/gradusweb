@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import styles from "../page.module.css";
 import ScheduleFilterBar       from "./ScheduleFilterBar";
-import DraggableScheduleTable  from "./DraggableScheduleTable";
+import DraggableScheduleTable, { POOL_ELIGIBLE_SUBJECT_TYPES } from "./DraggableScheduleTable";
 import CourseTable             from "./CourseTable";
 import FloatingSaveBar         from "./FloatingSaveBar";
 import ConflictDropPanel       from "./ConflictDropPanel";
@@ -17,6 +17,7 @@ import {
   batchSaveEntryMoves,
   getEntryAvailabilityMap,
   getAvailableVenues,
+  getEligibleTeachersForSubjects,
 } from "../actions/manageActions";
 
 function toMins(t) {
@@ -149,6 +150,12 @@ export default function ManagePanel({
   const [poolToast,      setPoolToast]      = useState(null); // { message }
   const poolToastTimerRef = useRef(null);
 
+  // Eligible teachers for each genuinely-unscheduled subject (manual
+  // scheduling), keyed by subject id — { teacherId, teacher, maxSections,
+  // currentSections, atCapacity }[]. Populated by the gap-subjects effect
+  // below.
+  const [eligibleTeachersBySubject, setEligibleTeachersBySubject] = useState({});
+
   // Cleanup toast timers on unmount
   useEffect(() => () => {
     clearTimeout(toastTimerRef.current);
@@ -186,12 +193,40 @@ export default function ManagePanel({
   // block *plus* the 1.5h sibling still sitting elsewhere, not a valid
   // shape either way). Computed fresh each render, not stored, so it
   // updates the instant the sibling is placed back or pulled in too.
-  const visiblePooledSubjects = pooledSubjects
+  const manuallyPooledSubjects = pooledSubjects
     .filter(item => item.sectionId === selectedSectionId)
     .map(item => ({
       ...item,
       hasSiblingOnGrid: entries.some(e => e.subject_id === item.subject?.id),
     }));
+
+  // Manual scheduling: any required subject with no real schedule row shows
+  // up as a claimable pool card too — whether that's a lone straggler after
+  // generation, or every subject on a section that's never been generated
+  // at all. Live-derived, not stored — self-heals the instant something's
+  // placed and saved. The second filter stops a subject the admin just
+  // dragged its only entry out of (0 real entries, but already has a manual
+  // pool item) from also rendering as a duplicate gap card.
+  const gapSubjects = hasSubjects
+    ? subjects
+        .filter(s => POOL_ELIGIBLE_SUBJECT_TYPES.has(s.subject_type))
+        .filter(s => !entries.some(e => e.subject_id === s.id))
+        .filter(s => !manuallyPooledSubjects.some(p => p.subject?.id === s.id))
+    : [];
+  const gapSubjectIdsKey = gapSubjects.map(s => s.id).join(",");
+
+  const generationGapItems = gapSubjects.map(s => ({
+    poolItemId: `gap-${s.id}`,
+    subject: s,
+    sectionId: selectedSectionId,
+    teacherId: null,
+    teacher: null,
+    sourceEntryIds: [],
+    eligibleTeachers: eligibleTeachersBySubject[s.id] ?? [],
+    parts: [],
+  }));
+
+  const visiblePooledSubjects = [...manuallyPooledSubjects, ...generationGapItems];
 
   // ── Section change ──────────────────────────────────────────────────────────
   function handleSectionChange(id) {
@@ -246,6 +281,25 @@ export default function ManagePanel({
         }
       });
   }, [selectedSectionId, activeTerm?.id]);
+
+  // Batch-fetch eligible teachers for whichever subjects are currently
+  // sitting as unclaimed gap cards, keyed on the id set (not the derived
+  // gapSubjects array itself, which is a new object every render — this
+  // only refires when the actual set of gap subjects changes).
+  useEffect(() => {
+    if (!gapSubjectIdsKey || !activeTerm?.id) return;
+    const subjectIds = gapSubjectIdsKey.split(",");
+    const termId     = activeTerm.id;
+    getEligibleTeachersForSubjects({ subjectIds, termId })
+      .then(result => {
+        if (activeTerm.id === termId) {
+          setEligibleTeachersBySubject(prev => ({ ...prev, ...result }));
+        }
+      })
+      .catch(() => {
+        // Silently fail — gap cards just show "no eligible teachers" until retried.
+      });
+  }, [gapSubjectIdsKey, activeTerm?.id]);
 
   // ── Pre-drag: fetch slot availability map ──────────────────────────────────
   async function handleDragStarted(entry) {
@@ -499,6 +553,89 @@ export default function ManagePanel({
     showPoolToast("Only Lecture, Lecture+Lab, PE, or OJT subjects can be unscheduled this way.");
   }
 
+  function part(sessionType, durationMinutes) {
+    return { partId: crypto.randomUUID(), sessionType, durationMinutes, venueId: null, venue: null, placed: false };
+  }
+
+  // Default part shape for a subject with no existing entry to copy hours
+  // from (manual, from-scratch scheduling). Mirrors
+  // lib/scheduling/patternResolver.js's own defaults — read, not imported,
+  // matching how this session's other engine-mirroring fixes (BSHM comlab
+  // routing, OJT max-days exemption) were done, to avoid a new cross-module
+  // import path into the generation engine. Numbers: resolveSingleDay
+  // (lecture_only=3h/pe=2h/ojt=6h), resolveFlexibleSplit/
+  // resolveSplitLectureOnly (1.5h×2), getSplitLecLabHours (BSIT 2h/3h, else
+  // lec_units/lab_units*3), resolveCombinedLecLab (fixed 5h),
+  // resolveBSHMOjtSplit (3×3h, 3 different days).
+  function getDefaultPartsForSubject(subject, programCode) {
+    const prog = String(programCode || "").trim().toUpperCase();
+
+    if (subject.subject_type === "lecture_lab") {
+      if (subject.delivery_pattern === "combined_lec_lab") {
+        return { pattern: "combined_lec_lab", parts: [part("lecture", 300)] };
+      }
+      const { lectureHours, labHours } = prog === "BSIT"
+        ? { lectureHours: 2, labHours: 3 }
+        : {
+            lectureHours: subject.lec_units > 0 ? subject.lec_units : 2,
+            labHours: subject.lab_units > 0 ? subject.lab_units * 3 : 3,
+          };
+      return {
+        pattern: "split_lec_lab",
+        parts: [part("lecture", lectureHours * 60), part("lab", labHours * 60)],
+      };
+    }
+
+    if (subject.subject_type === "pe") {
+      return { pattern: "pe", parts: [part("pe", 120)] };
+    }
+
+    if (subject.subject_type === "ojt") {
+      return prog === "BSHM"
+        ? { pattern: "ojt", parts: [part("ojt", 180), part("ojt", 180), part("ojt", 180)] }
+        : { pattern: "ojt", parts: [part("ojt", 360)] };
+    }
+
+    // lecture_only
+    return subject.delivery_pattern === "split_lec_lab" || subject.delivery_pattern === "split_lecture_only"
+      ? { pattern: "split", parts: [part("lecture", 90), part("lecture", 90)] }
+      : { pattern: "single_day", parts: [part("lecture", 180)] };
+  }
+
+  // Claiming a gap card: pick a teacher, compute its default shape, and
+  // promote it into a real pooledSubjects entry — from here it's
+  // structurally identical to a dragged pool item and flows through every
+  // already-built mechanism unchanged (click-to-arm, handlePoolPlace,
+  // per-part Save, Discard reconciliation). No pendingChange is queued for
+  // the claim itself — nothing was deleted, so there's nothing to undo
+  // until a part is actually placed.
+  function handleClaimGapSubject(subject, teacher) {
+    const programCode = selectedSection?.programs?.code ?? "";
+    const { pattern, parts } = getDefaultPartsForSubject(subject, programCode);
+    setPooledSubjects(prev => [...prev, {
+      poolItemId: crypto.randomUUID(),
+      subject,
+      sectionId: selectedSectionId,
+      teacherId: teacher.teacherId,
+      teacher:   teacher.teacher,
+      pattern,
+      sourceEntryIds: [],
+      parts,
+    }]);
+  }
+
+  // Undo a mis-click: a claim with nothing placed yet has no pendingChange
+  // and no real DB row, so undoing it is just dropping the pool item —
+  // the subject falls straight back into the re-derivable gap list (see
+  // generationGapItems) and shows up as an unclaimed "pick a teacher" card
+  // again on the next render. Only valid for a still-fully-unplaced claim;
+  // once any part is placed the teacher is already tied into a pending
+  // insert, and there's no "edit teacher" path for that (same as a real
+  // placed entry) — drag it back to the pool first.
+  function handleUnclaimGapSubject(poolItemId) {
+    setPooledSubjects(prev => prev.filter(item => item.poolItemId !== poolItemId));
+  }
+
   // Single Day / Split is only a real choice for lecture_only — lecture_lab
   // (split_lec_lab vs combined_lec_lab) and pe are unscheduled/rescheduled
   // in whatever fixed shape they already have, no toggle.
@@ -670,8 +807,43 @@ export default function ManagePanel({
     const newDurMins  = toMins(newEndTime) - toMins(newStartTime);
     const syntheticId = part.id;
 
+    // A claimed-from-scratch part (see handleClaimGapSubject) has no venue
+    // yet — day/time wasn't known until this click. Auto-resolve the first
+    // available qualifying venue for this exact slot, same subject-type-aware
+    // lookup already used everywhere else in this feature. No match just
+    // leaves it unset — a valid, already-handled state, not an error (a real
+    // non-BSHM OJT entry looks the same way).
+    let resolvedVenueId = part.venue_id;
+    let resolvedVenue   = part.venues;
+    if (resolvedVenueId == null) {
+      try {
+        const programCode = selectedSection?.programs?.code ?? "";
+        const venues = await getAvailableVenues({
+          termId:          activeTerm.id,
+          dayOfWeek:       newDayOfWeek,
+          startTime:       newStartTime,
+          endTime:         newEndTime,
+          excludeEntryIds: poolItem.sourceEntryIds,
+          subjectType:     part.subjects?.subject_type ?? "",
+          sessionType:     part.session_type ?? "",
+          deliveryPattern: part.subjects?.delivery_pattern ?? "",
+          requiredVenueSubtype: part.subjects?.required_venue_subtype ?? null,
+          programCode,
+        });
+        const freeVenue = venues.find(v => v.isAvailable);
+        if (freeVenue) {
+          resolvedVenueId = freeVenue.id;
+          resolvedVenue   = { id: freeVenue.id, name: freeVenue.name, venue_type: freeVenue.venue_type };
+        }
+      } catch {
+        // Auto-resolve failed — proceed venue-less, same fallback as below.
+      }
+    }
+
     const optimisticEntry = {
       ...part,
+      venue_id:          resolvedVenueId,
+      venues:            resolvedVenue,
       day_of_week:      newDayOfWeek,
       start_time:        newStartTime,
       end_time:          newEndTime,
@@ -689,7 +861,7 @@ export default function ManagePanel({
       const conflicts = await checkNewEntryConflicts({
         termId:          activeTerm.id,
         teacherId:       part.teacher_id,
-        venueId:         part.venue_id,
+        venueId:         resolvedVenueId,
         sectionId:       part.section_id,
         subjectType:     part.subjects?.subject_type,
         excludeEntryIds: poolItem.sourceEntryIds,
@@ -707,7 +879,7 @@ export default function ManagePanel({
         conflicts.every(c => c.type === "room_overlap") &&
         maxSeverity === 2;
 
-      if (hasOnlyRoomConflict && part.venue_id) {
+      if (hasOnlyRoomConflict && resolvedVenueId) {
         const programCode = selectedSection?.programs?.code ?? "";
         try {
           const venues = await getAvailableVenues({
@@ -722,7 +894,7 @@ export default function ManagePanel({
             requiredVenueSubtype: part.subjects?.required_venue_subtype ?? null,
             programCode,
           });
-          const freeVenue = venues.find(v => v.isAvailable && v.id !== part.venue_id);
+          const freeVenue = venues.find(v => v.isAvailable && v.id !== resolvedVenueId);
 
           if (freeVenue) {
             setEntries(prev => prev.map(e =>
@@ -745,7 +917,7 @@ export default function ManagePanel({
               hasConflict: false,
             });
             // Not removed here — only pending, not saved yet (see note above).
-            showRoomChangeToast(part.venues?.name ?? "Previous room", freeVenue.name);
+            showRoomChangeToast(resolvedVenue?.name ?? "Previous room", freeVenue.name);
             return;
           }
         } catch {
@@ -761,7 +933,7 @@ export default function ManagePanel({
           sectionId:   part.section_id,
           subjectId:   part.subject_id,
           teacherId:   part.teacher_id,
-          venueId:     part.venue_id,
+          venueId:     resolvedVenueId,
           dayOfWeek:   newDayOfWeek,
           startTime:   newStartTime,
           endTime:     newEndTime,
@@ -777,7 +949,7 @@ export default function ManagePanel({
           sectionId:   part.section_id,
           subjectId:   part.subject_id,
           teacherId:   part.teacher_id,
-          venueId:     part.venue_id,
+          venueId:     resolvedVenueId,
           sessionType: part.session_type,
           conflicts,
           maxSeverity,
@@ -919,7 +1091,15 @@ export default function ManagePanel({
   // tracking an unrelated, never-placed sibling part, so discarding a
   // reopen only puts that one part back to placed:true. A still-pending
   // "place" on any part similarly just un-places that one part.
-  function reconcilePooledSubjectsForDiscard(pending) {
+  // dropUnplacedClaims: only true for an explicit Discard click — a claim
+  // (handleClaimGapSubject) has no pendingChange of its own, so it must be
+  // opted into removal specifically, not swept up by the same reconcile
+  // call handleSectionChange makes on every navigation. Merely switching
+  // sections and coming back is not "discard everything I did" — the admin
+  // never asked for that, and losing the teacher pick on a plain visit felt
+  // like a bug (it was): only an actual Discard click should undo a claim
+  // that hasn't been placed anywhere yet.
+  function reconcilePooledSubjectsForDiscard(pending, dropUnplacedClaims = false) {
     const poolItemIdsToRemove = new Set(
       pending.filter(p => p.type === "unschedule").map(p => p.poolItemId).filter(Boolean)
     );
@@ -949,12 +1129,13 @@ export default function ManagePanel({
         if (nextParts === item.parts) return item;
         return { ...item, parts: nextParts };
       })
+      .filter(item => !dropUnplacedClaims || item.sourceEntryIds.length > 0 || item.parts.some(p => p.placed))
     );
   }
 
   function handleDiscardAll() {
     setEntries(savedEntries);
-    reconcilePooledSubjectsForDiscard(pendingChanges);
+    reconcilePooledSubjectsForDiscard(pendingChanges, true);
     setPendingChanges([]);
     setConflictDialog(null);
     setSaveError(null);
@@ -1217,7 +1398,7 @@ export default function ManagePanel({
         <>
           <SectionInfoBar section={selectedSection} entries={entries} activeTerm={activeTerm} />
 
-          {!hasEntries && visiblePooledSubjects.length === 0 ? (
+          {!hasSubjects ? (
             <div className={styles.emptyCard}>
               <div className={`${styles.emptyIconWrap} ${styles.emptyIconGray}`}>
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -1225,16 +1406,10 @@ export default function ManagePanel({
                   <line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
                 </svg>
               </div>
-              <p className={styles.emptyTitle}>No schedule entries yet</p>
+              <p className={styles.emptyTitle}>No courses to schedule</p>
               <p className={styles.emptySub}>
-                {hasSubjects
-                  ? "This section has courses, but no timetable rows were generated yet."
-                  : "No active subjects match this section's curriculum/year/semester, so nothing can be generated."}
+                No active subjects match this section&apos;s curriculum/year/semester, so there&apos;s nothing to generate or configure.
               </p>
-              <Link href="/super-admin/scheduling/generate" className={styles.emptyLink}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="15 18 9 12 15 6"/></svg>
-                Back to Generate
-              </Link>
             </div>
           ) : (
             <>
@@ -1242,6 +1417,14 @@ export default function ManagePanel({
                 <div className={styles.saveErrorBanner}>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                   {saveError}
+                </div>
+              )}
+              {!hasEntries && (
+                <div className={styles.manualScheduleBanner}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  This section hasn&apos;t been generated yet — every required subject is sitting in the pool below, ready to configure by hand. Or use
+                  <Link href="/super-admin/scheduling/generate" className={styles.manualScheduleBannerLink}>Generate</Link>
+                  to build it automatically instead.
                 </div>
               )}
               <div className={styles.tableCard}>
@@ -1258,6 +1441,8 @@ export default function ManagePanel({
                   onInvalidPoolDrop={handleInvalidPoolDrop}
                   onTogglePoolPattern={handleTogglePoolPattern}
                   onPlacePoolPart={handlePoolPlace}
+                  onClaimGapSubject={handleClaimGapSubject}
+                  onUnclaimGapSubject={handleUnclaimGapSubject}
                 />
               </div>
             </>
