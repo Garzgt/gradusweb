@@ -33,7 +33,7 @@ export async function getEntriesForSection(sectionId, termId) {
       id, day_of_week, start_time, end_time, duration_minutes,
       section_id, subject_id, teacher_id, venue_id,
       schedule_status, is_manual, conflict_flag, session_type,
-      subjects!subject_id(id, subject_code, title, color_hex, subject_type, delivery_pattern, lec_units, lab_units, credit_units),
+      subjects!subject_id(id, subject_code, title, color_hex, subject_type, delivery_pattern, required_venue_subtype, lec_units, lab_units, credit_units),
       teachers!teacher_id(id, first_name, last_name),
       venues!venue_id(id, name, venue_type)
     `)
@@ -329,8 +329,12 @@ async function computeConflictsForCandidate({
       }
     }
 
-    // Teacher max teaching days check
-    if (!teacherDays.has(newDayOfWeek) && teacherDays.size >= maxTeachingDays) {
+    // Teacher max teaching days check — OJT is exempt, matching the
+    // generation engine's own deliberate ignoreMaxDays exemption for it
+    // (lib/scheduling/patternResolver.js resolveBSHMOjtSplit and
+    // resolveOjt): BSHM's OJT alone needs 3 separate days for one subject,
+    // which could easily push a teacher past a normal max-teaching-days cap.
+    if (subjectType !== "ojt" && !teacherDays.has(newDayOfWeek) && teacherDays.size >= maxTeachingDays) {
       conflicts.push({
         type:        "teacher_max_days_violation",
         severity:    2,
@@ -528,7 +532,7 @@ export async function batchSaveEntryMoves({ termId, moves }) {
 //         "conflict-teacher-unavail" | "conflict-teacher-maxday" | "overflow"
 export async function getEntryAvailabilityMap({
   termId, entryId, excludeEntryIds, teacherId, venueId, sectionId,
-  subjectType, sessionType, programCode, deliveryPattern, durationMinutes,
+  subjectType, sessionType, programCode, deliveryPattern, requiredVenueSubtype, durationMinutes,
 }) {
   const durMins    = durationMinutes ?? 30;
   const GRID_START = 3;
@@ -592,7 +596,8 @@ export async function getEntryAvailabilityMap({
     subjectType,
     sessionType,
     programCode,
-    deliveryPattern
+    deliveryPattern,
+    requiredVenueSubtype
   ).map(v => v.id).filter(id => id !== venueId);
 
   const bookingsByDay = new Map();
@@ -664,9 +669,10 @@ export async function getEntryAvailabilityMap({
       }
 
       // Teacher max days: would moving here add a new day beyond the teacher's limit?
+      // OJT is exempt — see the matching note in computeConflictsForCandidate.
       const isNewDayForTeacher = teacherId && !teacherCurrentDays.has(day);
       const teacherMaxDayViolation =
-        isNewDayForTeacher && teacherCurrentDays.size >= maxTeachingDays;
+        !isOjt && isNewDayForTeacher && teacherCurrentDays.size >= maxTeachingDays;
 
       let status;
       if (teacherBusy || sectionBusy) {
@@ -711,11 +717,12 @@ function getGeneralLectureVenues(venues, prog) {
   });
 }
 
-function filterVenuesByContext(venues, subjectType, sessionType, programCode, deliveryPattern) {
-  const prog    = normVenueName(programCode);
-  const sType   = String(sessionType  || "").toLowerCase();
-  const subjT   = String(subjectType  || "").toLowerCase();
-  const pattern = String(deliveryPattern || "").toLowerCase();
+function filterVenuesByContext(venues, subjectType, sessionType, programCode, deliveryPattern, requiredVenueSubtype) {
+  const prog       = normVenueName(programCode);
+  const sType      = String(sessionType  || "").toLowerCase();
+  const subjT      = String(subjectType  || "").toLowerCase();
+  const pattern    = String(deliveryPattern || "").toLowerCase();
+  const reqSubtype = String(requiredVenueSubtype || "").trim().toLowerCase();
 
   // OJT never needs a venue
   if (subjT === "ojt") return [];
@@ -730,10 +737,26 @@ function filterVenuesByContext(venues, subjectType, sessionType, programCode, de
       return venues.filter(v => BSIT_COMLAB_NAMES.has(normVenueName(v.name)));
     }
     if (prog === "BSHM") {
-      const labVenues = venues.filter(v => BSHM_LAB_NAMES.has(normVenueName(v.name)));
+      // A subject's explicit required_venue_subtype overrides BSHM's normal
+      // kitchen/function-hall default. "Computer Lab" means this subject is
+      // configured exactly like BSIT's own lab rule — comlab only, no
+      // lecture-room fallback, no exceptions (same as the BSIT branch
+      // above). Matches the generation engine's own
+      // subject.required_venue_subtype handling for BSHM lab/combined
+      // sessions (lib/scheduling/venueMapper.js lines 269-351).
+      if (reqSubtype === "computer lab") {
+        return venues.filter(v => BSIT_COMLAB_NAMES.has(normVenueName(v.name)));
+      }
+      const labVenues = reqSubtype === "kitchen"
+        ? venues.filter(v => normVenueName(v.name) === "KITCHEN")
+        : reqSubtype === "function hall"
+          ? venues.filter(v => normVenueName(v.name) === "FUNCTION HALL")
+          : venues.filter(v => BSHM_LAB_NAMES.has(normVenueName(v.name)));
       // BSHM's split lec/lab pattern schedules the lab half (typically 3h) as
       // its own session — unlike a combined lab block, it can also run in a
-      // general lecture room instead of being locked to KITCHEN/FUNCTION HALL.
+      // general lecture room instead of being locked to KITCHEN/FUNCTION
+      // HALL. Only applies to the kitchen/function-hall/default cases above
+      // — Computer Lab already returned early with no fallback.
       if (pattern === "split_lec_lab") {
         return [...labVenues, ...getGeneralLectureVenues(venues, prog)];
       }
@@ -773,6 +796,7 @@ export async function getAvailableVenues({
   sessionType,
   programCode,
   deliveryPattern,
+  requiredVenueSubtype,
 }) {
   // Same pool-part situation as getEntryAvailabilityMap: a not-yet-saved
   // pool part's own source rows are still physically present and must be
@@ -810,7 +834,8 @@ export async function getAvailableVenues({
     subjectType,
     sessionType,
     programCode,
-    deliveryPattern
+    deliveryPattern,
+    requiredVenueSubtype
   );
 
   return filtered.map(v => ({ ...v, isAvailable: !busyIds.has(v.id) }));

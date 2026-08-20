@@ -1424,6 +1424,16 @@
 .poolToggleBtn:disabled { cursor: not-allowed; opacity: 0.55; }
 .poolToggleBtnActive { background: #4a87d0; border-color: #4a87d0; color: #fff; }
 
+.poolItemFixedPattern {
+  align-self: flex-start;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 100px;
+  background: #f0f3f7;
+  color: #6b7c93;
+}
+
 .poolItemParts { display: flex; flex-wrap: wrap; gap: 6px; }
 .poolPartChip {
   font-size: 0.72rem;

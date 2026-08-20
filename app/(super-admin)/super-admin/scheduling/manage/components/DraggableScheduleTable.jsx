@@ -16,6 +16,15 @@ import ManualSubjectPool from "./ManualSubjectPool";
 
 export const UNSCHEDULE_POOL_ID = "unschedule-pool";
 
+// Subjects whose schedule can be pulled into the pool and rearranged.
+// lecture_only genuinely has 2 valid shapes (single_day/split), lecture_lab,
+// pe, and ojt each have exactly one fixed (program-determined) shape — no
+// toggle for those, just unschedule/reschedule as-is. ojt in particular can
+// be 1 session (most programs, 6h) or 3 separate-day sessions (BSHM, 3h
+// each) — both handled generically since parts are already derived from
+// however many real sibling entries exist, not a hardcoded count.
+export const POOL_ELIGIBLE_SUBJECT_TYPES = new Set(["lecture_only", "lecture_lab", "pe", "ojt"]);
+
 // ── Grid constants ────────────────────────────────────────────────────────────
 const GRID_ROW_START = 3;
 const GRID_ROW_PX    = 25;
@@ -489,7 +498,7 @@ export default function DraggableScheduleTable({
     if (!over || !activeEntry) return;
 
     if (over.id === UNSCHEDULE_POOL_ID) {
-      if (activeEntry.subjects?.subject_type === "lecture_only") {
+      if (POOL_ELIGIBLE_SUBJECT_TYPES.has(activeEntry.subjects?.subject_type)) {
         onDropToPool?.(activeEntry);
       } else {
         onInvalidPoolDrop?.();
@@ -660,7 +669,7 @@ export default function DraggableScheduleTable({
         onArmPart={startClickMove}
         armedPartId={clickMoveEntry?._isPoolPart ? clickMoveEntry.id : null}
         isDragActive={Boolean(activeId)}
-        isValidDropTarget={Boolean(activeId) && activeEntry?.subjects?.subject_type === "lecture_only"}
+        isValidDropTarget={Boolean(activeId) && POOL_ELIGIBLE_SUBJECT_TYPES.has(activeEntry?.subjects?.subject_type)}
         isHovering={overId === UNSCHEDULE_POOL_ID}
       />
 

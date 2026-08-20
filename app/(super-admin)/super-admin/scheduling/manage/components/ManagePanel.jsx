@@ -143,7 +143,8 @@ export default function ManagePanel({
   const [roomChangeToast, setRoomChangeToast] = useState(null);
   const toastTimerRef = useRef(null);
 
-  // Unscheduled pool (drag-out of the table) — lecture_only subjects only
+  // Unscheduled pool (drag-out of the table) — lecture_only, lecture_lab,
+  // and pe subjects (see POOL_ELIGIBLE_SUBJECT_TYPES).
   const [pooledSubjects, setPooledSubjects] = useState([]);
   const [poolToast,      setPoolToast]      = useState(null); // { message }
   const poolToastTimerRef = useRef(null);
@@ -177,11 +178,28 @@ export default function ManagePanel({
   // sections must only change what's *displayed*, never drop the array
   // itself, or an unschedule-then-save-then-switch-away loses the subject
   // with no way back.
-  const visiblePooledSubjects = pooledSubjects.filter(item => item.sectionId === selectedSectionId);
+  //
+  // hasSiblingOnGrid: each half of a split subject can be pulled in
+  // independently (see handleDropToPool) — while the OTHER half is still a
+  // real, untouched entry on the grid, toggling Single Day/Split on the
+  // pooled half would be incoherent (it'd produce e.g. a fresh 3h single
+  // block *plus* the 1.5h sibling still sitting elsewhere, not a valid
+  // shape either way). Computed fresh each render, not stored, so it
+  // updates the instant the sibling is placed back or pulled in too.
+  const visiblePooledSubjects = pooledSubjects
+    .filter(item => item.sectionId === selectedSectionId)
+    .map(item => ({
+      ...item,
+      hasSiblingOnGrid: entries.some(e => e.subject_id === item.subject?.id),
+    }));
 
   // ── Section change ──────────────────────────────────────────────────────────
   function handleSectionChange(id) {
-    // Discard pending changes when switching sections
+    // Discard pending changes when switching sections — must reconcile
+    // pooledSubjects the exact same way handleDiscardAll does, or a
+    // placed-but-unsaved pool part gets orphaned (see
+    // reconcilePooledSubjectsForDiscard for why).
+    reconcilePooledSubjectsForDiscard(pendingChanges);
     setPendingChanges([]);
     setConflictDialog(null);
     setVenuePopover(null);
@@ -253,6 +271,7 @@ export default function ManagePanel({
         sessionType:     entry.session_type ?? "",
         programCode:     selectedSection?.programs?.code ?? "",
         deliveryPattern: entry.subjects?.delivery_pattern ?? "",
+        requiredVenueSubtype: entry.subjects?.required_venue_subtype ?? null,
         durationMinutes: entry.duration_minutes ?? 30,
       });
       setDragAvailability(map);
@@ -336,6 +355,7 @@ export default function ManagePanel({
             subjectType:     entry.subjects?.subject_type ?? "",
             sessionType:     entry.session_type ?? "",
             deliveryPattern: entry.subjects?.delivery_pattern ?? "",
+            requiredVenueSubtype: entry.subjects?.required_venue_subtype ?? null,
             programCode,
           });
           const freeVenue = venues.find(v => v.isAvailable && v.id !== entry.venue_id);
@@ -476,30 +496,45 @@ export default function ManagePanel({
   }
 
   function handleInvalidPoolDrop() {
-    showPoolToast("Only Lecture-Only subjects can be unscheduled this way.");
+    showPoolToast("Only Lecture, Lecture+Lab, PE, or OJT subjects can be unscheduled this way.");
   }
 
+  // Single Day / Split is only a real choice for lecture_only — lecture_lab
+  // (split_lec_lab vs combined_lec_lab) and pe are unscheduled/rescheduled
+  // in whatever fixed shape they already have, no toggle.
   function handleTogglePoolPattern(poolItemId, nextPattern) {
     setPooledSubjects(prev => prev.map(item => {
       if (item.poolItemId !== poolItemId) return item;
+      if (item.subject?.subject_type !== "lecture_only") return item;
       if (item.pattern === nextPattern) return item;
       if (item.parts.some(p => p.placed)) return item; // guarded in the UI too
+      // Guarded in the UI too — the other half is still a real entry on the
+      // grid, not tracked by this pool item, so toggling here would produce
+      // an incoherent shape (see visiblePooledSubjects' hasSiblingOnGrid).
+      if (entries.some(e => e.subject_id === item.subject?.id)) return item;
+      const carriedVenueId = item.parts[0]?.venueId ?? null;
+      const carriedVenue   = item.parts[0]?.venue ?? null;
       const parts = nextPattern === "split"
         ? [
-            { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 90, placed: false },
-            { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 90, placed: false },
+            { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 90, venueId: carriedVenueId, venue: carriedVenue, placed: false },
+            { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 90, venueId: carriedVenueId, venue: carriedVenue, placed: false },
           ]
         : [
-            { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 180, placed: false },
+            { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 180, venueId: carriedVenueId, venue: carriedVenue, placed: false },
           ];
       return { ...item, pattern: nextPattern, parts };
     }));
   }
 
-  // Dragging a block out of the grid: either a genuine DB-backed entry being
-  // unscheduled for the first time (pulls its split sibling along, if any),
-  // or a re-drag of a pool part that was placed earlier this session but
-  // never saved (nothing to delete server-side — just goes back to unplaced).
+  // Dragging a block out of the grid: a re-drag of a pool part placed
+  // earlier this session but never saved; a re-drag of an already-saved
+  // part back out (re-merges into its existing pool item); a second,
+  // separately-dragged sibling of a subject that already has one half
+  // pooled (merges in as a new, additional part); or a genuinely fresh
+  // pull with no existing pool item at all. Each half of a split subject
+  // is pulled independently — dragging one never forces its sibling along,
+  // so the other half stays right where it is on the grid unless the admin
+  // deliberately drags it out too.
   function handleDropToPool(entry) {
     if (entry._isPoolPart) {
       setEntries(prev => prev.filter(e => e.id !== entry.id));
@@ -517,7 +552,15 @@ export default function ManagePanel({
     const existingPoolItem = pooledSubjects.find(item =>
       item.sectionId === entry.section_id && item.subject?.id === entry.subject_id
     );
-    const reopenedPart = existingPoolItem?.parts.find(p => p.placed);
+    // Match by session_type + duration, not just "any placed part" — a
+    // lecture_lab pool item can have its lecture AND lab halves placed
+    // simultaneously, and they're not interchangeable (different venue
+    // types), so grabbing the wrong one would silently mismatch them.
+    const reopenedPart = existingPoolItem?.parts.find(p =>
+      p.placed &&
+      p.sessionType === entry.session_type &&
+      p.durationMinutes === (entry.duration_minutes ?? 0)
+    );
     if (existingPoolItem && reopenedPart) {
       setEntries(prev => prev.filter(e => e.id !== entry.id));
       setPooledSubjects(prev => prev.map(item =>
@@ -525,7 +568,11 @@ export default function ManagePanel({
           ? {
               ...item,
               sourceEntryIds: [...new Set([...item.sourceEntryIds, entry.id])],
-              parts: item.parts.map(p => p.partId === reopenedPart.partId ? { ...p, placed: false } : p),
+              // Keep the part's venue in sync in case it was edited (pencil
+              // icon) after placement but before this re-drag.
+              parts: item.parts.map(p => p.partId === reopenedPart.partId
+                ? { ...p, placed: false, venueId: entry.venue_id, venue: entry.venues }
+                : p),
             }
           : item
       ));
@@ -543,20 +590,48 @@ export default function ManagePanel({
       return;
     }
 
-    const siblings       = entries.filter(e => e.subject_id === entry.subject_id);
-    const sourceEntryIds = siblings.map(e => e.id);
-    const pattern         = siblings.length >= 2 ? "split" : "single_day";
+    // The subject already has a pool item (its other half was dragged out
+    // separately, earlier), and this entry isn't reopening a placed part —
+    // it's a genuinely new, not-yet-pooled sibling being added in. Merge it
+    // into the SAME card as a new part rather than spawning a duplicate.
+    if (existingPoolItem) {
+      setEntries(prev => prev.filter(e => e.id !== entry.id));
+      const newPart = {
+        partId:          crypto.randomUUID(),
+        sessionType:     entry.session_type,
+        durationMinutes: entry.duration_minutes,
+        venueId:         entry.venue_id,
+        venue:           entry.venues,
+        placed:          false,
+      };
+      setPooledSubjects(prev => prev.map(item =>
+        item.poolItemId === existingPoolItem.poolItemId
+          ? {
+              ...item,
+              sourceEntryIds: [...new Set([...item.sourceEntryIds, entry.id])],
+              parts: [...item.parts, newPart],
+            }
+          : item
+      ));
+      addPendingChange({ type: "unschedule", entryIds: [entry.id], poolItemId: existingPoolItem.poolItemId });
+      return;
+    }
 
-    setEntries(prev => prev.filter(e => !sourceEntryIds.includes(e.id)));
+    // Nothing pooled for this subject yet — start a fresh pool item with
+    // just this one entry. pattern reflects how many sessions the subject
+    // currently has on the grid overall (used to pick a sensible label/
+    // toggle default), not what gets pulled in — that's this entry alone.
+    const siblingCount = entries.filter(e => e.subject_id === entry.subject_id).length;
+    const subjectType   = entry.subjects?.subject_type;
+    const pattern = subjectType === "lecture_only"
+      ? (siblingCount >= 2 ? "split" : "single_day")
+      : subjectType === "lecture_lab"
+        ? (siblingCount >= 2 ? "split_lec_lab" : "combined_lec_lab")
+        : subjectType === "ojt"
+          ? "ojt"
+          : "pe";
 
-    const parts = pattern === "split"
-      ? [
-          { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 90, placed: false },
-          { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 90, placed: false },
-        ]
-      : [
-          { partId: crypto.randomUUID(), sessionType: "lecture", durationMinutes: 180, placed: false },
-        ];
+    setEntries(prev => prev.filter(e => e.id !== entry.id));
 
     const poolItemId = crypto.randomUUID();
     setPooledSubjects(prev => [...prev, {
@@ -565,21 +640,22 @@ export default function ManagePanel({
       sectionId:  entry.section_id,
       teacherId:  entry.teacher_id,
       teacher:    entry.teachers,
-      venueId:    entry.venue_id,
-      venue:      entry.venues,
       pattern,
-      sourceEntryIds,
-      parts,
+      sourceEntryIds: [entry.id],
+      parts: [{
+        partId:          crypto.randomUUID(),
+        sessionType:     entry.session_type,
+        durationMinutes: entry.duration_minutes,
+        venueId:         entry.venue_id,
+        venue:           entry.venues,
+        placed:          false,
+      }],
     }]);
 
     // poolItemId lets handleDiscardAll tell "still pending, not yet saved"
     // pool items (which it should undo) apart from ones a previous save
     // already committed (which it must leave alone).
-    addPendingChange({ type: "unschedule", entryIds: sourceEntryIds, poolItemId });
-
-    if (siblings.length >= 2) {
-      showPoolToast(`Pulled both sessions of ${entry.subjects?.subject_code ?? "this subject"} into the pool.`);
-    }
+    addPendingChange({ type: "unschedule", entryIds: [entry.id], poolItemId });
   }
 
   // Placing a pool part onto the grid — mirrors handleDrop, but the entry
@@ -643,6 +719,7 @@ export default function ManagePanel({
             subjectType:     part.subjects?.subject_type ?? "",
             sessionType:     part.session_type ?? "",
             deliveryPattern: part.subjects?.delivery_pattern ?? "",
+            requiredVenueSubtype: part.subjects?.required_venue_subtype ?? null,
             programCode,
           });
           const freeVenue = venues.find(v => v.isAvailable && v.id !== part.venue_id);
@@ -818,26 +895,33 @@ export default function ManagePanel({
     }
   }
 
-  function handleDiscardAll() {
-    setEntries(savedEntries);
-
-    // A pool item is only "undo-able" if it still has a pending change
-    // attached — an "unschedule" that was already saved in an earlier
-    // Save click has no pending change left by the time a *later* Discard
-    // runs, so it must be left alone (its subject is genuinely, permanently
-    // unscheduled — the pool tray is the only place left to see/replace it).
-    //
-    // Only a genuinely fresh "unschedule" (the pool item didn't exist
-    // before this drag-out) removes the whole item — its original entries
-    // are already restored above by setEntries, so there's nothing left
-    // for the pool to track. A "reopen" (re-dragging an already-saved part
-    // of an EXISTING pool item back out — see handleDropToPool) must NOT
-    // remove the item wholesale: that item may still be legitimately
-    // tracking an unrelated, never-placed sibling part, so discarding a
-    // reopen only puts that one part back to placed:true. A still-pending
-    // "place" on any part similarly just un-places that one part.
+  // Undoes pooledSubjects' side of a set of about-to-be-discarded pending
+  // changes — shared by handleDiscardAll (explicit Discard click) and
+  // handleSectionChange (an implicit discard: switching sections abandons
+  // whatever wasn't saved). Both must reconcile the pool the same way, or a
+  // placed-but-unsaved part left stranded by one path and not the other
+  // ends up permanently marked placed:true with nothing backing it — on the
+  // grid it never existed (never saved), and in the pool it looks
+  // unavailable (already "placed"), so it's effectively lost either way.
+  //
+  // A pool item is only "undo-able" if it still has a pending change
+  // attached — an "unschedule" that was already saved in an earlier
+  // Save click has no pending change left by the time a *later* discard
+  // runs, so it must be left alone (its subject is genuinely, permanently
+  // unscheduled — the pool tray is the only place left to see/replace it).
+  //
+  // Only a genuinely fresh "unschedule" (the pool item didn't exist
+  // before this drag-out) removes the whole item — its original entries
+  // are restored separately (setEntries(savedEntries)), so there's nothing
+  // left for the pool to track. A "reopen" (re-dragging an already-saved
+  // part of an EXISTING pool item back out — see handleDropToPool) must NOT
+  // remove the item wholesale: that item may still be legitimately
+  // tracking an unrelated, never-placed sibling part, so discarding a
+  // reopen only puts that one part back to placed:true. A still-pending
+  // "place" on any part similarly just un-places that one part.
+  function reconcilePooledSubjectsForDiscard(pending) {
     const poolItemIdsToRemove = new Set(
-      pendingChanges.filter(p => p.type === "unschedule").map(p => p.poolItemId).filter(Boolean)
+      pending.filter(p => p.type === "unschedule").map(p => p.poolItemId).filter(Boolean)
     );
     setPooledSubjects(prev => prev
       .filter(item => !poolItemIdsToRemove.has(item.poolItemId))
@@ -845,7 +929,7 @@ export default function ManagePanel({
         let nextParts = item.parts;
 
         const reopenPartIds = new Set(
-          pendingChanges
+          pending
             .filter(p => p.type === "reopen" && p.poolItemId === item.poolItemId)
             .map(p => p.partId)
         );
@@ -854,7 +938,7 @@ export default function ManagePanel({
         }
 
         const placedIds = new Set(
-          pendingChanges
+          pending
             .filter(p => p.type === "place" && p.poolItemId === item.poolItemId)
             .map(p => p.entryId)
         );
@@ -866,7 +950,11 @@ export default function ManagePanel({
         return { ...item, parts: nextParts };
       })
     );
+  }
 
+  function handleDiscardAll() {
+    setEntries(savedEntries);
+    reconcilePooledSubjectsForDiscard(pendingChanges);
     setPendingChanges([]);
     setConflictDialog(null);
     setSaveError(null);
@@ -1129,7 +1217,7 @@ export default function ManagePanel({
         <>
           <SectionInfoBar section={selectedSection} entries={entries} activeTerm={activeTerm} />
 
-          {!hasEntries ? (
+          {!hasEntries && visiblePooledSubjects.length === 0 ? (
             <div className={styles.emptyCard}>
               <div className={`${styles.emptyIconWrap} ${styles.emptyIconGray}`}>
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">

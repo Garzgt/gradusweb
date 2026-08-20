@@ -33,6 +33,7 @@ export default function VenueEditPopover({ state, termId, onSelect, onClose }) {
       subjectType:     state.entry.subjects?.subject_type ?? "",
       sessionType:     state.entry.session_type ?? "",
       deliveryPattern: state.entry.subjects?.delivery_pattern ?? "",
+      requiredVenueSubtype: state.entry.subjects?.required_venue_subtype ?? null,
       programCode:     state.programCode ?? "",
     })
       .then(data => {

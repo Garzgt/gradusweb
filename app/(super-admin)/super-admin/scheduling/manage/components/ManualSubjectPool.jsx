@@ -6,6 +6,16 @@ import { UNSCHEDULE_POOL_ID } from "./DraggableScheduleTable";
 
 const PATTERN_LABEL = { single_day: "Single Day", split: "Split" };
 
+// Informational (non-toggle) label for subjects whose pattern is fixed —
+// lecture_lab, pe, and ojt only ever have one valid (program-determined)
+// shape once pulled into the pool, so there's nothing to switch between.
+const FIXED_PATTERN_LABEL = {
+  split_lec_lab:    "Split Lecture + Lab",
+  combined_lec_lab: "Combined Lecture + Lab",
+  pe:               "PE",
+  ojt:              "OJT",
+};
+
 function PoolPart({ item, part, onArmPart, armedPartId }) {
   const isArmed   = armedPartId === part.partId;
   const isPlaced  = part.placed;
@@ -24,8 +34,8 @@ function PoolPart({ item, part, onArmPart, armedPartId }) {
         subjects:         item.subject,
         teacher_id:       item.teacherId,
         teachers:         item.teacher,
-        venue_id:         item.venueId,
-        venues:           item.venue,
+        venue_id:         part.venueId,
+        venues:           part.venue,
         section_id:       item.sectionId,
         duration_minutes: part.durationMinutes,
         session_type:     part.sessionType,
@@ -48,6 +58,16 @@ function PoolItem({ item, onTogglePattern, onArmPart, armedPartId }) {
   const teacherName  = item.teacher
     ? `${item.teacher.last_name}, ${item.teacher.first_name}`
     : "TBA";
+  const isLectureOnly = item.subject?.subject_type === "lecture_only";
+  // Each half of a split subject can be pooled independently — while the
+  // other half is still a real entry on the grid (not tracked by this
+  // card), toggling Single Day/Split would produce an incoherent shape.
+  const canToggle = isLectureOnly && !item.hasSiblingOnGrid;
+  const infoLabel = canToggle
+    ? null
+    : item.hasSiblingOnGrid
+      ? "Other session still on the grid"
+      : (FIXED_PATTERN_LABEL[item.pattern] ?? item.pattern);
 
   return (
     <div className={styles.poolItem}>
@@ -61,20 +81,29 @@ function PoolItem({ item, onTogglePattern, onArmPart, armedPartId }) {
         </div>
       </div>
 
-      <div className={styles.poolItemToggle}>
-        {["single_day", "split"].map((pattern) => (
-          <button
-            key={pattern}
-            type="button"
-            className={`${styles.poolToggleBtn} ${item.pattern === pattern ? styles.poolToggleBtnActive : ""}`}
-            disabled={anyPlaced}
-            onClick={() => onTogglePattern(item.poolItemId, pattern)}
-            title={anyPlaced ? "Move the placed session back to the pool first" : undefined}
-          >
-            {PATTERN_LABEL[pattern]}
-          </button>
-        ))}
-      </div>
+      {canToggle ? (
+        <div className={styles.poolItemToggle}>
+          {["single_day", "split"].map((pattern) => (
+            <button
+              key={pattern}
+              type="button"
+              className={`${styles.poolToggleBtn} ${item.pattern === pattern ? styles.poolToggleBtnActive : ""}`}
+              disabled={anyPlaced}
+              onClick={() => onTogglePattern(item.poolItemId, pattern)}
+              title={anyPlaced ? "Move the placed session back to the pool first" : undefined}
+            >
+              {PATTERN_LABEL[pattern]}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <span
+          className={styles.poolItemFixedPattern}
+          title={item.hasSiblingOnGrid ? "Pull the other session into the pool too to switch Single Day/Split" : undefined}
+        >
+          {infoLabel}
+        </span>
+      )}
 
       <div className={styles.poolItemParts}>
         {item.parts.map((part) => (
@@ -116,8 +145,8 @@ export default function ManualSubjectPool({
         <span className={styles.poolTrayTitle}>Unscheduled</span>
         <span className={styles.poolTraySub}>
           {isDragActive
-            ? "Drop a Lecture-Only subject here to unschedule it"
-            : "Drag a Lecture-Only block here to unschedule and re-arrange it"}
+            ? "Drop here to unschedule it"
+            : "Drag a Lecture, Lecture+Lab, PE, or OJT block here to unschedule and re-arrange it"}
         </span>
       </div>
 
