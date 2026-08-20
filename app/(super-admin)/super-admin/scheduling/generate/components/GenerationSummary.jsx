@@ -371,6 +371,7 @@ function buildAIDiagnosticReport(job) {
       full_term_neighbor_rescue_ms: 'Full-term neighbor rescue',
       single_entry_swap_rescue_ms: 'Single-entry swap rescue',
       venue_congestion_rescue_ms: 'Venue congestion rescue',
+      split_lec_lab_venue_rescue_ms: 'Split lec/lab venue rescue',
       quota_rebalance_rescue_ms: 'Quota rebalance rescue',
       room_preference_rescue_ms: 'Room preference rescue',
       finalization_ms: 'Finalization',
@@ -480,6 +481,18 @@ function buildAIDiagnosticReport(job) {
       s(`- Applied: ${congestionRescue.applied}`);
       if (congestionRescue.applied && Array.isArray(congestionRescue.swaps)) {
         congestionRescue.swaps.forEach((swap) => {
+          s(`- Displaced ${swap.displaced_subject} (${swap.displaced_section}) to free a room for ${swap.subject} (${swap.section})`);
+        });
+      }
+      s('');
+    }
+
+    const splitVenueRescue = stratMeta.split_lec_lab_venue_rescue;
+    if (splitVenueRescue?.attempted) {
+      h('### SPLIT LEC/LAB VENUE RESCUE');
+      s(`- Applied: ${splitVenueRescue.applied}`);
+      if (splitVenueRescue.applied && Array.isArray(splitVenueRescue.swaps)) {
+        splitVenueRescue.swaps.forEach((swap) => {
           s(`- Displaced ${swap.displaced_subject} (${swap.displaced_section}) to free a room for ${swap.subject} (${swap.section})`);
         });
       }
