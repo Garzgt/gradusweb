@@ -2413,31 +2413,77 @@
 .quotaCell {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
-.quotaInput {
-  width: 44px;
+.quotaInputWrap {
+  display: inline-flex;
+  align-items: center;
   height: 28px;
-  padding: 0 6px;
+  width: 100px;
+  padding-left: 10px;
   border: 1.5px solid #d0d8e4;
   border-radius: 6px;
+  background: #ffffff;
+  overflow: hidden;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.quotaInputWrap:hover { border-color: #b7c3d6; }
+
+.quotaInputWrapEmpty { border-style: dashed; background: transparent; }
+
+.quotaInputWrapSaving { opacity: 0.6; }
+
+.quotaValue {
   font-size: 0.82rem;
   font-weight: 700;
   color: #1c3356;
-  text-align: center;
-  outline: none;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  white-space: nowrap;
 }
 
-.quotaInput:focus {
-  border-color: #4a87d0;
-  box-shadow: 0 0 0 3px rgba(74, 135, 208, 0.15);
+.quotaInputWrapEmpty .quotaValue { color: #b0bbc9; font-weight: 600; }
+
+.quotaUnit {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #9aabbc;
+  margin-left: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.quotaInput::placeholder { color: #c6cfda; font-weight: 500; }
+.quotaStepper {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  margin-left: auto;
+  flex-shrink: 0;
+  border-left: 1px solid #e4eaf2;
+}
 
-.quotaSaving { color: #9aabbc; }
+.quotaStepBtn {
+  flex: 1;
+  width: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #6b7c93;
+  cursor: pointer;
+  padding: 0;
+  transition: background 100ms ease, color 100ms ease;
+}
+
+.quotaStepBtn:not(:last-child) { border-bottom: 1px solid #e4eaf2; }
+
+.quotaStepBtn:hover:not(:disabled) { background: #eff6ff; color: #4a87d0; }
+
+.quotaStepBtn:disabled { color: #d5dce5; cursor: not-allowed; }
+
+.quotaSaving { color: #9aabbc; font-size: 0.78rem; white-space: nowrap; }
 
 .coverageBadge {
   display: inline-flex;
@@ -2463,8 +2509,11 @@
 }
 
 .roomBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 28px;
-  max-width: 140px;
+  max-width: 150px;
   padding: 0 10px;
   border: 1.5px solid #d0d8e4;
   border-radius: 6px;
@@ -2473,13 +2522,19 @@
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   transition: border-color 120ms ease, background 120ms ease;
 }
 
 .roomBtn:hover { border-color: #4a87d0; background: #eff6ff; }
+
+.roomBtn svg { flex-shrink: 0; opacity: 0.7; }
+
+.roomBtnText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .roomBtnEmpty {
   color: #b0bbc9;

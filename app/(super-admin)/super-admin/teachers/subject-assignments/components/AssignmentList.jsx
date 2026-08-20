@@ -218,6 +218,13 @@ export default function AssignmentList({
 
     const needed = sectionsNeedingBySubject.get(subjectId) ?? 0;
     const covered = quotaSumBySubject.get(subjectId) ?? 0;
+    if (needed > 0 && covered > needed) {
+      return (
+        <span className={`${styles.coverageBadge} ${styles.coverageBadgeWarn}`} title="Combined quotas add up to more sections than actually need this subject.">
+          Over-allocated — {covered} of {needed}
+        </span>
+      );
+    }
     const ok = needed > 0 && covered >= needed;
     return (
       <span className={`${styles.coverageBadge} ${ok ? styles.coverageBadgeOk : styles.coverageBadgeWarn}`}>
@@ -226,16 +233,35 @@ export default function AssignmentList({
     );
   }
 
-  // ── Max Sections / Preferred Room handlers ──────────────────────────────
+  // ── Max Sections stepper ─────────────────────────────────────────────────
 
-  async function handleQuotaBlur(assignment, rawValue) {
-    const trimmed = String(rawValue ?? "").trim();
-    const nextValue = trimmed === "" ? null : Number(trimmed);
-    if (nextValue === (assignment.max_sections ?? null)) return; // unchanged
-    if (nextValue !== null && (!Number.isFinite(nextValue) || nextValue <= 0)) {
-      setToast({ message: "Max sections must be a positive number.", type: "error" });
-      return;
+  // What this subject's combined quota would be if `assignment` alone changed
+  // to `candidateValue` — used both to decide whether a step is allowed and
+  // to disable the ▲ button before the admin can even try it.
+  function projectedQuotaSum(assignment, candidateValue) {
+    const currentSum = quotaSumBySubject.get(assignment.subject_id) ?? 0;
+    const priorContribution = assignment.max_sections ?? 0;
+    return currentSum - priorContribution + candidateValue;
+  }
+
+  function isQuotaAtCeiling(assignment) {
+    const needed = sectionsNeedingBySubject.get(assignment.subject_id) ?? 0;
+    if (needed <= 0) return false;
+    return projectedQuotaSum(assignment, (assignment.max_sections ?? 0) + 1) > needed;
+  }
+
+  async function handleQuotaStep(assignment, delta) {
+    const current = assignment.max_sections ?? null;
+    let nextValue;
+    if (delta > 0) {
+      nextValue = (current ?? 0) + 1;
+      const needed = sectionsNeedingBySubject.get(assignment.subject_id) ?? 0;
+      if (needed > 0 && projectedQuotaSum(assignment, nextValue) > needed) return; // at ceiling — button should already be disabled
+    } else {
+      if (current == null) return; // already uncapped, nothing lower
+      nextValue = current - 1 > 0 ? current - 1 : null; // below 1 clears the cap
     }
+
     setSavingIds((prev) => new Set(prev).add(assignment.id));
     const result = await updateAssignmentAction(assignment.id, { max_sections: nextValue });
     setSavingIds((prev) => { const n = new Set(prev); n.delete(assignment.id); return n; });
@@ -282,9 +308,21 @@ export default function AssignmentList({
     return (subj.lec_units ?? 0) + (subj.lab_units ?? 0) * 3;
   }
 
+  // How many sections this one assignment really represents: the quota if
+  // one's set, otherwise the teacher is uncapped and can be tried for every
+  // section currently needing the subject (same rule as the coverage badge).
+  function effectiveSectionsForAssignment(a) {
+    if (a.max_sections != null) return Number(a.max_sections);
+    return sectionsNeedingBySubject.get(a.subject_id) ?? 0;
+  }
+
+  function assignmentTeachingHours(a) {
+    return teachingHoursForSubject(subjectMap[a.subject_id]) * effectiveSectionsForAssignment(a);
+  }
+
   function getTeacherTeachingHours(teacherId) {
     const ta = teacherAssignmentMap[teacherId] ?? [];
-    return ta.reduce((sum, a) => sum + teachingHoursForSubject(subjectMap[a.subject_id]), 0);
+    return ta.reduce((sum, a) => sum + assignmentTeachingHours(a), 0);
   }
 
   function getTeachingHoursLimit(teacher) {
@@ -522,18 +560,37 @@ export default function AssignmentList({
                         </td>
                         <td>
                           <div className={styles.quotaCell}>
-                            <input
-                              key={`ms-${a.id}-${a.max_sections ?? "none"}`}
-                              type="number"
-                              min={1}
-                              className={styles.quotaInput}
-                              defaultValue={a.max_sections ?? ""}
-                              placeholder="Any"
-                              disabled={isSaving}
-                              onBlur={(e) => handleQuotaBlur(a, e.target.value)}
-                              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                            <div
+                              className={`${styles.quotaInputWrap} ${a.max_sections == null ? styles.quotaInputWrapEmpty : ""} ${isSaving ? styles.quotaInputWrapSaving : ""}`}
                               title="How many sections of this subject this teacher should teach — a soft cap, the engine can exceed it rather than leave a section unscheduled"
-                            />
+                            >
+                              <span className={styles.quotaValue}>{a.max_sections ?? "No cap"}</span>
+                              {a.max_sections != null && (
+                                <span className={styles.quotaUnit}>
+                                  {Number(a.max_sections) === 1 ? "section" : "sections"}
+                                </span>
+                              )}
+                              <div className={styles.quotaStepper}>
+                                <button
+                                  type="button"
+                                  className={styles.quotaStepBtn}
+                                  onClick={() => handleQuotaStep(a, 1)}
+                                  disabled={isSaving || isQuotaAtCeiling(a)}
+                                  title={isQuotaAtCeiling(a) ? "Already at the max — no more sections need this subject" : "Add a section"}
+                                >
+                                  <StepperArrowIcon direction="up" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className={styles.quotaStepBtn}
+                                  onClick={() => handleQuotaStep(a, -1)}
+                                  disabled={isSaving || a.max_sections == null}
+                                  title="Remove a section"
+                                >
+                                  <StepperArrowIcon direction="down" />
+                                </button>
+                              </div>
+                            </div>
                             {isSaving ? <span className={styles.quotaSaving}>Saving…</span> : renderCoverageBadge(a.subject_id)}
                           </div>
                         </td>
@@ -545,7 +602,8 @@ export default function AssignmentList({
                             disabled={isSaving}
                             title={preferredVenue ? `${preferredVenue.name} — tried first, falls back automatically if busy` : "No preference — click to set one"}
                           >
-                            {preferredVenue ? preferredVenue.name : "Any room"}
+                            <DoorIcon />
+                            <span className={styles.roomBtnText}>{preferredVenue ? preferredVenue.name : "Any room"}</span>
                           </button>
                         </td>
                         <td style={{ textAlign: "right" }}>
@@ -789,10 +847,7 @@ export default function AssignmentList({
                   {pagedTeachers.map((teacher) => {
                     const displayName = teacherDisplayName(teacher);
                     const ta = teacherAssignmentMap[teacher.id] ?? [];
-                    const usedHrs = ta.reduce(
-                      (sum, a) => sum + teachingHoursForSubject(subjectMap[a.subject_id]),
-                      0
-                    );
+                    const usedHrs = ta.reduce((sum, a) => sum + assignmentTeachingHours(a), 0);
                     const usedUnits = ta.reduce(
                       (sum, a) => sum + (subjectMap[a.subject_id]?.credit_units ?? 0),
                       0
@@ -983,6 +1038,28 @@ function CalendarIcon() {
       <line x1="16" y1="2" x2="16" y2="6" />
       <line x1="8" y1="2" x2="8" y2="6" />
       <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  );
+}
+
+function StepperArrowIcon({ direction }) {
+  return (
+    <svg
+      width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"
+      style={direction === "up" ? { transform: "rotate(180deg)" } : undefined}
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
+function DoorIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 21h18" />
+      <path d="M6 21V5a2 2 0 0 1 2-2h5l5 3v15" />
+      <path d="M13 12v.01" />
     </svg>
   );
 }
