@@ -169,6 +169,12 @@ export default function ManagePanel({
   const [deleteError,     setDeleteError]     = useState(null);
   const [deleteFeedback,  setDeleteFeedback]  = useState(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  // In-app confirm step for the Delete button — replaces the native
+  // window.confirm() popup. First click arms it (button becomes "Confirm
+  // Delete", summary box turns into an explicit warning); only the second
+  // click actually deletes. Reset any time what's about to be deleted could
+  // have changed, so an old confirm can't silently apply to a new scope.
+  const [deleteArmed, setDeleteArmed] = useState(false);
 
   // Live counters
   const [liveTotalEntries, setLiveTotalEntries] = useState(totalEntries ?? 0);
@@ -1226,6 +1232,7 @@ export default function ManagePanel({
   function openDeleteModal() {
     setDeleteError(null);
     setDeleteFeedback(null);
+    setDeleteArmed(false);
     setShowDeleteModal(true);
   }
   function closeDeleteModal() {
@@ -1233,6 +1240,17 @@ export default function ManagePanel({
     setShowDeleteModal(false);
     setDeleteError(null);
     setDeleteFeedback(null);
+    setDeleteArmed(false);
+  }
+
+  // First click arms the in-modal confirm step; the second (now-relabeled
+  // "Confirm Delete") click actually runs it.
+  function handleDeleteButtonClick() {
+    if (!deleteArmed) {
+      setDeleteArmed(true);
+      return;
+    }
+    handleScopedDelete();
   }
 
   function getDeleteLabel() {
@@ -1244,12 +1262,10 @@ export default function ManagePanel({
   async function handleScopedDelete() {
     setDeleteError(null);
     setDeleteFeedback(null);
+    setDeleteArmed(false);
     if (!activeTerm?.id)                                   { setDeleteError("No active term found."); return; }
     if (deleteScope === "program" && !deleteProgramId)     { setDeleteError("Select a program before deleting."); return; }
     if (deleteScope === "single_section" && !selectedSectionId) { setDeleteError("Select a section before deleting."); return; }
-
-    const confirmed = window.confirm(`Delete ${getDeleteLabel()}?\n\nThis action removes schedule entries and related conflicts for the selected scope.`);
-    if (!confirmed) return;
 
     setIsDeleting(true);
     try {
@@ -1383,7 +1399,7 @@ export default function ManagePanel({
                       key={opt.value}
                       type="button"
                       className={`${styles.deleteScopeChip} ${deleteScope === opt.value ? styles.deleteScopeChipActive : ""}`}
-                      onClick={() => { setDeleteScope(opt.value); setDeleteError(null); setDeleteFeedback(null); }}
+                      onClick={() => { setDeleteScope(opt.value); setDeleteError(null); setDeleteFeedback(null); setDeleteArmed(false); }}
                       disabled={isDeleting}
                     >
                       {opt.label}
@@ -1400,7 +1416,7 @@ export default function ManagePanel({
                         key={p.id}
                         type="button"
                         className={`${styles.deleteScopeChip} ${deleteProgramId === p.id ? styles.deleteScopeChipActive : ""}`}
-                        onClick={() => { setDeleteProgramId(p.id); setDeleteError(null); setDeleteFeedback(null); }}
+                        onClick={() => { setDeleteProgramId(p.id); setDeleteError(null); setDeleteFeedback(null); setDeleteArmed(false); }}
                         disabled={isDeleting}
                       >
                         {p.code}
@@ -1409,26 +1425,32 @@ export default function ManagePanel({
                   </div>
                 </div>
               )}
-              <div className={styles.deleteModalSummary}>
+              <div className={`${styles.deleteModalSummary} ${deleteArmed ? styles.deleteModalSummaryArmed : ""}`}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                  {deleteArmed
+                    ? <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4m0 4h.01"/>
+                    : <><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></>}
                 </svg>
-                <p className={styles.deleteHint}>Will delete: <strong>{getDeleteLabel()}</strong></p>
+                <p className={styles.deleteHint}>
+                  {deleteArmed
+                    ? <>Click <strong>Confirm Delete</strong> to permanently remove <strong>{getDeleteLabel()}</strong> — this can&apos;t be undone.</>
+                    : <>Will delete: <strong>{getDeleteLabel()}</strong></>}
+                </p>
               </div>
             </div>
             <div className={styles.deleteModalFooter}>
               <button type="button" className={styles.deleteModalCancelBtn} onClick={closeDeleteModal} disabled={isDeleting}>Cancel</button>
               <button
                 type="button"
-                className={styles.btnDangerDelete}
-                onClick={handleScopedDelete}
+                className={`${styles.btnDangerDelete} ${deleteArmed ? styles.btnDangerDeleteArmed : ""}`}
+                onClick={handleDeleteButtonClick}
                 disabled={isDeleting || !activeTerm?.id || (deleteScope === "single_section" && !selectedSectionId) || (deleteScope === "program" && !deleteProgramId)}
               >
                 {isDeleting ? <><span className={styles.deleteBtnSpinner} />Deleting…</> : <>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
                   </svg>
-                  Delete
+                  {deleteArmed ? "Confirm Delete" : "Delete"}
                 </>}
               </button>
             </div>

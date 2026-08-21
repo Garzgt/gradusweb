@@ -160,7 +160,9 @@ CREATE TABLE public.venue_program_restrictions (
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   restriction_type text NOT NULL DEFAULT 'lecture'::text CHECK (restriction_type = ANY (ARRAY['lecture'::text, 'pe'::text])),
+  term_id uuid NOT NULL,
   CONSTRAINT venue_program_restrictions_pkey PRIMARY KEY (id),
+  CONSTRAINT venue_program_restrictions_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
   CONSTRAINT venue_program_restrictions_venue_id_fkey FOREIGN KEY (venue_id) REFERENCES public.venues(id),
   CONSTRAINT venue_program_restrictions_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id)
 );
