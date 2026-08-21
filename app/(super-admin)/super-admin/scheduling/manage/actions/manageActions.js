@@ -34,7 +34,7 @@ export async function getEntriesForSection(sectionId, termId) {
       section_id, subject_id, teacher_id, venue_id,
       schedule_status, is_manual, conflict_flag, session_type,
       subjects!subject_id(id, subject_code, title, color_hex, subject_type, delivery_pattern, required_venue_subtype, lec_units, lab_units, credit_units),
-      teachers!teacher_id(id, first_name, last_name),
+      teachers!teacher_id(id, first_name, middle_name, last_name),
       venues!venue_id(id, name, venue_type)
     `)
     .eq("section_id", sectionId)
@@ -78,7 +78,7 @@ export async function getEligibleTeachersForSubjects({ subjectIds, termId }) {
   const [assignmentsRes, entriesRes] = await Promise.all([
     supabaseAdmin
       .from("teacher_subject_assignments")
-      .select("teacher_id, subject_id, max_sections, teachers!teacher_id(id, first_name, last_name, employment_type)")
+      .select("teacher_id, subject_id, max_sections, teachers!teacher_id(id, first_name, middle_name, last_name, employment_type)")
       .eq("term_id", termId)
       .in("subject_id", subjectIds),
     supabaseAdmin

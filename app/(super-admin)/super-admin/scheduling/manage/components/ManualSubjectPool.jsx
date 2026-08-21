@@ -214,15 +214,21 @@ export default function ManualSubjectPool({
     >
       <div className={styles.poolTrayHeader}>
         <span className={styles.poolTrayTitle}>Unscheduled</span>
-        <span className={styles.poolTraySub}>
-          {isDragActive
-            ? "Drop here to unschedule it"
-            : "Any subject without a schedule yet lands here — drag a block out to unschedule it, or pick a teacher below to configure one from scratch"}
-        </span>
+        {isDragActive && (
+          <span className={styles.poolTraySub}>Drop here to unschedule it</span>
+        )}
       </div>
 
       {list.length === 0 ? (
-        <div className={styles.poolTrayEmpty}>Nothing pooled right now.</div>
+        <div className={styles.poolTrayEmpty}>
+          <div className={styles.poolTrayEmptyIcon}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 6L9 17l-5-5"/>
+            </svg>
+          </div>
+          <p className={styles.poolTrayEmptyTitle}>All caught up</p>
+          <p className={styles.poolTrayEmptySub}>Every subject has a spot on the timetable.</p>
+        </div>
       ) : (
         <div className={styles.poolTrayList}>
           {list.map((item) => (

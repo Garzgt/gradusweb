@@ -1396,7 +1396,29 @@
 }
 .poolTraySub { font-size: 0.76rem; color: #5a5a5a; line-height: 1.4; }
 
-.poolTrayEmpty { font-size: 0.8rem; color: #5a5a5a; padding: 10px 2px; }
+.poolTrayEmpty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 24px 12px;
+}
+.poolTrayEmptyIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  margin-bottom: 4px;
+}
+.poolTrayEmptyTitle { font-size: 0.85rem; font-weight: 700; color: #121212; margin: 0; }
+.poolTrayEmptySub { font-size: 0.76rem; color: #5a5a5a; margin: 0; line-height: 1.45; max-width: 200px; }
 
 .poolTrayList {
   display: flex;

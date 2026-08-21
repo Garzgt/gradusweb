@@ -23,10 +23,34 @@ export function colorForSubject(subject) {
   return { bg, border: bg, text: getContrastText(bg) };
 }
 
+// Up to 2 initials + last name, e.g. "V. Maniago", "M.P Gonzales" (first_name
+// alone is 2 words — middle_name isn't also added on top of that), "C.C
+// Miclat" (first_name is 1 word, so middle_name fills the second slot).
+export function formatTeacherShortName(teacher) {
+  if (!teacher) return null;
+  const firstWords = String(teacher.first_name ?? "").trim().split(/\s+/).filter(Boolean);
+  const middle      = String(teacher.middle_name ?? "").trim();
+  const lastName    = String(teacher.last_name ?? "").trim();
+
+  let initials = [];
+  if (firstWords.length >= 2) {
+    initials = [firstWords[0][0], firstWords[1][0]];
+  } else if (firstWords.length === 1) {
+    initials = [firstWords[0][0]];
+    if (middle) initials.push(middle[0]);
+  }
+
+  if (initials.length === 0) return lastName || null;
+  const initialsStr = initials.length === 1
+    ? `${initials[0].toUpperCase()}.`
+    : `${initials[0].toUpperCase()}.${initials[1].toUpperCase()}`;
+  return lastName ? `${initialsStr} ${lastName}` : initialsStr;
+}
+
 export default function ScheduleBlock({ entry, style }) {
   const color = colorForSubject(entry.subjects);
   const hasConflict = entry.conflict_flag;
-  const teacherName = entry.teachers ? entry.teachers.last_name : null;
+  const teacherName = formatTeacherShortName(entry.teachers);
 
   return (
     <div

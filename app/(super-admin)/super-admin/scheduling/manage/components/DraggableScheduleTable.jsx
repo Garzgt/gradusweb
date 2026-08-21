@@ -11,7 +11,7 @@ import {
   useDraggable,
 } from "@dnd-kit/core";
 import styles from "../page.module.css";
-import ScheduleBlock, { colorForSubject } from "./ScheduleBlock";
+import ScheduleBlock, { colorForSubject, formatTeacherShortName } from "./ScheduleBlock";
 import ManualSubjectPool from "./ManualSubjectPool";
 
 export const UNSCHEDULE_POOL_ID = "unschedule-pool";
@@ -176,7 +176,7 @@ function DragGhost({ entry }) {
         {entry.subjects?.subject_code ?? "—"}
       </span>
       <span className={styles.blockTeacher} style={{ color: color.text, opacity: 0.85 }}>
-        {entry.teachers?.last_name ?? "TBA"}
+        {formatTeacherShortName(entry.teachers) ?? "TBA"}
       </span>
       <span className={styles.blockVenue}   style={{ color: color.text, opacity: 0.75 }}>
         {entry.venues?.name ?? "TBA"}

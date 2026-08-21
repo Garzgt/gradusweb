@@ -1,6 +1,6 @@
 "use client";
 import styles from "../page.module.css";
-import { colorForSubject } from "./ScheduleBlock";
+import { colorForSubject, formatTeacherShortName } from "./ScheduleBlock";
 
 const DAY_LABEL = { 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat" };
 
@@ -38,9 +38,7 @@ export default function VenueUsageTable({ entries }) {
           {entries.map((entry) => {
             const color       = colorForSubject(entry.subjects);
             const hasConflict = entry.conflict_flag;
-            const teacherName = entry.teachers
-              ? `${entry.teachers.last_name}, ${entry.teachers.first_name}`
-              : "TBA";
+            const teacherName = formatTeacherShortName(entry.teachers) ?? "TBA";
             return (
               <tr key={entry.id} className={styles.usageTableRow}>
                 <td className={`${styles.usageTableCell} ${styles.usageTableCellMono}`}>

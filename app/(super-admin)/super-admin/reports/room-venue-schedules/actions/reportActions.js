@@ -10,7 +10,7 @@ export async function getEntriesForVenue(venueId, termId) {
       schedule_status, is_manual, conflict_flag,
       subjects!subject_id(id, subject_code, title, color_hex, subject_type, lec_units, lab_units, credit_units),
       sections!section_id(id, section_code, year_level, programs(code)),
-      teachers!teacher_id(id, first_name, last_name)
+      teachers!teacher_id(id, first_name, middle_name, last_name)
     `)
     .eq("venue_id", venueId)
     .eq("term_id", termId)

@@ -25,6 +25,18 @@ function toMins(t) {
   return h * 60 + m;
 }
 
+// Auto-venue-pick helper shared by every "find a free room" call site
+// (initial pool placement, and the room-conflict auto-switch on both a
+// dragged move and a pool placement). The Library is a valid lecture venue
+// (see filterVenuesByContext) but shouldn't be what auto-assignment reaches
+// for first just because it happens to sort early alphabetically — it's
+// meant as a last resort, only picked when nothing else is free.
+function pickAutoVenue(venues, excludeId) {
+  const candidates = venues.filter(v => v.isAvailable && v.id !== excludeId);
+  const nonLibrary  = candidates.find(v => v.name?.trim().toUpperCase() !== "LIBRARY");
+  return nonLibrary ?? candidates[0] ?? null;
+}
+
 // ── Stepper ───────────────────────────────────────────────────────────────────
 const STEPS = [
   { label: "Setup",        num: 1, state: "done"    },
@@ -447,7 +459,7 @@ export default function ManagePanel({
             requiredVenueSubtype: entry.subjects?.required_venue_subtype ?? null,
             programCode,
           });
-          const freeVenue = venues.find(v => v.isAvailable && v.id !== entry.venue_id);
+          const freeVenue = pickAutoVenue(venues, entry.venue_id);
 
           if (freeVenue) {
             // Silently switch venue: update optimistic state + add pending
@@ -899,7 +911,7 @@ export default function ManagePanel({
           requiredVenueSubtype: part.subjects?.required_venue_subtype ?? null,
           programCode,
         });
-        const freeVenue = venues.find(v => v.isAvailable);
+        const freeVenue = pickAutoVenue(venues, null);
         if (freeVenue) {
           resolvedVenueId = freeVenue.id;
           resolvedVenue   = { id: freeVenue.id, name: freeVenue.name, venue_type: freeVenue.venue_type };
@@ -973,7 +985,7 @@ export default function ManagePanel({
             requiredVenueSubtype: part.subjects?.required_venue_subtype ?? null,
             programCode,
           });
-          const freeVenue = venues.find(v => v.isAvailable && v.id !== resolvedVenueId);
+          const freeVenue = pickAutoVenue(venues, resolvedVenueId);
 
           if (freeVenue) {
             setEntries(prev => prev.map(e =>
