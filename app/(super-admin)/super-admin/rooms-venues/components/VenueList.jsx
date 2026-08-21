@@ -8,7 +8,9 @@ import { toggleVenueActiveAction } from "../actions/venueActions";
 import { VENUE_TYPE_OPTIONS } from "../utils/venueUtils";
 import styles from "../page.module.css";
 
-export default function VenueList({ venues, programs }) {
+const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
+
+export default function VenueList({ venues, programs, activeTerm }) {
   const [toast, setToast] = useState(null);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ venue_type: "", status: "all" });
@@ -89,6 +91,13 @@ export default function VenueList({ venues, programs }) {
           <div className={styles.metaRow}>
             <span className={styles.metaPill}>{venues.length} total</span>
             <span className={styles.metaPill}>{activeCount} active</span>
+            {activeTerm ? (
+              <span className={styles.metaPill}>
+                Allowed Programs apply to: AY {activeTerm.school_year} &middot; {SEMESTER_LABEL[activeTerm.semester] ?? `Semester ${activeTerm.semester}`}
+              </span>
+            ) : (
+              <span className={styles.metaPill}>No active term — Allowed Programs can&apos;t be saved</span>
+            )}
           </div>
         </div>
         <button className={styles.btnPrimary} onClick={() => setShowCreate(true)}>
@@ -194,6 +203,7 @@ export default function VenueList({ venues, programs }) {
         <VenueForm
           venue={editTarget ?? null}
           programs={programs}
+          termId={activeTerm?.id ?? null}
           onCancel={closeForm}
           onSuccess={() => {
             closeForm();

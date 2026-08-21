@@ -19,7 +19,7 @@ const TYPE_CONFIG = {
 
 const HEADER_GRADIENT = "linear-gradient(135deg, #1c3356 0%, #2a4d7f 100%)";
 
-export default function VenueForm({ venue, programs = [], onCancel, onSuccess, onError }) {
+export default function VenueForm({ venue, programs = [], termId = null, onCancel, onSuccess, onError }) {
   const isEdit = !!venue;
 
   const restrictionRows = venue?.venue_program_restrictions ?? [];
@@ -101,6 +101,7 @@ export default function VenueForm({ venue, programs = [], onCancel, onSuccess, o
     e.preventDefault();
     const errs = validate();
     if (Object.keys(errs).length > 0) { setErrors(errs); return; }
+    if (!termId) { onError("No active term — Allowed Programs can't be saved without one."); return; }
 
     setSubmitting(true);
     const payload = {
@@ -112,6 +113,7 @@ export default function VenueForm({ venue, programs = [], onCancel, onSuccess, o
       allowed_program_ids: fields.allowed_program_ids,
       allowed_pe_program_ids: fields.allowed_pe_program_ids,
       lecture_fallback_enabled: fields.lecture_fallback_enabled,
+      term_id: termId,
     };
 
     const result = isEdit
