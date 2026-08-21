@@ -37,6 +37,63 @@ How to use it:
 
 (Move finished items here with a one-line note. Newest on top.)
 
+- Mark Juiguilon `max_teaching_days` conflict (6 days vs cap 5) fixed —
+  live-DB verified sem1 clean (375 entries, 0 conflicts including a full
+  independent max_teaching_days re-check across every teacher, 0
+  max_sections violations, 18.6s runtime). Chased through several rounds:
+  (1) discovered via routine post-"clean-report" DB verification, not shown
+  by the report itself; (2) traced to opening the Library venue to all 4
+  departments (per explicit request, matching real campus schedule) —
+  ground truth confirmed BSIT should use Library ~2x/week but our engine
+  was using it 11x while BSBA (real ~6x) got 0, so capped BSIT's Library
+  lecture-overflow fallback at 2 (`LIBRARY_FALLBACK_MAX_SUBJECTS` in
+  venueMapper.js, same shape as the earlier COMLAB fix); (3) that fixed
+  Library monopolization but Juiguilon still landed on a 6th day via
+  ordinary room congestion — traced to a separate, more systemic bug:
+  `baselineConflictCount` (the "did this swap make things worse" gate used
+  by every rescue tier) was computed once from `workingEntries` alone,
+  which is always `[]` for a full regeneration, so it was permanently stuck
+  at 0 regardless of what the primary pass actually produced — any
+  pre-existing conflict silently poisoned every tier's gate, rejecting good
+  swaps unrelated to it (confirmed via debug trace: a legitimate quota
+  swap kept getting rejected with "conflicts 1 > baseline 0"). Fixed by
+  refreshing the baseline once `selectedAttempt` is finalized, before any
+  rescue tier runs; (4) built a new rescue tier, `runMaxTeachingDaysRescue`
+  (runs last in the pipeline), which for an over-cap teacher tries to
+  evacuate their lightest-loaded day entirely, relocating every entry on it
+  onto one of the teacher's other already-used days only. First version
+  only looked for an empty slot and failed every time — traced via a
+  granular debug capture (free-slot / eligible / venue-blocked counts per
+  candidate day) to genuine Computer Lab scarcity (BSIT has only 2 comlabs
+  total, both often already occupied), not a bug. Extended with the same
+  proven multi-eviction pattern from `runSplitLecLabVenueRescue` (evict the
+  comlab occupant, re-place it elsewhere, keep only if conflicts don't
+  increase) — worked on the first try after that. Also fixed, in passing,
+  a `runQuotaRebalanceRescue` bug where a teacher over cap by more than one
+  section only got fixed by one swap and stopped (found via the same
+  Fabon/HEWEST case), and a `runQuotaRebalanceRescue` speed regression
+  (46.9s in one run) from its reshuffle-fallback trying every teacher in
+  the system uncapped — now tries subject-qualified teachers first, capped
+  at 15 total. Sem1 confirmed clean (18.6s). Sem2 needed two more rounds on
+  this same quota-rebalance tier before it was fully clean: (5) the
+  single-eviction reshuffle couldn't free a big enough block when a
+  candidate teacher (Basilio) had two back-to-back classes jointly blocking
+  the target slot — extended with a bounded same-day pair-eviction fallback
+  (tries evicting 2 commitments together, both re-placement orderings,
+  capped at 6 pairs, only runs after the cheaper single-eviction pass
+  already failed); (6) that unlocked a candidate fix but it kept getting
+  correctly rejected for "violations unchanged" — traced via an added
+  before/after violation diff in the debug trace to a real bug: re-placing
+  an evicted commitment searched the full teacher list without excluding
+  teachers already at their own cap for *that* commitment's subject,
+  landing the evicted HECOSTCON class on Abigail Isidro who was already at
+  2/2, creating a new violation instead of a fix. Same bug class as an
+  earlier fix, just not yet applied to the commitment-reshuffle step —
+  extracted a shared `excludeTeachersAtCapForSubject` helper and applied it
+  to both the single- and pair-commitment re-placement paths. Both semesters
+  now live-DB verified clean: 0 unscheduled, 0 conflicts, 0 max_sections
+  violations, 0 max_teaching_days violations, sem1 18.6s / sem2 41.3s —
+  both comfortably under the 60s Hobby-plan cap.
 - First-semester unscheduled item fixed — BSIT 3-B `ITELEC 2` (split_lec_lab,
   teacher Sitchon) now schedules cleanly (0 unscheduled, both semesters,
   live-DB verified: 0 max_sections violations across all 75 configured caps,

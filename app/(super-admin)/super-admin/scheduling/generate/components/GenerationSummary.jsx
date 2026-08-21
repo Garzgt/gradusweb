@@ -374,6 +374,7 @@ function buildAIDiagnosticReport(job) {
       split_lec_lab_venue_rescue_ms: 'Split lec/lab venue rescue',
       quota_rebalance_rescue_ms: 'Quota rebalance rescue',
       room_preference_rescue_ms: 'Room preference rescue',
+      max_teaching_days_rescue_ms: 'Max teaching days rescue',
       finalization_ms: 'Finalization',
       db_commit_ms: 'DB commit + conflict detection',
     };
@@ -511,6 +512,10 @@ function buildAIDiagnosticReport(job) {
           }
         });
       }
+      if (Array.isArray(quotaRebalance.debug) && quotaRebalance.debug.length > 0) {
+        s('- Debug trace:');
+        quotaRebalance.debug.forEach((line) => s(`  ${line}`));
+      }
       s('');
     }
 
@@ -522,6 +527,22 @@ function buildAIDiagnosticReport(job) {
         roomRescue.swaps.forEach((swap) => {
           s(`- Moved ${swap.subject} (${swap.section}, ${swap.teacher}) into their preferred room by displacing ${swap.displaced_subject} (${swap.displaced_section})`);
         });
+      }
+      s('');
+    }
+
+    const maxDaysRescue = stratMeta.max_teaching_days_rescue;
+    if (maxDaysRescue?.attempted) {
+      h('### MAX TEACHING DAYS RESCUE');
+      s(`- Applied: ${maxDaysRescue.applied}`);
+      if (maxDaysRescue.applied && Array.isArray(maxDaysRescue.swaps)) {
+        maxDaysRescue.swaps.forEach((swap) => {
+          s(`- Evacuated ${swap.teacher} off day ${swap.evacuated_day}: ${(swap.moves || []).join('; ')}`);
+        });
+      }
+      if (Array.isArray(maxDaysRescue.debug) && maxDaysRescue.debug.length > 0) {
+        s('- Debug trace:');
+        maxDaysRescue.debug.forEach((line) => s(`  ${line}`));
       }
       s('');
     }
