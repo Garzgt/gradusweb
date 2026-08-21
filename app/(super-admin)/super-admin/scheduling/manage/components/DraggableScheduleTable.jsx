@@ -540,6 +540,7 @@ export default function DraggableScheduleTable({
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
+      <div className={styles.tableAndPoolRow}>
       <div className={styles.tableWrap}>
         <div className={styles.grid}>
 
@@ -676,6 +677,7 @@ export default function DraggableScheduleTable({
         isValidDropTarget={Boolean(activeId) && POOL_ELIGIBLE_SUBJECT_TYPES.has(activeEntry?.subjects?.subject_type)}
         isHovering={overId === UNSCHEDULE_POOL_ID}
       />
+      </div>
 
       {/* ── Ghost that follows cursor during native drag ── */}
       <DragOverlay dropAnimation={null}>

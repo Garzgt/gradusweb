@@ -47,7 +47,7 @@ function PoolPart({ item, part, onArmPart, armedPartId }) {
       })}
       title={isPlaced ? "Already placed on the grid" : `Click, then click a grid cell to place (${durLabel})`}
     >
-      {isPlaced ? "Placed" : `${durLabel} · Click to place`}
+      {isPlaced ? "Placed" : durLabel}
     </button>
   );
 }
@@ -73,11 +73,10 @@ function GapPoolItem({ item, onClaimGapSubject }) {
   return (
     <div className={styles.poolItem}>
       <div className={styles.poolItemHeader}>
-        <span className={styles.poolItemCode} style={{ backgroundColor: color.bg, color: color.text }}>
+        <span className={styles.poolItemCode} style={{ backgroundColor: color.bg, color: color.text }} title={item.subject.title}>
           {item.subject.subject_code}
         </span>
         <div className={styles.poolItemMeta}>
-          <span className={styles.poolItemTitle}>{item.subject.title}</span>
           <span className={styles.poolItemGapLabel}>Not yet scheduled</span>
         </div>
       </div>
@@ -135,11 +134,10 @@ function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onClaimGapSub
   return (
     <div className={styles.poolItem}>
       <div className={styles.poolItemHeader}>
-        <span className={styles.poolItemCode} style={{ backgroundColor: color.bg, color: color.text }}>
+        <span className={styles.poolItemCode} style={{ backgroundColor: color.bg, color: color.text }} title={item.subject.title}>
           {item.subject.subject_code}
         </span>
         <div className={styles.poolItemMeta}>
-          <span className={styles.poolItemTitle}>{item.subject.title}</span>
           <span className={styles.poolItemTeacher}>{teacherName}</span>
         </div>
         <button

@@ -493,7 +493,8 @@
 
 /* ── Timetable card ── */
 .tableCard { background: #fff; border: 1px solid #e4eaf2; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); overflow: hidden; }
-.tableWrap { overflow-x: auto; }
+.tableAndPoolRow { display: flex; align-items: stretch; gap: 14px; }
+.tableWrap { overflow-x: auto; flex: 1; min-width: 0; border-radius: 10px; }
 
 /* ── Timetable grid ── */
 .grid {
@@ -740,6 +741,12 @@
   .sectionInfoStats { width: 100%; justify-content: flex-start; }
   .pageFooter { flex-direction: column; align-items: stretch; }
   .btnFooterBack, .btnFooterNext { justify-content: center; text-align: center; }
+  /* Pool rail doesn't fit beside the grid on a narrow screen — drop back to
+     stacked below it, same as before this became a side rail. */
+  .tableAndPoolRow { flex-direction: column; }
+  .poolTray { width: auto; max-height: none; }
+  .poolTrayList { flex-direction: row; flex-wrap: wrap; overflow-y: visible; padding-right: 0; }
+  .poolItem { width: auto; min-width: 220px; flex: 1; }
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1340,13 +1347,30 @@
 }
 .venuePopEmpty { padding: 18px 14px; text-align: center; font-size: 0.80rem; color: #9aabbc; }
 
-/* ── Unscheduled pool tray ── */
+/* ── Unscheduled pool tray — right-side rail alongside the schedule grid.
+   max-height is capped to .grid's own rendered height (DraggableScheduleTable.jsx:
+   grid-template-rows 30+30+21×25 = 585px, +2px border = 587px) rather than
+   left to mutual flex stretch — with two auto-height flex siblings, stretch
+   sizes BOTH to whichever is naturally tallest, so a long card list would
+   just inflate the whole row (and the fixed-height grid, unable to fill the
+   extra space, was left with dead space below it instead). Capping the pool
+   tray's own hypothetical height is what lets a short list still stretch up
+   to match the grid, while a long one is capped and scrolls internally
+   instead of growing past it. Keep this in sync if the grid's row count or
+   row height ever changes. */
 .poolTray {
-  margin-top: 14px;
+  width: 300px;
+  max-height: 587px;
+  flex-shrink: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: #fff;
-  border: 1.5px dashed #d0d8e4;
+  border: 1.5px dashed #4f4f4f;
   border-radius: 10px;
   padding: 14px 16px;
+  box-sizing: border-box;
   transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
 }
 .poolTrayValidTarget { border-color: #4a87d0; background: #f5f9ff; }
@@ -1358,33 +1382,43 @@
 
 .poolTrayHeader {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  flex-direction: column;
+  gap: 2px;
   margin-bottom: 10px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 .poolTrayTitle {
   font-size: 0.82rem;
   font-weight: 800;
-  color: #1e2f45;
+  color: #121212;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.poolTraySub { font-size: 0.76rem; color: #9aabbc; }
+.poolTraySub { font-size: 0.76rem; color: #5a5a5a; line-height: 1.4; }
 
-.poolTrayEmpty { font-size: 0.8rem; color: #b0bbc9; padding: 10px 2px; }
+.poolTrayEmpty { font-size: 0.8rem; color: #5a5a5a; padding: 10px 2px; }
 
-.poolTrayList { display: flex; flex-wrap: wrap; gap: 10px; }
+.poolTrayList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
 
 .poolItem {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-width: 220px;
+  width: 100%;
+  flex-shrink: 0;
+  box-sizing: border-box;
   padding: 10px 12px;
-  border: 1px solid #e4eaf2;
+  border: 1px solid #5a5a5a;
   border-radius: 8px;
-  background: #f7f9fc;
+  background: #e9e9e9;
 }
 
 .poolItemHeader { display: flex; align-items: center; gap: 8px; }
@@ -1401,39 +1435,38 @@
   font-size: 0.68rem;
   font-weight: 700;
   padding: 3px 8px;
-  border: 1.5px solid #d0d8e4;
+  border: 1.5px solid #5a5a5a;
   border-radius: 100px;
   background: #fff;
-  color: #6b7c93;
+  color: #1c1c1c;
   cursor: pointer;
   transition: border-color 100ms ease, color 100ms ease;
 }
 .poolItemUnclaimBtn:hover { border-color: #dc2626; color: #dc2626; }
-.poolItemTitle {
+.poolItemTeacher {
   font-size: 0.78rem;
   font-weight: 700;
-  color: #1e2f45;
+  color: #121212;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.poolItemTeacher { font-size: 0.70rem; color: #9aabbc; }
 .poolItemGapLabel { font-size: 0.70rem; font-weight: 700; color: #d97706; }
-.poolItemGapHint { font-size: 0.72rem; color: #6b7c93; line-height: 1.4; margin: 0; }
+.poolItemGapHint { font-size: 0.72rem; color: #5a5a5a; line-height: 1.4; margin: 0; }
 
 .poolTeacherSelect {
   width: 100%;
   font-size: 0.76rem;
   font-weight: 600;
   padding: 7px 9px;
-  border: 1.5px solid #d0d8e4;
+  border: 1.5px solid #5a5a5a;
   border-radius: 6px;
   background: #fff;
-  color: #1e2f45;
+  color: #121212;
   cursor: pointer;
 }
-.poolTeacherSelect:hover { border-color: #4a87d0; }
-.poolTeacherSelect option:disabled { color: #b0bbc9; }
+.poolTeacherSelect:hover { border-color: #1c1c1c; }
+.poolTeacherSelect option:disabled { color: #999999; }
 
 .poolItemToggle { display: flex; gap: 4px; }
 .poolToggleBtn {
@@ -1441,16 +1474,16 @@
   font-size: 0.72rem;
   font-weight: 700;
   padding: 5px 8px;
-  border: 1.5px solid #d0d8e4;
+  border: 1.5px solid #5a5a5a;
   border-radius: 6px;
   background: #fff;
-  color: #6b7c93;
+  color: #1c1c1c;
   cursor: pointer;
   transition: border-color 100ms ease, background 100ms ease, color 100ms ease;
 }
-.poolToggleBtn:hover:not(:disabled) { border-color: #4a87d0; color: #4a87d0; }
+.poolToggleBtn:hover:not(:disabled) { border-color: #1c1c1c; color: #121212; }
 .poolToggleBtn:disabled { cursor: not-allowed; opacity: 0.55; }
-.poolToggleBtnActive { background: #4a87d0; border-color: #4a87d0; color: #fff; }
+.poolToggleBtnActive { background: #1c1c1c; border-color: #1c1c1c; color: #fff; }
 
 .poolItemFixedPattern {
   align-self: flex-start;
@@ -1458,23 +1491,32 @@
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 100px;
-  background: #f0f3f7;
-  color: #6b7c93;
+  background: #e9e9e9;
+  color: #1c1c1c;
 }
 
 .poolItemParts { display: flex; flex-wrap: wrap; gap: 6px; }
 .poolPartChip {
+  flex: 1 1 calc(50% - 3px);
+  min-width: 0;
+  box-sizing: border-box;
+  text-align: center;
   font-size: 0.72rem;
   font-weight: 600;
   padding: 5px 9px;
-  border: 1.5px dashed #4a87d0;
+  border: 1.5px dashed #5a5a5a;
   border-radius: 100px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: #efefef;
+  color: #1c1c1c;
   cursor: pointer;
   transition: border-color 100ms ease, background 100ms ease, color 100ms ease;
 }
-.poolPartChip:hover:not(:disabled) { background: #dbeafe; }
+/* A single-part card (pe, combined_lec_lab, non-BSHM ojt) gets the full
+   row instead of sitting half-width with empty space beside it — the 50%
+   split above is for the common 2-part case (split lecture, split_lec_lab)
+   the narrower sidebar column no longer has room for side by side. */
+.poolPartChip:only-child { flex-basis: 100%; }
+.poolPartChip:hover:not(:disabled) { background: #e0e0e0; }
 .poolPartChipArmed {
   border-style: solid;
   background: #4a87d0;
