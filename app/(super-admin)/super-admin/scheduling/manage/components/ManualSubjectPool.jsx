@@ -67,7 +67,7 @@ function GapPoolItem({ item, onClaimGapSubject }) {
     if (!teacherId) return;
     const teacher = teachers.find((t) => t.teacherId === teacherId);
     if (!teacher || teacher.atCapacity) return;
-    onClaimGapSubject?.(item.subject, teacher);
+    onClaimGapSubject?.(item, teacher);
   }
 
   return (
@@ -115,12 +115,12 @@ function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onClaimGapSub
   const teacherName  = item.teacher
     ? `${item.teacher.last_name}, ${item.teacher.first_name}`
     : "TBA";
-  // A freshly-claimed card (handleClaimGapSubject — sourceEntryIds is
-  // always [] for these) can still have its teacher pick undone as long as
-  // nothing's been placed yet. Once a part is placed the teacher is already
-  // tied into a pending insert — same as a real entry, there's no "edit
-  // teacher" path for that; drag it back to the pool first.
-  const canUnclaim = item.sourceEntryIds.length === 0 && !anyPlaced;
+  // Any pool item — a fresh claim or a subject dragged out of the grid —
+  // can have its teacher choice redone any time before Save, whether or
+  // not a part's already been placed: onUnclaimGapSubject rolls back the
+  // placement(s) too. For a dragged-out real subject this only redoes the
+  // *replacement* teacher — the original row stays queued for deletion
+  // either way (sourceEntryIds is untouched).
   const isLectureOnly = item.subject?.subject_type === "lecture_only";
   // Each half of a split subject can be pooled independently — while the
   // other half is still a real entry on the grid (not tracked by this
@@ -142,16 +142,14 @@ function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onClaimGapSub
           <span className={styles.poolItemTitle}>{item.subject.title}</span>
           <span className={styles.poolItemTeacher}>{teacherName}</span>
         </div>
-        {canUnclaim && (
-          <button
-            type="button"
-            className={styles.poolItemUnclaimBtn}
-            onClick={() => onUnclaimGapSubject?.(item.poolItemId)}
-            title="Change teacher"
-          >
-            Change
-          </button>
-        )}
+        <button
+          type="button"
+          className={styles.poolItemUnclaimBtn}
+          onClick={() => onUnclaimGapSubject?.(item.poolItemId)}
+          title={anyPlaced ? "Change teacher (un-places its session(s) too)" : "Change teacher"}
+        >
+          Change
+        </button>
       </div>
 
       {canToggle ? (

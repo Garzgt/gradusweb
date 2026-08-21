@@ -724,6 +724,15 @@ export async function getEntryAvailabilityMap({
       const teacherMaxDayViolation =
         !isOjt && isNewDayForTeacher && teacherCurrentDays.size >= maxTeachingDays;
 
+      // A pool part with no venue yet (every claimed-but-unplaced part —
+      // see getDefaultPartsForSubject — starts venueId: null, since day/time
+      // isn't known until the admin picks a cell) never sets venueBusy above
+      // (that check is keyed to a *specific* venueId). Without this, the
+      // guide would show every slot as green regardless of whether a room
+      // actually exists to auto-assign at placement time — exactly the "I
+      // dropped on green but got TBA" bug this guards against.
+      const noVenueAvailable = !venueId && !isOjt && !hasAlternateVenue(day, startTime, endTime);
+
       let status;
       if (teacherBusy || sectionBusy) {
         status = teacherBusy ? "conflict-teacher" : "conflict-section";
@@ -733,6 +742,8 @@ export async function getEntryAvailabilityMap({
         status = "conflict-teacher-maxday";
       } else if (venueBusy && !isOjt) {
         status = hasAlternateVenue(day, startTime, endTime) ? "venue-conflict" : "conflict-room";
+      } else if (noVenueAvailable) {
+        status = "conflict-room";
       } else {
         status = "available";
       }

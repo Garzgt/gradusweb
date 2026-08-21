@@ -193,11 +193,21 @@ export default function ManagePanel({
   // block *plus* the 1.5h sibling still sitting elsewhere, not a valid
   // shape either way). Computed fresh each render, not stored, so it
   // updates the instant the sibling is placed back or pulled in too.
+  // eligibleTeachers: attached to ANY pooled item currently missing a
+  // teacher — not just a freshly-derived gap card. handleUnclaimGapSubject
+  // (the "Change" button) clears teacherId on the *existing* pooledSubjects
+  // item rather than replacing it with a derived one, so this has to be
+  // computed here too, or a re-opened-for-editing item would render with no
+  // picker data (item.eligibleTeachers undefined) and dead-end on "No
+  // teacher assigned" even though teachers do exist.
   const manuallyPooledSubjects = pooledSubjects
     .filter(item => item.sectionId === selectedSectionId)
     .map(item => ({
       ...item,
       hasSiblingOnGrid: entries.some(e => e.subject_id === item.subject?.id),
+      eligibleTeachers: item.teacherId == null
+        ? (eligibleTeachersBySubject[item.subject?.id] ?? [])
+        : undefined,
     }));
 
   // Manual scheduling: any required subject with no real schedule row shows
@@ -213,7 +223,16 @@ export default function ManagePanel({
         .filter(s => !entries.some(e => e.subject_id === s.id))
         .filter(s => !manuallyPooledSubjects.some(p => p.subject?.id === s.id))
     : [];
-  const gapSubjectIdsKey = gapSubjects.map(s => s.id).join(",");
+
+  // Teacher-lookup targets: fresh gap cards AND any already-pooled item
+  // whose teacher was just cleared via "Change" (real dragged-out entries
+  // included — nulling their teacher doesn't touch sourceEntryIds, so the
+  // original row is still correctly queued for deletion on save either way).
+  const unclaimedPooledSubjectIds = manuallyPooledSubjects
+    .filter(item => item.teacherId == null)
+    .map(item => item.subject?.id)
+    .filter(Boolean);
+  const teacherLookupIdsKey = [...new Set([...gapSubjects.map(s => s.id), ...unclaimedPooledSubjectIds])].join(",");
 
   const generationGapItems = gapSubjects.map(s => ({
     poolItemId: `gap-${s.id}`,
@@ -230,13 +249,23 @@ export default function ManagePanel({
 
   // ── Section change ──────────────────────────────────────────────────────────
   function handleSectionChange(id) {
+    // An open, unconfirmed conflict dialog (from a drop onto a red/critical
+    // slot) has to be reverted, not just dismissed — a "place" dialog means
+    // handlePoolPlace already optimistically marked the pool part placed:true
+    // before the dialog ever showed, and that never became a pendingChange
+    // (only handleConflictConfirm adds one), so reconcilePooledSubjectsForDiscard
+    // below has nothing to read and would leave the part stuck "Placed" with
+    // nothing backing it — invisible on the grid, unclickable in the pool.
+    // handleConflictCancel already knows how to undo either dialog kind
+    // correctly (including clearing the dialog itself), so reuse it instead
+    // of just clearing conflictDialog.
+    handleConflictCancel();
     // Discard pending changes when switching sections — must reconcile
     // pooledSubjects the exact same way handleDiscardAll does, or a
     // placed-but-unsaved pool part gets orphaned (see
     // reconcilePooledSubjectsForDiscard for why).
     reconcilePooledSubjectsForDiscard(pendingChanges);
     setPendingChanges([]);
-    setConflictDialog(null);
     setVenuePopover(null);
     setSaveError(null);
     setSelectedSectionId(id);
@@ -282,13 +311,13 @@ export default function ManagePanel({
       });
   }, [selectedSectionId, activeTerm?.id]);
 
-  // Batch-fetch eligible teachers for whichever subjects are currently
-  // sitting as unclaimed gap cards, keyed on the id set (not the derived
-  // gapSubjects array itself, which is a new object every render — this
-  // only refires when the actual set of gap subjects changes).
+  // Batch-fetch eligible teachers for whichever subjects currently need a
+  // picker — fresh gap cards and any pooled item mid-"Change" — keyed on
+  // the id set (not a derived array, which is a new object every render —
+  // this only refires when the actual set of ids changes).
   useEffect(() => {
-    if (!gapSubjectIdsKey || !activeTerm?.id) return;
-    const subjectIds = gapSubjectIdsKey.split(",");
+    if (!teacherLookupIdsKey || !activeTerm?.id) return;
+    const subjectIds = teacherLookupIdsKey.split(",");
     const termId     = activeTerm.id;
     getEligibleTeachersForSubjects({ subjectIds, termId })
       .then(result => {
@@ -297,9 +326,9 @@ export default function ManagePanel({
         }
       })
       .catch(() => {
-        // Silently fail — gap cards just show "no eligible teachers" until retried.
+        // Silently fail — cards just show "no eligible teachers" until retried.
       });
-  }, [gapSubjectIdsKey, activeTerm?.id]);
+  }, [teacherLookupIdsKey, activeTerm?.id]);
 
   // ── Pre-drag: fetch slot availability map ──────────────────────────────────
   async function handleDragStarted(entry) {
@@ -602,19 +631,31 @@ export default function ManagePanel({
       : { pattern: "single_day", parts: [part("lecture", 180)] };
   }
 
-  // Claiming a gap card: pick a teacher, compute its default shape, and
-  // promote it into a real pooledSubjects entry — from here it's
-  // structurally identical to a dragged pool item and flows through every
-  // already-built mechanism unchanged (click-to-arm, handlePoolPlace,
-  // per-part Save, Discard reconciliation). No pendingChange is queued for
-  // the claim itself — nothing was deleted, so there's nothing to undo
-  // until a part is actually placed.
-  function handleClaimGapSubject(subject, teacher) {
+  // Picking a teacher — either for a freshly-derived gap card (poolItemId
+  // "gap-<subjectId>", not yet real state: compute a default shape and
+  // append a real pooledSubjects entry), or re-picking one for an item that
+  // already exists in pooledSubjects (its teacher was just cleared via
+  // "Change" — see handleUnclaimGapSubject). The existing-item case must
+  // update in place, not append a second card: it already carries the
+  // correct sourceEntryIds (a real dragged-out entry's original row, still
+  // queued for deletion on save either way) and parts (either the real
+  // entry's own shape, or whatever was computed the first time it was
+  // claimed) — only who teaches it is being redone, not what shape it is.
+  function handleClaimGapSubject(item, teacher) {
+    const isExistingPoolItem = pooledSubjects.some(i => i.poolItemId === item.poolItemId);
+    if (isExistingPoolItem) {
+      setPooledSubjects(prev => prev.map(i =>
+        i.poolItemId === item.poolItemId
+          ? { ...i, teacherId: teacher.teacherId, teacher: teacher.teacher }
+          : i
+      ));
+      return;
+    }
     const programCode = selectedSection?.programs?.code ?? "";
-    const { pattern, parts } = getDefaultPartsForSubject(subject, programCode);
+    const { pattern, parts } = getDefaultPartsForSubject(item.subject, programCode);
     setPooledSubjects(prev => [...prev, {
       poolItemId: crypto.randomUUID(),
-      subject,
+      subject: item.subject,
       sectionId: selectedSectionId,
       teacherId: teacher.teacherId,
       teacher:   teacher.teacher,
@@ -624,16 +665,32 @@ export default function ManagePanel({
     }]);
   }
 
-  // Undo a mis-click: a claim with nothing placed yet has no pendingChange
-  // and no real DB row, so undoing it is just dropping the pool item —
-  // the subject falls straight back into the re-derivable gap list (see
-  // generationGapItems) and shows up as an unclaimed "pick a teacher" card
-  // again on the next render. Only valid for a still-fully-unplaced claim;
-  // once any part is placed the teacher is already tied into a pending
-  // insert, and there's no "edit teacher" path for that (same as a real
-  // placed entry) — drag it back to the pool first.
+  // Change teacher — works the same for any pool item with nothing placed
+  // yet, regardless of where it came from: a fresh claim (sourceEntryIds
+  // []), or a real subject dragged out of the grid (sourceEntryIds carries
+  // the row queued for deletion — that queued deletion is untouched here,
+  // only the *new* teacher choice is being redone). Roll back any placed
+  // parts first (a part's synthetic entry id IS its partId — see
+  // PoolPart's onArmPart payload and handlePoolPlace's syntheticId — so
+  // this removes the optimistic grid entry and its pending "place" change
+  // together), then clear the teacher so the card re-renders as an
+  // unclaimed picker (manuallyPooledSubjects attaches eligibleTeachers to
+  // any item with teacherId == null, not just a freshly-derived gap card,
+  // so the picker has real data here too — not a "no teacher assigned"
+  // dead end).
   function handleUnclaimGapSubject(poolItemId) {
-    setPooledSubjects(prev => prev.filter(item => item.poolItemId !== poolItemId));
+    const item = pooledSubjects.find(i => i.poolItemId === poolItemId);
+    if (!item) return;
+    const placedPartIds = item.parts.filter(p => p.placed).map(p => p.partId);
+    if (placedPartIds.length > 0) {
+      setEntries(prev => prev.filter(e => !placedPartIds.includes(e.id)));
+      setPendingChanges(prev => prev.filter(p => !placedPartIds.includes(p.entryId)));
+    }
+    setPooledSubjects(prev => prev.map(i =>
+      i.poolItemId === poolItemId
+        ? { ...i, teacherId: null, teacher: null, parts: i.parts.map(p => ({ ...p, placed: false })) }
+        : i
+    ));
   }
 
   // Single Day / Split is only a real choice for lecture_only — lecture_lab
@@ -815,7 +872,13 @@ export default function ManagePanel({
     // non-BSHM OJT entry looks the same way).
     let resolvedVenueId = part.venue_id;
     let resolvedVenue   = part.venues;
+    // Whether "no venue found" should actually be surfaced as a conflict for
+    // confirmation below — OJT legitimately has no venue at all (see
+    // filterVenuesByContext), so an empty result there is expected, not a
+    // failure to warn about.
+    let noVenueAvailable = false;
     if (resolvedVenueId == null) {
+      const isOjt = part.subjects?.subject_type === "ojt";
       try {
         const programCode = selectedSection?.programs?.code ?? "";
         const venues = await getAvailableVenues({
@@ -834,9 +897,12 @@ export default function ManagePanel({
         if (freeVenue) {
           resolvedVenueId = freeVenue.id;
           resolvedVenue   = { id: freeVenue.id, name: freeVenue.name, venue_type: freeVenue.venue_type };
+        } else if (!isOjt) {
+          noVenueAvailable = true;
         }
       } catch {
         // Auto-resolve failed — proceed venue-less, same fallback as below.
+        if (!isOjt) noVenueAvailable = true;
       }
     }
 
@@ -858,7 +924,7 @@ export default function ManagePanel({
     markPoolPartPlaced(poolItemId, syntheticId, true);
 
     try {
-      const conflicts = await checkNewEntryConflicts({
+      const rawConflicts = await checkNewEntryConflicts({
         termId:          activeTerm.id,
         teacherId:       part.teacher_id,
         venueId:         resolvedVenueId,
@@ -869,6 +935,13 @@ export default function ManagePanel({
         startTime:       newStartTime,
         endTime:         newEndTime,
       });
+      // Surfaced as an actual confirmable conflict rather than silently
+      // saving TBA — checkNewEntryConflicts only checks a *specific*
+      // venueId, so with none resolved it would otherwise report nothing at
+      // all and the admin would never know a room wasn't actually assigned.
+      const conflicts = noVenueAvailable
+        ? [...rawConflicts, { type: "venue_unavailable", severity: 2, description: "No available room matches this subject at this time — it will be saved with no room assigned." }]
+        : rawConflicts;
 
       const maxSeverity = conflicts.length > 0
         ? Math.min(...conflicts.map(c => c.severity))
@@ -1091,15 +1164,19 @@ export default function ManagePanel({
   // tracking an unrelated, never-placed sibling part, so discarding a
   // reopen only puts that one part back to placed:true. A still-pending
   // "place" on any part similarly just un-places that one part.
-  // dropUnplacedClaims: only true for an explicit Discard click — a claim
-  // (handleClaimGapSubject) has no pendingChange of its own, so it must be
-  // opted into removal specifically, not swept up by the same reconcile
-  // call handleSectionChange makes on every navigation. Merely switching
-  // sections and coming back is not "discard everything I did" — the admin
-  // never asked for that, and losing the teacher pick on a plain visit felt
-  // like a bug (it was): only an actual Discard click should undo a claim
-  // that hasn't been placed anywhere yet.
-  function reconcilePooledSubjectsForDiscard(pending, dropUnplacedClaims = false) {
+  //
+  // A claim (handleClaimGapSubject — sourceEntryIds []) is deliberately
+  // NEVER dropped here, on either call path — only undoing the placement,
+  // not the teacher choice, is what both Discard and a plain section
+  // revisit are expected to do; the teacher pick is undone only by an
+  // explicit "Change" click (handleUnclaimGapSubject). An earlier version
+  // dropped it on Discard specifically, but that check read item.parts
+  // AFTER this same function had already reverted the just-discarded
+  // placement back to placed:false — so a claim with one legitimately
+  // placed-then-discarded part always looked "never placed" and got wiped
+  // along with it, re-prompting for a teacher pick that had already been
+  // made.
+  function reconcilePooledSubjectsForDiscard(pending) {
     const poolItemIdsToRemove = new Set(
       pending.filter(p => p.type === "unschedule").map(p => p.poolItemId).filter(Boolean)
     );
@@ -1129,15 +1206,19 @@ export default function ManagePanel({
         if (nextParts === item.parts) return item;
         return { ...item, parts: nextParts };
       })
-      .filter(item => !dropUnplacedClaims || item.sourceEntryIds.length > 0 || item.parts.some(p => p.placed))
     );
   }
 
   function handleDiscardAll() {
+    // Same reasoning as handleSectionChange: an open "place" dialog already
+    // has its pool part optimistically marked placed:true with no
+    // pendingChange behind it yet, so it must be explicitly reverted, not
+    // just dismissed — handleConflictCancel does that (and clears the
+    // dialog itself).
+    handleConflictCancel();
     setEntries(savedEntries);
-    reconcilePooledSubjectsForDiscard(pendingChanges, true);
+    reconcilePooledSubjectsForDiscard(pendingChanges);
     setPendingChanges([]);
-    setConflictDialog(null);
     setSaveError(null);
   }
 
