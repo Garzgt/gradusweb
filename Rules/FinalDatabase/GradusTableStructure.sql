@@ -186,7 +186,10 @@ CREATE TABLE public.teacher_subject_assignments (
   assigned_by uuid,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  max_sections integer CHECK (max_sections IS NULL OR max_sections > 0),
+  preferred_venue_id uuid,
   CONSTRAINT teacher_subject_assignments_pkey PRIMARY KEY (id),
+  CONSTRAINT teacher_subject_assignments_preferred_venue_id_fkey FOREIGN KEY (preferred_venue_id) REFERENCES public.venues(id),
   CONSTRAINT teacher_subject_assignments_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.teachers(id),
   CONSTRAINT teacher_subject_assignments_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id),
   CONSTRAINT teacher_subject_assignments_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
@@ -614,4 +617,16 @@ CREATE TABLE public.grade_period_settings (
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT grade_period_settings_pkey PRIMARY KEY (class_offering_id, period),
   CONSTRAINT grade_period_settings_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id)
+);
+CREATE TABLE public.section_day_cap_rules (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  term_id uuid NOT NULL,
+  program_id uuid NOT NULL,
+  year_level integer NOT NULL CHECK (year_level >= 1 AND year_level <= 4),
+  max_days_per_week integer NOT NULL CHECK (max_days_per_week >= 1 AND max_days_per_week <= 6),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT section_day_cap_rules_pkey PRIMARY KEY (id),
+  CONSTRAINT section_day_cap_rules_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
+  CONSTRAINT section_day_cap_rules_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id)
 );

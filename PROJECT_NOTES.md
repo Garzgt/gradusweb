@@ -37,6 +37,31 @@ How to use it:
 
 (Move finished items here with a one-line note. Newest on top.)
 
+- First-semester unscheduled item fixed — BSIT 3-B `ITELEC 2` (split_lec_lab,
+  teacher Sitchon) now schedules cleanly (0 unscheduled, both semesters,
+  live-DB verified: 0 max_sections violations across all 75 configured caps,
+  0 conflicts, and the two classes `runSplitLecLabVenueRescue` displaces to
+  make room — HPBUSTECH/BSHM 4-B and SAM 413/BSIT 4-B — both confirmed
+  re-placed elsewhere, not dropped). Two distinct root causes chased before
+  landing on the real one: (1) suspected comlab congestion again (same shape
+  as the BSIT 3-A case above — sole teacher, two unrelated classes on the
+  one workable slot), confirmed via ground truth and a debug trace that the
+  multi-eviction path found the right slot but every attempt failed with
+  zero explanation; (2) turned out the debug trace was empty because
+  `checkTeacherEligibility` was rejecting Sitchon before ever reaching the
+  venue logic — she was at exactly 24/24 `max_load_units`. Initially assumed
+  this was a real hard cap needing a data fix (raise her limit), but tracing
+  `PATTERN_RESOLVER_OPTIONS` proved `ignoreMaxLoad: true` is already the
+  system-wide default nearly everywhere — max load has never been a hard
+  block for normal placements. The actual bug: `runVenueCongestionRescue`
+  and `runSplitLecLabVenueRescue` were both calling `checkTeacherEligibility`
+  with a bare `{}` instead of `patternResolverOptions`, silently re-enabling
+  the hard cap only inside those two tiers. Fixed by passing
+  `{ ...patternResolverOptions, sectionId: section.id }` instead — a
+  one-line change per call site, no new logic, no speed cost. Once fixed,
+  the already-correct multi-eviction/permutation machinery from the BSIT 3-A
+  fix worked immediately, no further changes needed. Confirmed both
+  semesters clean, run duration still well under the 60s cap (~24-36s).
 - Second-semester unscheduled item fixed — BSIT 3-A `ITELEC 4` (split_lec_lab)
   now schedules cleanly (0 unscheduled, both semesters, live-DB verified:
   0 max_sections violations across all 75 configured caps, 0 conflicts).

@@ -2,7 +2,7 @@ import { getSetupPageData } from "./services/setupService";
 import SetupFormWrapper from "./components/SetupFormWrapper";
 
 export default async function SetupPage() {
-  const { activeTerm, readiness, programs, sections, latestLog } = await getSetupPageData();
+  const { activeTerm, readiness, programs, sections, latestLog, initialWeeklyDays } = await getSetupPageData();
 
   return (
     <SetupFormWrapper
@@ -11,6 +11,7 @@ export default async function SetupPage() {
       programs={programs}
       sections={sections}
       latestLog={latestLog}
+      initialWeeklyDays={initialWeeklyDays}
     />
   );
 }

@@ -1,11 +1,12 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import styles from "../page.module.css";
 import ScopeSelector from "./ScopeSelector";
 import RegenerationModeSelector from "./RegenerationModeSelector";
 import WeeklyClassDays from "./WeeklyClassDays";
+import { saveWeeklyClassDayCapsAction } from "../actions/weeklyClassDaysActions";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 const YEAR_LEVELS = [1, 2, 3, 4];
@@ -94,9 +95,12 @@ function IconArrow() {
 }
 
 /* ── Component ── */
-export default function SetupForm({ activeTerm, readiness, programs, sections, latestLog }) {
+export default function SetupForm({ activeTerm, readiness, programs, sections, latestLog, initialWeeklyDays: dbWeeklyDays }) {
   const router = useRouter();
-  const initialWeeklyDays = mergeWeeklyDaysWithDefaults(boot().weeklyDays ?? {}, programs);
+  // Weekly Class Days is sourced from the database, scoped to this term —
+  // not from the shared localStorage cache — so each semester keeps its own
+  // independent configuration instead of the two overwriting each other.
+  const initialWeeklyDays = mergeWeeklyDaysWithDefaults(dbWeeklyDays ?? {}, programs);
 
   /* All state reads from localStorage on first mount via lazy initializers */
   const [scope,             setScope]             = useState(() => boot().scope             ?? "full");
@@ -123,6 +127,25 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
   }, [scope, mode, selectedProgramId, selectedSectionId, notes, weeklyDays, filterProgram, filterYear]);
 
   const termId = activeTerm?.id ?? null;
+
+  /* Persist Weekly Class Days to the database, scoped to this term —
+     debounced so rapid stepper clicks don't fire a write per click. Skips
+     the very first render, since that value is the one we just loaded FROM
+     the database. */
+  const skipNextWeeklyDaysSave = useRef(true);
+  useEffect(() => {
+    if (skipNextWeeklyDaysSave.current) {
+      skipNextWeeklyDaysSave.current = false;
+      return;
+    }
+    if (!termId) return;
+
+    const timer = setTimeout(() => {
+      saveWeeklyClassDayCapsAction(termId, weeklyDays);
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [weeklyDays, termId]);
 
   /* Readiness evaluation (used for warning banner + proceed gate) */
   const items = CHECKLIST.map((c) => ({
