@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { runScheduleGeneration } from "../../../../../lib/scheduling/engine";
 
-// Vercel Hobby plan caps this at 60s regardless of the value set here — this
-// is the maximum runway available on that plan. Full generation currently
-// runs ~78-90s locally with all rescue tiers enabled, which is still over
-// this ceiling; see PROJECT_NOTES.md for the follow-up needed to close that gap.
-export const maxDuration = 60;
+// Was hard-capped at 60s on Hobby; current Vercel docs say Hobby now allows
+// up to 300s via Fluid Compute (enabled by default). Testing 120s here to
+// confirm that actually applies to this project before trusting it — if
+// Vercel silently caps back to 60 or rejects the deploy, we'll know the old
+// assumption still holds. Full generation itself runs 18-51s in practice
+// (see PROJECT_NOTES.md), so this is a safety-margin test, not a fix for a
+// current failure.
+export const maxDuration = 120;
 
 
 export async function GET() {
