@@ -14,10 +14,6 @@ How to use it:
 
 ## Next To Do
 
-- [ ] Deleting a teacher account in
-      app/(super-admin)/super-admin/user-role-management/teachers throws a
-      database error. User wants this handled in a separate chat — don't
-      start investigating until asked there.
 - [ ] Bug in Manage: "movable subject" with guide colors — behaving wrong.
       Details not given yet; ask the user for specifics before investigating.
 - [ ] Add the `assertWithinTimeBudget` timeout checkpoint (mirrors the
@@ -41,6 +37,40 @@ How to use it:
 
 (Move finished items here with a one-line note. Newest on top.)
 
+- Teacher account delete/link/email management overhaul (2026-08-23) — DONE,
+  live-DB verified via throwaway test accounts (created, exercised, fully
+  purged each time, no residue). Root cause of the reported "database error"
+  on delete: the old DELETE handler tried to hard-delete `profiles` and then
+  `auth.users`, but grades, attendance entries, notifications, classlist
+  import logs, and admin audit logs all carry non-cascading FKs onto
+  `profiles.user_id`/`auth.users` once an account has any history — Postgres
+  correctly refused every time (Supabase surfaces this as "Database error
+  deleting user"). Fixed by no longer attempting the impossible hard delete:
+  DELETE now unlinks the teacher, deactivates the profile, and bans the auth
+  account (~100yr ban) instead — same end result the UI already promised
+  (login revoked, teacher record + grade history intact), just reachable.
+  Also fixed in the same pass: (1) `TeacherAccountList.jsx` `handleFormError`
+  was calling `setShowCreate(false)`, a leftover reference to state that
+  doesn't exist in this component — threw an unhandled ReferenceError on any
+  link failure, swallowing the real error toast; removed. (2) Added a
+  "reactivate" flow: linking a teacher with an email that belongs to a
+  previously-deleted (deactivated+banned, unlinked) teacher account now
+  offers to reactivate that account instead of a dead-end "already exists"
+  error (`PATCH action: "reactivate"` — unbans, reactivates, re-links, sends
+  a fresh set-password link). (3) Added a "Change Email" action for linked
+  teachers (`PATCH action: "change_email"`, new edit icon in the row
+  actions) — caught and fixed a real bug during testing where
+  `auth.admin.updateUserById`'s email-conflict error is a generic 500
+  "unexpected_failure" (unlike `createUser`'s recognizable 422/"already"),
+  which would have leaked a raw internal error instead of a clean "email
+  already exists" message; fixed by checking `profiles` for the conflicting
+  email up front instead of parsing the auth error after the fact. Only
+  `app/api/super-admin/user-role-management/teachers/route.js` and
+  `.../teachers/components/TeacherAccountList.jsx` changed. Known trade-off:
+  a deleted account's email stays permanently owned by that dead row (can't
+  be reused for a *different* new account, only reactivated for the same
+  one) — this was already true before the fix, just silently broken instead
+  of working.
 - Mark Juiguilon `max_teaching_days` conflict (6 days vs cap 5) fixed —
   live-DB verified sem1 clean (375 entries, 0 conflicts including a full
   independent max_teaching_days re-check across every teacher, 0
