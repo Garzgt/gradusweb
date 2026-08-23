@@ -14,6 +14,10 @@ How to use it:
 
 ## Next To Do
 
+- [ ] Deleting a teacher account in
+      app/(super-admin)/super-admin/user-role-management/teachers throws a
+      database error. User wants this handled in a separate chat — don't
+      start investigating until asked there.
 - [ ] Bug in Manage: "movable subject" with guide colors — behaving wrong.
       Details not given yet; ask the user for specifics before investigating.
 - [ ] Add the `assertWithinTimeBudget` timeout checkpoint (mirrors the

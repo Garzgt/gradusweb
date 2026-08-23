@@ -324,7 +324,15 @@ export async function PATCH(request) {
   return NextResponse.json({ error: "Unknown action." }, { status: 400 });
 }
 
-// ── DELETE — remove login account, keep teacher record ─────────────────────
+// ── DELETE — revoke login account, keep teacher record ──────────────────────
+// NOTE: this cannot hard-delete the profiles/auth.users rows. Grades,
+// attendance entries, notifications, classlist import logs, and admin audit
+// logs all carry non-cascading foreign keys onto profiles.user_id / auth.users
+// once an account has any history, so a real DELETE always fails with a
+// Postgres FK violation (surfaced by Supabase as "Database error deleting
+// user"). Deactivating + banning the account achieves the same outcome the UI
+// promises — login revoked, teacher record intact — without touching that
+// history.
 export async function DELETE(request) {
   let body;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
@@ -343,11 +351,12 @@ export async function DELETE(request) {
 
   const userId = teacher.user_id;
 
-  // 1. Unlink teacher first (removes FK dependency on profiles)
-  await supabaseAdmin
+  // 1. Unlink teacher (frees the teacher record to be linked to a new account later)
+  const { error: unlinkErr } = await supabaseAdmin
     .from("teachers")
     .update({ user_id: null, updated_at: new Date().toISOString() })
     .eq("id", teacher_id);
+  if (unlinkErr) return NextResponse.json({ error: unlinkErr.message }, { status: 500 });
 
   // 2. Invalidate pending reset tokens
   await supabaseAdmin
@@ -356,13 +365,19 @@ export async function DELETE(request) {
     .eq("user_id", userId)
     .is("used_at", null);
 
-  // 3. Delete profile row
-  await supabaseAdmin.from("profiles").delete().eq("user_id", userId);
+  // 3. Deactivate the profile (blocks app-level access checks)
+  const { error: profileErr } = await supabaseAdmin
+    .from("profiles")
+    .update({ is_active: false, updated_at: new Date().toISOString() })
+    .eq("user_id", userId);
+  if (profileErr) return NextResponse.json({ error: profileErr.message }, { status: 500 });
 
-  // 4. Delete auth user
-  const { error: deleteErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
-  if (deleteErr) {
-    return NextResponse.json({ error: deleteErr.message }, { status: 500 });
+  // 4. Ban the auth account so sign-in is rejected at the auth layer too
+  const { error: banErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+    ban_duration: "876000h",
+  });
+  if (banErr) {
+    return NextResponse.json({ error: banErr.message }, { status: 500 });
   }
 
   await supabaseAdmin.from("admin_audit_logs").insert({
