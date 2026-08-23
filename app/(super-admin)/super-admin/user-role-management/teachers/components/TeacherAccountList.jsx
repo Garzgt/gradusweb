@@ -26,6 +26,7 @@ function LinkForm({ teacher, onCancel, onSuccess, onError }) {
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [reactivateOffer, setReactivateOffer] = useState(null);
   const displayName = `${teacher.last_name}, ${teacher.first_name}`;
 
   async function handleSubmit(e) {
@@ -41,7 +42,30 @@ function LinkForm({ teacher, onCancel, onSuccess, onError }) {
         body: JSON.stringify({ action: "link", teacher_id: teacher.id, email: email.trim().toLowerCase() }),
       });
       const data = await res.json();
-      if (!res.ok) { onError(data.error || "Failed to link account."); return; }
+      if (!res.ok) {
+        if (data.conflict === "reactivatable") {
+          setReactivateOffer({ userId: data.existing_user_id, name: data.existing_name });
+          return;
+        }
+        onError(data.error || "Failed to link account.");
+        return;
+      }
+      onSuccess(teacher.id, data.user_id, data.email, data.emailSent);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleReactivate() {
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/super-admin/user-role-management/teachers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reactivate", teacher_id: teacher.id, user_id: reactivateOffer.userId }),
+      });
+      const data = await res.json();
+      if (!res.ok) { onError(data.error || "Failed to reactivate account."); return; }
       onSuccess(teacher.id, data.user_id, data.email, data.emailSent);
     } finally {
       setSubmitting(false);
@@ -62,13 +86,102 @@ function LinkForm({ teacher, onCancel, onSuccess, onError }) {
           </button>
         </div>
 
+        {reactivateOffer ? (
+          <div style={{ padding: "20px 22px" }}>
+            <div className={styles.infoBox} style={{ marginBottom: 16 }}>
+              <InfoIcon />
+              <span>
+                This email belongs to a previously deleted teacher account (<strong>{reactivateOffer.name}</strong>).
+                Reactivate it and link it to <strong>{displayName}</strong>? A new set-your-password link will be sent.
+              </span>
+            </div>
+            <div className={styles.formFooterV2} style={{ padding: "16px 0 0" }}>
+              <button type="button" className={styles.btnCancel} onClick={() => setReactivateOffer(null)} disabled={submitting}>Back</button>
+              <button type="button" className={styles.btnSubmitV2} onClick={handleReactivate} disabled={submitting}>
+                {submitting ? "Reactivating…" : "Reactivate & Link"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} noValidate style={{ padding: "20px 22px 0" }}>
+            <div className={styles.infoBox} style={{ marginBottom: 16 }}>
+              <InfoIcon />
+              <span>A set-your-password link (valid 72 hrs) will be emailed to this address. The teacher uses it to sign in to the desktop app.</span>
+            </div>
+            <div className={styles.formField}>
+              <label className={styles.formLabel}>Email Address <span className={styles.req}>*</span></label>
+              <input
+                className={`${styles.inputV2} ${emailError ? styles.inputError : ""}`}
+                type="email"
+                placeholder="teacher@pampangastateu.edu.ph"
+                value={email}
+                onChange={(e) => { setEmail(e.target.value); setEmailError(""); }}
+                disabled={submitting}
+                autoFocus
+              />
+              {emailError && <span className={styles.fieldError}>{emailError}</span>}
+            </div>
+            <div className={styles.formFooterV2} style={{ padding: "16px 0 0" }}>
+              <button type="button" className={styles.btnCancel} onClick={onCancel} disabled={submitting}>Cancel</button>
+              <button type="submit" className={styles.btnSubmitV2} disabled={submitting}>
+                {submitting ? "Linking…" : "Link Account & Send Link"}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Change Email Form (already-linked teacher) ──────────────────────────────
+function ChangeEmailForm({ teacher, onCancel, onSuccess, onError }) {
+  const [email, setEmail] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const displayName = `${teacher.last_name}, ${teacher.first_name}`;
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (!email.trim()) { setEmailError("Email is required."); return; }
+    if (!EMAIL_REGEX.test(email.trim())) { setEmailError("Must be @pampangastateu.edu.ph or @gmail.com."); return; }
+    setEmailError("");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/super-admin/user-role-management/teachers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "change_email", teacher_id: teacher.id, email: email.trim().toLowerCase() }),
+      });
+      const data = await res.json();
+      if (!res.ok) { onError(data.error || "Failed to change email."); return; }
+      onSuccess(teacher.id, data.email);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className={styles.formOverlay}>
+      <div className={styles.linkPanel}>
+        <div className={styles.linkPanelHeader}>
+          <div className={styles.linkPanelAvatar}>{getInitials(teacher.first_name, teacher.last_name)}</div>
+          <div>
+            <p className={styles.linkPanelName}>{displayName}</p>
+            <p className={styles.linkPanelSub}>Change login email</p>
+          </div>
+          <button type="button" className={styles.formCloseBtn} onClick={onCancel} disabled={submitting} aria-label="Close" style={{ marginLeft: "auto" }}>
+            <CloseIcon />
+          </button>
+        </div>
+
         <form onSubmit={handleSubmit} noValidate style={{ padding: "20px 22px 0" }}>
           <div className={styles.infoBox} style={{ marginBottom: 16 }}>
             <InfoIcon />
-            <span>A set-your-password link (valid 72 hrs) will be emailed to this address. The teacher uses it to sign in to the desktop app.</span>
+            <span>Current email: <strong>{teacher.email}</strong>. This updates the sign-in email immediately — no confirmation step.</span>
           </div>
           <div className={styles.formField}>
-            <label className={styles.formLabel}>Email Address <span className={styles.req}>*</span></label>
+            <label className={styles.formLabel}>New Email Address <span className={styles.req}>*</span></label>
             <input
               className={`${styles.inputV2} ${emailError ? styles.inputError : ""}`}
               type="email"
@@ -83,7 +196,7 @@ function LinkForm({ teacher, onCancel, onSuccess, onError }) {
           <div className={styles.formFooterV2} style={{ padding: "16px 0 0" }}>
             <button type="button" className={styles.btnCancel} onClick={onCancel} disabled={submitting}>Cancel</button>
             <button type="submit" className={styles.btnSubmitV2} disabled={submitting}>
-              {submitting ? "Linking…" : "Link Account & Send Link"}
+              {submitting ? "Saving…" : "Change Email"}
             </button>
           </div>
         </form>
@@ -100,6 +213,7 @@ export default function TeacherAccountList({ initialTeachers, programs = [] }) {
   const [filters, setFilters] = useState({ employment_type: "", department: "", account: "all" });
   const [page, setPage] = useState(1);
   const [linkTarget, setLinkTarget] = useState(null);
+  const [emailChangeTarget, setEmailChangeTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [pending, setPending] = useState(null);
 
@@ -182,9 +296,19 @@ export default function TeacherAccountList({ initialTeachers, programs = [] }) {
   }
 
   function handleFormError(msg) {
-    setShowCreate(false);
     setLinkTarget(null);
     setToast({ message: msg || "Action failed.", type: "error" });
+  }
+
+  function handleEmailChangeSuccess(teacherId, email) {
+    setTeachers((prev) => prev.map((t) => t.id === teacherId ? { ...t, email } : t));
+    setEmailChangeTarget(null);
+    setToast({ message: "Email updated.", type: "success" });
+  }
+
+  function handleEmailChangeError(msg) {
+    setEmailChangeTarget(null);
+    setToast({ message: msg || "Failed to change email.", type: "error" });
   }
 
   return (
@@ -318,6 +442,14 @@ export default function TeacherAccountList({ initialTeachers, programs = [] }) {
                         ) : (
                           <>
                             <button
+                              className={`${styles.iconBtn} ${styles.iconBtnLink}`}
+                              onClick={() => setEmailChangeTarget(teacher)}
+                              disabled={isPending}
+                              title="Change login email"
+                            >
+                              <EditIcon />
+                            </button>
+                            <button
                               className={`${styles.iconBtn} ${teacher.is_active ? styles.iconBtnDeactivate : styles.iconBtnActivate}`}
                               onClick={() => handleToggle(teacher)}
                               disabled={isPending}
@@ -363,6 +495,7 @@ export default function TeacherAccountList({ initialTeachers, programs = [] }) {
 
       {/* Modals */}
       {linkTarget && <LinkForm teacher={linkTarget} onCancel={() => setLinkTarget(null)} onSuccess={handleLinkSuccess} onError={handleFormError} />}
+      {emailChangeTarget && <ChangeEmailForm teacher={emailChangeTarget} onCancel={() => setEmailChangeTarget(null)} onSuccess={handleEmailChangeSuccess} onError={handleEmailChangeError} />}
 
       {/* Delete confirmation */}
       {deleteTarget && (
@@ -397,6 +530,7 @@ function CloseIcon() { return <svg width="16" height="16" viewBox="0 0 24 24" fi
 function UserIcon() { return <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>; }
 function InfoIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="8" /><line x1="12" y1="12" x2="12" y2="16" /></svg>; }
 function LinkIcon({ size = 14 }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>; }
+function EditIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z" /></svg>; }
 function PersonAddIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><line x1="19" y1="8" x2="19" y2="14" /><line x1="22" y1="11" x2="16" y2="11" /></svg>; }
 function UserCheckIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><polyline points="16 11 18 13 22 9" /></svg>; }
 function UserXIcon() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><line x1="17" y1="8" x2="23" y2="14" /><line x1="23" y1="8" x2="17" y2="14" /></svg>; }

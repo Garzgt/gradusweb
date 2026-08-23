@@ -252,10 +252,39 @@ export async function PATCH(request) {
 
     if (authError) {
       const isConflict = authError.message?.toLowerCase().includes("already") || authError.status === 422;
-      return NextResponse.json(
-        { error: isConflict ? "An account with this email already exists." : authError.message },
-        { status: isConflict ? 409 : 500 }
-      );
+      if (isConflict) {
+        // The email may belong to a previously deleted (deactivated+banned)
+        // teacher account that's no longer linked to any teacher record —
+        // offer to reactivate it instead of a dead-end "already exists" error.
+        const { data: existingProfile } = await supabaseAdmin
+          .from("profiles")
+          .select("user_id, full_name, is_active, app_role")
+          .ilike("email", normalizedEmail)
+          .maybeSingle();
+
+        if (existingProfile && existingProfile.app_role === "teacher" && !existingProfile.is_active) {
+          const { data: linkedTeacher } = await supabaseAdmin
+            .from("teachers")
+            .select("id")
+            .eq("user_id", existingProfile.user_id)
+            .maybeSingle();
+
+          if (!linkedTeacher) {
+            return NextResponse.json(
+              {
+                error: `This email belongs to a deactivated teacher account (${existingProfile.full_name}).`,
+                conflict: "reactivatable",
+                existing_user_id: existingProfile.user_id,
+                existing_name: existingProfile.full_name,
+              },
+              { status: 409 }
+            );
+          }
+        }
+
+        return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 });
+      }
+      return NextResponse.json({ error: authError.message }, { status: 500 });
     }
 
     const userId = authData.user.id;
@@ -291,6 +320,139 @@ export async function PATCH(request) {
     });
 
     return NextResponse.json({ ok: true, user_id: userId, email: normalizedEmail, account_active: true, emailSent });
+  }
+
+  // Reactivate a previously deleted (deactivated + banned) account and
+  // re-link it to a teacher record, instead of trying (and failing) to
+  // create a brand new account with the same, still-owned email.
+  if (action === "reactivate") {
+    const { user_id } = body;
+    if (!user_id) return NextResponse.json({ error: "user_id is required." }, { status: 400 });
+
+    const baseUrl = resolveBaseUrl(request);
+
+    const { data: teacher, error: fetchErr } = await supabaseAdmin
+      .from("teachers")
+      .select("id, first_name, last_name, user_id")
+      .eq("id", teacher_id)
+      .maybeSingle();
+
+    if (fetchErr || !teacher) return NextResponse.json({ error: "Teacher not found." }, { status: 404 });
+    if (teacher.user_id) return NextResponse.json({ error: "Teacher already has a linked account." }, { status: 409 });
+
+    const { data: existingProfile, error: profileFetchErr } = await supabaseAdmin
+      .from("profiles")
+      .select("user_id, email, app_role, is_active")
+      .eq("user_id", user_id)
+      .maybeSingle();
+
+    if (profileFetchErr || !existingProfile) return NextResponse.json({ error: "Account not found." }, { status: 404 });
+    if (existingProfile.app_role !== "teacher") return NextResponse.json({ error: "Account is not a teacher account." }, { status: 400 });
+    if (existingProfile.is_active) return NextResponse.json({ error: "Account is already active." }, { status: 409 });
+
+    const { data: linkedTeacher } = await supabaseAdmin
+      .from("teachers")
+      .select("id")
+      .eq("user_id", user_id)
+      .maybeSingle();
+    if (linkedTeacher) return NextResponse.json({ error: "Account is already linked to another teacher." }, { status: 409 });
+
+    const teacherName = `${teacher.first_name} ${teacher.last_name}`;
+
+    const { error: unbanErr } = await supabaseAdmin.auth.admin.updateUserById(user_id, { ban_duration: "none" });
+    if (unbanErr) return NextResponse.json({ error: unbanErr.message }, { status: 500 });
+
+    const { error: reactivateErr } = await supabaseAdmin
+      .from("profiles")
+      .update({ is_active: true, full_name: teacherName, updated_at: new Date().toISOString() })
+      .eq("user_id", user_id);
+    if (reactivateErr) return NextResponse.json({ error: reactivateErr.message }, { status: 500 });
+
+    const { error: relinkErr } = await supabaseAdmin
+      .from("teachers")
+      .update({ user_id, updated_at: new Date().toISOString() })
+      .eq("id", teacher_id);
+    if (relinkErr) return NextResponse.json({ error: relinkErr.message }, { status: 500 });
+
+    const emailSent = await issueSetPasswordLink(user_id, teacher_id, existingProfile.email, teacherName, baseUrl);
+
+    await supabaseAdmin.from("admin_audit_logs").insert({
+      event: "teacher_account_reactivated",
+      metadata: { teacher_id, user_id, email: existingProfile.email, email_sent: emailSent },
+    });
+
+    return NextResponse.json({ ok: true, user_id, email: existingProfile.email, account_active: true, emailSent });
+  }
+
+  // Change the login email on an already-linked account
+  if (action === "change_email") {
+    const { email } = body;
+    if (!email?.trim()) return NextResponse.json({ error: "Email is required." }, { status: 400 });
+    if (!EMAIL_REGEX.test(email.trim())) return NextResponse.json({ error: "Email must be a @pampangastateu.edu.ph or @gmail.com address." }, { status: 400 });
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const { data: teacher, error: fetchErr } = await supabaseAdmin
+      .from("teachers")
+      .select("id, user_id")
+      .eq("id", teacher_id)
+      .maybeSingle();
+
+    if (fetchErr || !teacher) return NextResponse.json({ error: "Teacher not found." }, { status: 404 });
+    if (!teacher.user_id) return NextResponse.json({ error: "Teacher has no linked account." }, { status: 400 });
+
+    const { data: currentProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("email")
+      .eq("user_id", teacher.user_id)
+      .maybeSingle();
+    const oldEmail = currentProfile?.email ?? null;
+
+    if (oldEmail === normalizedEmail) {
+      return NextResponse.json({ error: "That is already this teacher's email." }, { status: 400 });
+    }
+
+    // Check for a conflict up front — updateUserById doesn't return a
+    // distinguishable error for "email already in use" (unlike createUser,
+    // it's a generic 500 "unexpected_failure"), so relying on parsing that
+    // error would leak a raw internal message instead of a clean one.
+    const { data: conflictingProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("user_id")
+      .ilike("email", normalizedEmail)
+      .maybeSingle();
+    if (conflictingProfile && conflictingProfile.user_id !== teacher.user_id) {
+      return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 });
+    }
+
+    const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(teacher.user_id, {
+      email: normalizedEmail,
+      email_confirm: true,
+    });
+
+    if (authErr) {
+      return NextResponse.json({ error: authErr.message }, { status: 500 });
+    }
+
+    const { error: profileErr } = await supabaseAdmin
+      .from("profiles")
+      .update({ email: normalizedEmail, updated_at: new Date().toISOString() })
+      .eq("user_id", teacher.user_id);
+
+    if (profileErr) {
+      // Best-effort revert so auth.users and profiles don't drift apart.
+      if (oldEmail) {
+        await supabaseAdmin.auth.admin.updateUserById(teacher.user_id, { email: oldEmail, email_confirm: true });
+      }
+      return NextResponse.json({ error: profileErr.message }, { status: 500 });
+    }
+
+    await supabaseAdmin.from("admin_audit_logs").insert({
+      event: "teacher_account_email_changed",
+      metadata: { teacher_id, user_id: teacher.user_id, old_email: oldEmail, new_email: normalizedEmail },
+    });
+
+    return NextResponse.json({ ok: true, email: normalizedEmail });
   }
 
   // Toggle teacher + profile active status
