@@ -9,12 +9,6 @@ const ACTIONS = [
     accent: "blue",
   },
   {
-    label: "Grade Compliance",
-    description: "Check teacher grade posting progress.",
-    href: "/super-admin/grade-oversight/posting-compliance",
-    accent: "green",
-  },
-  {
     label: "Manage Sections",
     description: "Create and edit class sections for the active term.",
     href: "/super-admin/sections",

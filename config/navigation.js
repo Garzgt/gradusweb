@@ -110,24 +110,6 @@ export const SUPER_ADMIN_NAVIGATION = [
     ],
   },
   {
-    key: "grade-oversight",
-    label: "Grade Oversight",
-    href: "/super-admin/grade-oversight/posting-compliance",
-    icon: "grades",
-    children: [
-      {
-        key: "posting-compliance",
-        label: "Posting Compliance",
-        href: "/super-admin/grade-oversight/posting-compliance",
-      },
-      {
-        key: "grade-status",
-        label: "Grade Status Monitor",
-        href: "/super-admin/grade-oversight/grade-status",
-      },
-    ],
-  },
-  {
     key: "user-role-management",
     label: "Account Management",
     href: "/super-admin/user-role-management",

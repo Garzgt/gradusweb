@@ -111,10 +111,6 @@ export default function SystemSettingsClient({ stats, user }) {
             <span className={styles.navIcon}><LinkIcon /></span>
             Reports
           </button>
-          <button className={styles.navItem} onClick={() => router.push("/super-admin/grade-oversight/posting-compliance")}>
-            <span className={styles.navIcon}><AlertCircleIcon /></span>
-            Grade Oversight
-          </button>
           <button className={styles.navItem} onClick={() => router.push("/super-admin/user-role-management")}>
             <span className={styles.navIcon}><UsersIcon /></span>
             Account Management
