@@ -14,6 +14,32 @@ How to use it:
 
 ## Next To Do
 
+- [ ] A deep multi-angle code review of the whole `lib/scheduling/` engine was
+      done (2026-08-27), beyond the quota fix in Done below — surfaced ~15
+      more findings not yet acted on: a real false-positive `venue_mismatch`
+      conflict for any non-BSIT/BSHM `lecture_lab` subject (`conflictChecker.js`'s
+      `checkVenueMismatch` hardcodes program-agnostic logic that doesn't match
+      `venueMapper.js`'s actual program-dependent placement rule), BSIT's split
+      lec/lab hours hardcoded to 2h/3h regardless of the subject's configured
+      `lec_units`/`lab_units` (`getSplitLecLabHours` in patternResolver.js), a
+      hardcoded venue-name→program restriction map (`VENUE_PROGRAM_RESTRICTIONS`
+      in restrictions.js) that ANDs against — and can silently override — the
+      real admin-configured `venue_program_restrictions` table, a
+      `toStrategySummary()` signature that silently drops a `heuristic_score`
+      argument passed at 13 call sites, plus efficiency wins (`resolvePattern`
+      not forwarding its own `idx` into a hot helper) and duplicated logic
+      across several rescue tiers. Not re-copied in full here — ask Claude to
+      re-review `lib/scheduling/` if picking this up, so findings get
+      re-verified against current code rather than trusted stale.
+- [ ] Staffing note, not a code task: Faith Sitchon is the sole qualified
+      teacher for IT 113, MULTI 213, CAP 413, and ITELEC 2 — one subject in
+      every BSIT year level — with `max_teaching_days: 5` and zero backup.
+      Normal caps haven't hit this, but stress-testing tighter Weekly Class
+      Days caps on 2026-08-27 hit her twice (CAP 413 then ITELEC 2 went
+      unscheduled) — confirmed via full manual trace of her calendar plus the
+      section's, both genuinely out of room, matching the engine's own
+      diagnostics. Real fix if more headroom is ever needed: a second
+      qualified teacher for at least one of her subjects, not a code change.
 - [ ] Bug in Manage: "movable subject" with guide colors — behaving wrong.
       Details not given yet; ask the user for specifics before investigating.
 - [ ] Add the `assertWithinTimeBudget` timeout checkpoint (mirrors the
@@ -47,6 +73,41 @@ How to use it:
 
 (Move finished items here with a one-line note. Newest on top.)
 
+- Quota-violation safety-net bug fixed (2026-08-27), found via deliberate
+  stress-testing (tightened Weekly Class Days caps on BSIT Yr4 and BSHM Yr3
+  to probe edge cases) and confirmed via live-DB checks beyond the report's
+  own conflict count — same independent-verification standard as every entry
+  below. Two-part fix in `lib/scheduling/engine.js`: (1) `runQuotaRebalanceRescue`
+  — the only tier that actively fixes over-cap `max_sections` violations —
+  was gated, both at its call site and inside its own early-return, on
+  `selectedAttempt.unscheduled_count === 0`. Any run ending with even one
+  unrelated unscheduled item (e.g. a genuinely infeasible subject elsewhere)
+  silently skipped quota cleanup entirely. Confirmed live: a stress run
+  committed 4 real over-cap teacher/subject assignments to the DB with zero
+  visibility, since `detectAllConflicts` doesn't check `max_sections` at all
+  — it didn't even register as a conflict. Fixed by dropping the
+  `unscheduled_count` condition from both the call site and the function's
+  own guard; verified nothing downstream of this tier in the pipeline
+  depends on `unscheduled_count` staying untouched, so this costs nothing on
+  the placement side. (2) Five other eviction-based rescue tiers
+  (`runSingleEntrySwapRescue`, `runRoomPreferenceRescue`,
+  `tryEvictLabBlockersAndPlace`/`runMaxTeachingDaysRescue`,
+  `runVenueCongestionRescue`, `runSplitLecLabVenueRescue`) re-placed an
+  evicted blocker using the full unfiltered teacher list, unlike
+  `runQuotaRebalanceRescue` which already excludes at-cap teachers
+  (`excludeTeachersAtCapForSubject`) — generalized that same exclusion to
+  all five, so none of them can introduce a fresh quota violation while
+  rescuing something else. Verified via (a) a stress run that exercised the
+  fix directly (BOPMAN/BSHM 3-A reshuffle, evicted commitments correctly
+  re-placed without violating anyone's cap) — 0 quota violations, 0
+  room/teacher overlaps, 0 `max_teaching_days` violations, all independently
+  re-checked, not just the report's own numbers; (b) a full regression check
+  on both semesters back at their normal/original Weekly Class Days caps —
+  both clean across the same 4 independent checks (sem1: 374 entries, sem2:
+  329 entries). One unrelated case surfaced during stress-testing and
+  deliberately left alone — see the staffing note in Next To Do above
+  (Faith Sitchon / ITELEC 2): genuine data gap, not an engine bug, no code
+  fix applies.
 - Two more scheduling-engine bugs found via live-DB verification after the
   Juiguilon/HEWEST work below (2026-08-23), both now fixed and confirmed
   clean on both semesters (including an independent room-overlap
