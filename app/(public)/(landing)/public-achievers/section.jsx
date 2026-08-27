@@ -1,5 +1,4 @@
-﻿import Image from "next/image";
-import styles from "./section.module.css";
+﻿import styles from "./section.module.css";
 import { getPublicAchieversData } from "./services/publicAchieversService";
 
 function getRankClass(rank) {
@@ -18,11 +17,11 @@ function getRankClass(rank) {
   return styles.rankDefault;
 }
 
-export default function PublicAchieversSection() {
-  const data = getPublicAchieversData();
+export default async function PublicAchieversSection() {
+  const data = await getPublicAchieversData();
   const topThree = data.achievers.slice(0, 3);
   const remaining = data.achievers.slice(3);
-  const publishedCount = data.achievers.length;
+  const hasAchievers = data.achievers.length > 0;
 
   return (
     <section aria-labelledby="public-achievers-title" className={styles.section} id="achievers">
@@ -36,21 +35,6 @@ export default function PublicAchieversSection() {
             <span>Policy-Verified</span>
           </div>
         </header>
-
-        <div className={styles.sectionVisual}>
-          <Image
-            alt="Academic achiever recognition visual"
-            className={styles.sectionVisualImage}
-            fill
-            sizes="(max-width: 920px) 100vw, 78vw"
-            src="/images/AcademicVisual/Temporary.png"
-          />
-          <div className={styles.sectionVisualOverlay}>
-            <strong>Recognition Board</strong>
-            <span>Published term outcomes with policy-safe display fields</span>
-            <small>{publishedCount} ranked achievers published</small>
-          </div>
-        </div>
 
         <div className={styles.controls}>
           <label>
@@ -86,34 +70,50 @@ export default function PublicAchieversSection() {
             </select>
           </label>
 
-          <p>Updated: {data.updatedAt}</p>
+          <p>{data.updatedAt ? `Updated: ${data.updatedAt}` : "Not yet published for this term"}</p>
         </div>
 
-        <div className={`${styles.topThreeGrid} gradus-stagger-rise`} style={{ "--gradus-stagger-step": "120ms" }}>
-          {topThree.map((achiever, index) => (
-            <article className={styles.topCard} data-rank={achiever.rank} key={achiever.achieverId} style={{ "--gradus-index": index }}>
-              <span className={`${styles.rankBadge} ${getRankClass(achiever.rank)}`}>
-                {achiever.rank === 1 ? "1st" : achiever.rank === 2 ? "2nd" : "3rd"}
-              </span>
-              <h3>{achiever.displayName}</h3>
-              <p>{achiever.program}</p>
-              <small>{achiever.recognitionLabel}</small>
-            </article>
-          ))}
-        </div>
+        {hasAchievers ? (
+          <>
+            <div className={`${styles.topThreeGrid} gradus-stagger-rise`} style={{ "--gradus-stagger-step": "120ms" }}>
+              {topThree.map((achiever, index) => (
+                <article className={styles.topCard} data-rank={achiever.rank} key={achiever.achieverId} style={{ "--gradus-index": index }}>
+                  <span className={`${styles.rankBadge} ${getRankClass(achiever.rank)}`}>
+                    {achiever.rank === 1 ? "1st" : achiever.rank === 2 ? "2nd" : "3rd"}
+                  </span>
+                  <h3>{achiever.displayName}</h3>
+                  <p>{achiever.program}</p>
+                  <small>{achiever.recognitionLabel}</small>
+                </article>
+              ))}
+            </div>
 
-        <p className={styles.rankListTitle}>Extended Rankings</p>
-
-        <ol className={styles.rankList} start={4}>
-          {remaining.map((achiever) => (
-            <li key={achiever.achieverId}>
-              <span className={styles.listRank}>{achiever.rank}</span>
-              <span>{achiever.displayName}</span>
-              <span>{achiever.program}</span>
-              <span>{achiever.recognitionLabel}</span>
-            </li>
-          ))}
-        </ol>
+            {remaining.length > 0 && (
+              <>
+                <p className={styles.rankListTitle}>Extended Rankings</p>
+                <ol className={styles.rankList} start={4}>
+                  {remaining.map((achiever) => (
+                    <li key={achiever.achieverId}>
+                      <span className={styles.listRank}>{achiever.rank}</span>
+                      <span>{achiever.displayName}</span>
+                      <span>{achiever.program}</span>
+                      <span>{achiever.recognitionLabel}</span>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+          </>
+        ) : (
+          <div className={styles.emptyState}>
+            <strong>No published ranking yet{data.activeTermLabel ? ` for ${data.activeTermLabel}` : ""}.</strong>
+            <p>
+              Recognition is evaluated automatically once every subject a student is enrolled in for
+              the term has a finalized grade — no manual review step is involved. Check back once
+              grades for the term have been posted.
+            </p>
+          </div>
+        )}
 
         <div className={styles.metaRow}>
           <a href={data.criteriaUrl}>View recognition criteria</a>
