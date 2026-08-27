@@ -30,13 +30,46 @@ How to use it:
 
 ## Context / Standing Facts
 
-- Deployed on Vercel, project "gradusweb", **Hobby (free) plan** — 60s hard
-  ceiling on serverless function duration, cannot be raised without upgrading.
+- Deployed on Vercel, project "gradusweb", **Hobby (free) plan**. The 60s
+  duration ceiling assumed earlier in this project turned out to be stale:
+  current Vercel docs (checked 2026-08-23) show Hobby now allows up to 300s
+  via Fluid Compute (enabled by default on newer projects). Bumped
+  `maxDuration` from 60 to 120 in
+  `app/api/super-admin/scheduling/generate/route.js` and confirmed on a real
+  `vercel --prod` deploy: a stress-tested run (deliberately tightened
+  Weekly Class Days caps) took ~66s internally and still completed and
+  committed cleanly — proof the higher ceiling is genuinely active for this
+  project, not just theoretical. 120s still leaves real headroom above the
+  18-51s normal runtime range; raise further toward 300 only if that
+  headroom is ever actually needed.
 
 ## Done / Resolved
 
 (Move finished items here with a one-line note. Newest on top.)
 
+- Two more scheduling-engine bugs found via live-DB verification after the
+  Juiguilon/HEWEST work below (2026-08-23), both now fixed and confirmed
+  clean on both semesters (including an independent room-overlap
+  re-check and a `split_lec_lab` same-day re-check, not just the
+  generation report's own conflict count): (1) `runMaxTeachingDaysRescue`'s
+  day-relocation loop moved individual lecture/lab rows without knowing
+  `split_lec_lab` subjects require their two halves on different days —
+  could land both CSS 113 sessions for BSIT 1-B on the same day if that
+  happened to free up the teacher's calendar. Fixed by excluding any day a
+  same teacher+subject+section row already occupies, for every entry the
+  tier tries to move (not just split patterns — two rows of the identical
+  subject+section were only ever separate entries because they belong on
+  separate days). (2) A real S2-severity room-overlap conflict, traced to
+  the tier's Computer Lab eviction helper (`tryEvictLabBlockersAndPlace`):
+  it re-placed an evicted blocker (e.g. SAM 413/BSIT 4-B) *before*
+  reserving the slot the incoming entry was about to take, so the resolver
+  had no way of knowing that slot was spoken for and could — and did —
+  place the evicted class right back into the exact slot it just vacated.
+  Fixed by reserving the target slot with a placeholder blueprint before
+  searching for the evicted blocker's new home. Confirmed
+  `runSplitLecLabVenueRescue` (the other eviction-based tier) doesn't share
+  this bug — it already resolves the real target placement first, before
+  touching evicted blockers, so nothing else needed changing there.
 - Teacher account delete/link/email management overhaul (2026-08-23) — DONE,
   live-DB verified via throwaway test accounts (created, exercised, fully
   purged each time, no residue). Root cause of the reported "database error"
