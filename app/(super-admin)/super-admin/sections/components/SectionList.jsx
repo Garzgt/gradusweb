@@ -130,7 +130,7 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
           <span className={styles.pageEyebrow}>Master Data</span>
           <h1 className={styles.pageTitle}>Sections</h1>
           <p className={styles.pageSubtitle}>
-            Manage class sections per term and program. Monitor capacity and blocked class days.
+            Manage class sections per term and program. Monitor blocked class days.
           </p>
           <div className={styles.metaRow}>
             <span className={styles.metaPill}>{sections.length} total</span>
@@ -182,7 +182,6 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
                 <th>Program</th>
                 <th>Term</th>
                 <th>Year / Sem</th>
-                <th>Capacity</th>
                 <th>Blocked Days</th>
                 <th>Status</th>
                 <th>Actions</th>
@@ -190,12 +189,6 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
             </thead>
             <tbody>
               {paginatedSections.map((section) => {
-                const pct =
-                  section.capacity > 0
-                    ? Math.round((section.enrolled_count / section.capacity) * 100)
-                    : 0;
-                const isFull = pct >= 100;
-
                 return (
                   <tr key={section.id}>
                     <td>
@@ -224,22 +217,6 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
                       <span className={styles.semCell}>
                         {SEMESTER_LABEL[section.semester] ?? `Sem ${section.semester}`}
                       </span>
-                    </td>
-
-                    <td>
-                      <div className={styles.capacityWrap}>
-                        <span className={styles.capacityText}>
-                          {section.enrolled_count} / {section.capacity}
-                        </span>
-                        <div className={styles.capacityBar}>
-                          <div
-                            className={`${styles.capacityFill} ${
-                              isFull ? styles.capacityFillFull : ""
-                            }`}
-                            style={{ width: `${Math.min(pct, 100)}%` }}
-                          />
-                        </div>
-                      </div>
                     </td>
 
                     <td>

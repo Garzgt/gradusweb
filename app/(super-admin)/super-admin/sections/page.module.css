@@ -481,38 +481,6 @@
   color: #c6cfda;
 }
 
-/* ── Capacity bar ── */
-.capacityWrap {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.capacityText {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #1e2f45;
-}
-
-.capacityBar {
-  width: 64px;
-  height: 4px;
-  background: #e4eaf2;
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.capacityFill {
-  height: 100%;
-  border-radius: 2px;
-  background: #4a87d0;
-  transition: width 200ms ease;
-}
-
-.capacityFillFull {
-  background: #dc2626;
-}
-
 /* ── Badges ── */
 .badge {
   display: inline-flex;
@@ -975,72 +943,6 @@
 }
 
 .sfPill:disabled { opacity: 0.45; cursor: not-allowed; }
-
-/* Capacity stepper */
-.sfCapacityRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 16px;
-  background: #fafcff;
-  border: 1.5px solid #dce4ef;
-  border-radius: 10px;
-  margin-bottom: 10px;
-  flex-wrap: wrap;
-}
-
-.sfCapacityLabel {
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: #1e2f45;
-  margin: 0 0 2px 0;
-}
-
-.sfCapacitySub {
-  font-size: 0.78rem;
-  color: #9aabbc;
-  margin: 0;
-}
-
-.sfStepperControls {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.sfStepperBtn {
-  height: 32px;
-  min-width: 32px;
-  padding: 0 6px;
-  border-radius: 8px;
-  border: 1.5px solid #d0d8e4;
-  background: #ffffff;
-  color: #4a87d0;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: background 80ms ease, border-color 80ms ease;
-}
-
-.sfStepperBtn:hover:not(:disabled) {
-  background: #eff6ff;
-  border-color: #4a87d0;
-}
-
-.sfStepperBtn:disabled { opacity: 0.35; cursor: not-allowed; }
-
-.sfStepperValue {
-  font-size: 1.3rem;
-  font-weight: 800;
-  color: #1e2f45;
-  min-width: 42px;
-  text-align: center;
-  line-height: 1;
-}
 
 /* Saturday toggle row */
 .sfToggleRow {

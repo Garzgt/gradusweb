@@ -45,7 +45,6 @@ export default function SectionForm({
     curriculum_version_id: section?.curriculum_version_id ?? "",
     section_code:          section?.section_code          ?? "",
     year_level:            initialYearLevel,
-    capacity:              section?.capacity              ?? 40,
     blocked_days:          section?.blocked_days          ?? [],
   });
   const [errors, setErrors]         = useState({});
@@ -75,11 +74,6 @@ export default function SectionForm({
     setErrors((e) => ({ ...e, blocked_days: undefined }));
   }
 
-  function stepCapacity(delta) {
-    const next = Math.min(200, Math.max(1, Number(fields.capacity) + delta));
-    set("capacity", next);
-  }
-
   function validate() {
     const errs = {};
     if (!fields.term_id)               errs.term_id = "Term is required.";
@@ -104,9 +98,6 @@ export default function SectionForm({
       errs.year_level = "Year level is required.";
     else if (!VALID_YEAR_LEVELS.includes(Number(fields.year_level)))
       errs.year_level = "Must be 1–4.";
-    const cap = Number(fields.capacity);
-    if (!fields.capacity || isNaN(cap) || cap < 1) errs.capacity = "At least 1.";
-    else if (cap > 200) errs.capacity = "Max 200.";
     if (fields.blocked_days.length >= 6) errs.blocked_days = "At least one day must remain open.";
     return errs;
   }
@@ -124,7 +115,6 @@ export default function SectionForm({
       section_code:          fields.section_code.trim().toUpperCase(),
       year_level:            Number(fields.year_level),
       semester:              selectedTerm.semester,
-      capacity:              Number(fields.capacity),
       blocked_days:          [...fields.blocked_days].sort((a, b) => a - b),
     };
 
@@ -305,42 +295,6 @@ export default function SectionForm({
             <div className={styles.sfSectionHead}>
               <span className={styles.sfSectionIcon}><SettingsIcon /></span>
               Settings
-            </div>
-
-            {/* Capacity stepper */}
-            <div className={styles.sfCapacityRow}>
-              <div>
-                <p className={styles.sfCapacityLabel}>Student Capacity</p>
-                <p className={styles.sfCapacitySub}>Max students allowed in this section (1–200)</p>
-                {errors.capacity && <span className={styles.fieldError}>{errors.capacity}</span>}
-              </div>
-              <div className={styles.sfStepperControls}>
-                <button
-                  type="button"
-                  className={styles.sfStepperBtn}
-                  onClick={() => stepCapacity(-5)}
-                  disabled={submitting || fields.capacity <= 1}
-                >−5</button>
-                <button
-                  type="button"
-                  className={styles.sfStepperBtn}
-                  onClick={() => stepCapacity(-1)}
-                  disabled={submitting || fields.capacity <= 1}
-                >−</button>
-                <span className={styles.sfStepperValue}>{fields.capacity}</span>
-                <button
-                  type="button"
-                  className={styles.sfStepperBtn}
-                  onClick={() => stepCapacity(1)}
-                  disabled={submitting || fields.capacity >= 200}
-                >+</button>
-                <button
-                  type="button"
-                  className={styles.sfStepperBtn}
-                  onClick={() => stepCapacity(5)}
-                  disabled={submitting || fields.capacity >= 200}
-                >+5</button>
-              </div>
             </div>
 
             {/* Blocked class days */}

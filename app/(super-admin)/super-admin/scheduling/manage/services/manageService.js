@@ -23,7 +23,7 @@ export async function getManagePageData() {
     termId
       ? supabaseAdmin
           .from("sections")
-          .select("id, section_code, year_level, semester, blocked_days, capacity, enrolled_count, programs(id, code, name)")
+          .select("id, section_code, year_level, semester, blocked_days, programs(id, code, name)")
           .eq("term_id", termId)
           .eq("is_active", true)
           .order("section_code")

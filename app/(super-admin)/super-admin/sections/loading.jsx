@@ -5,7 +5,6 @@ const COLUMNS = [
   "Program",
   "Term",
   "Year / Sem",
-  "Capacity",
   "Blocked Days",
   "Status",
   "Actions",
@@ -33,12 +32,6 @@ function SkeletonRow() {
       <td>
         <div className={`${styles.shimmer} ${styles.cell}`} style={{ width: 64 }} />
         <div className={`${styles.shimmer} ${styles.cellSub}`} style={{ width: 44 }} />
-      </td>
-
-      {/* Capacity */}
-      <td>
-        <div className={`${styles.shimmer} ${styles.cell}`} style={{ width: 52 }} />
-        <div className={`${styles.shimmer} ${styles.cellSub}`} style={{ width: 64, height: 4, borderRadius: 2 }} />
       </td>
 
       {/* Blocked Days */}
