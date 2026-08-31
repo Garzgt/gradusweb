@@ -4,8 +4,14 @@
   background: linear-gradient(180deg, #fffdf8 0%, #fff5e7 45%, #f7e5cd 100%);
 }
 
+/* Matches .content/.criteriaSection's width exactly (48rem) rather than
+   the site's wider --max-content-width — this page's content is a single
+   narrow reading column, so giving the hero its own wider box just left
+   -anchors everything within empty space instead of centering the whole
+   block on screen. Same width + ordinary margin:auto on all three means
+   they naturally share a left edge without needing manual offset math. */
 .hero {
-  width: min(var(--max-content-width), calc(100% - 2rem));
+  width: min(48rem, calc(100% - 2rem));
   margin: 0 auto;
   padding: clamp(1.8rem, 4vw, 3rem) 0 clamp(1.4rem, 3vw, 2rem);
 }
@@ -242,7 +248,7 @@
 
 @media (max-width: 639px) {
   .hero {
-    width: min(var(--max-content-width), calc(100% - 1.25rem));
+    width: min(48rem, calc(100% - 1.25rem));
     padding-top: 1.5rem;
   }
 

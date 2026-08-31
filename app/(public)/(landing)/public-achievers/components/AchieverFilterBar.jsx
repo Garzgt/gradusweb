@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import styles from "../section.module.css";
 
-export default function AchieverFilterBar({ termOptions, yearOptions, programOptions, selectedTerm, selectedYear, selectedProgram, updatedAtLabel }) {
+export default function AchieverFilterBar({ termOptions, yearOptions, programOptions, selectedTerm, selectedYear, selectedProgram }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -42,14 +42,12 @@ export default function AchieverFilterBar({ termOptions, yearOptions, programOpt
         Program
         <select value={selectedProgram} onChange={(event) => updateParam("program", event.target.value)}>
           {programOptions.map((program) => (
-            <option key={program} value={program}>
-              {program}
+            <option key={program.value} value={program.value}>
+              {program.label}
             </option>
           ))}
         </select>
       </label>
-
-      <p>{updatedAtLabel ? `Updated: ${updatedAtLabel}` : "Not yet published for this term"}</p>
     </div>
   );
 }

@@ -10,22 +10,6 @@ function formatGwa(gwa) {
   return Number.isFinite(gwa) ? gwa.toFixed(4) : "—";
 }
 
-function getRankClass(rank) {
-  if (rank === 1) {
-    return styles.rankGold;
-  }
-
-  if (rank === 2) {
-    return styles.rankSilver;
-  }
-
-  if (rank === 3) {
-    return styles.rankBronze;
-  }
-
-  return styles.rankDefault;
-}
-
 // Standard competition ranking ("1224"): an exact GWA tie (compared as
 // displayed, 4 decimals) shares the same rank, and the next distinct rank
 // skips ahead by however many tied — e.g. 1, 2, 3, 3, 5. This is fairer
@@ -64,12 +48,6 @@ function annotateRanks(achievers) {
 export default async function PublicAchieversSection({ filters = {} }) {
   const data = await getPublicAchieversData(filters);
   const rankedAchievers = annotateRanks(data.achievers);
-  // Podium is "everyone at displayRank <= 3", not a fixed slice(0, 3) — a
-  // tie at 3rd means the podium can hold more than 3 cards, which is the
-  // fair outcome: hiding a genuinely tied achiever to keep exactly 3 cards
-  // would itself be unfair to them.
-  const topThree = rankedAchievers.filter((achiever) => achiever.displayRank <= 3);
-  const remaining = rankedAchievers.filter((achiever) => achiever.displayRank > 3);
   const hasAchievers = data.achievers.length > 0;
 
   return (
@@ -92,45 +70,24 @@ export default async function PublicAchieversSection({ filters = {} }) {
           selectedTerm={data.controls.selectedTerm}
           selectedYear={data.controls.selectedYear}
           selectedProgram={data.controls.selectedProgram}
-          updatedAtLabel={data.updatedAt}
         />
 
         {hasAchievers && (
           <>
-            <div className={`${styles.topThreeGrid} gradus-stagger-rise`} style={{ "--gradus-stagger-step": "120ms" }}>
-              {topThree.map((achiever, index) => (
-                <article className={styles.topCard} data-rank={achiever.displayRank} key={achiever.achieverId} style={{ "--gradus-index": index }}>
+            <ol className={styles.rankList} start={rankedAchievers[0].displayRank}>
+              {rankedAchievers.map((achiever) => (
+                <li key={achiever.achieverId}>
+                  <span className={styles.listRank}>{achiever.rankLabel}</span>
                   <AchieverAvatar avatarUrl={achiever.avatarUrl} displayName={achiever.displayName} />
-                  <span className={`${styles.rankBadge} ${getRankClass(achiever.displayRank)}`}>
-                    {achiever.displayRank === 1 ? "1st" : achiever.displayRank === 2 ? "2nd" : "3rd"}
-                  </span>
-                  <h3>{achiever.displayName}</h3>
-                  <p>{achiever.program}</p>
-                  <span className={styles.gwaChip}>GWA {formatGwa(achiever.gwa)}</span>
-                  <small>{achiever.recognitionLabel}</small>
-                </article>
+                  <div className={styles.listDetails}>
+                    <span className={styles.listName}>{achiever.displayName}</span>
+                    <span className={styles.listMeta}>{achiever.program}</span>
+                    <span className={styles.listMeta}>GWA {formatGwa(achiever.gwa)}</span>
+                    <span className={styles.listMeta}>{achiever.recognitionLabel}</span>
+                  </div>
+                </li>
               ))}
-            </div>
-
-            {remaining.length > 0 && (
-              <>
-                <p className={styles.rankListTitle}>Extended Rankings</p>
-                <ol className={styles.rankList} start={remaining[0].displayRank}>
-                  {remaining.map((achiever, index) => (
-                    <li key={achiever.achieverId}>
-                      <span className={styles.listRank}>{achiever.rankLabel}</span>
-                      <AchieverAvatar avatarUrl={achiever.avatarUrl} displayName={achiever.displayName} />
-                      <div className={styles.listDetails}>
-                        <span className={styles.listName}>{achiever.displayName}</span>
-                        <span className={styles.listMeta}>{achiever.program}</span>
-                        <span className={styles.listMeta}>GWA {formatGwa(achiever.gwa)}</span>
-                        <span className={styles.listMeta}>{achiever.recognitionLabel}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </>
-            )}
+            </ol>
           </>
         )}
 

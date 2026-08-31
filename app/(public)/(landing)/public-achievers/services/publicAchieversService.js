@@ -54,18 +54,6 @@ function formatFullName(firstName, lastName) {
   return [firstName, lastName].map((part) => toTitleCase(part)).filter(Boolean).join(" ");
 }
 
-// null when nothing has been published yet — the UI shows an "Updated:"
-// timestamp only when there's an actual timestamp to show, rather than
-// pairing that label with a contradictory "Not yet published" value.
-function formatUpdatedAt(isoString) {
-  if (!isoString) return null;
-  return new Date(isoString).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
-
 export async function getPublicAchieversData(filters = {}) {
   const { term: termFilter, year: yearFilter, program: programFilter } = filters;
 
@@ -83,7 +71,14 @@ export async function getPublicAchieversData(filters = {}) {
 
   const termOptions = [...new Set(termList.map((t) => SEMESTER_LABEL[t.semester] ?? `Semester ${t.semester}`))];
   const yearOptions = [...new Set(termList.map((t) => t.school_year))];
-  const programOptions = ["Campus Top 25", ...(programs ?? []).map((p) => p.code)];
+  // Filter dropdown shows the full program name (e.g. "Bachelor of Science
+  // in Information Technology") — the value stays the short code, since
+  // that's what filtering/URL params and the department column elsewhere
+  // on this page key off of.
+  const programOptions = [
+    { value: "Campus Top 25", label: "PSU - Sto. Tomas Campus Top 25" },
+    ...(programs ?? []).map((p) => ({ value: p.code, label: p.name })),
+  ];
 
   // A term and/or year picked from the filter bar narrows to that exact
   // term. Falls back to the active term only when NO filter was picked at
@@ -107,7 +102,6 @@ export async function getPublicAchieversData(filters = {}) {
 
   let achievers = [];
   let honorRoll = [];
-  let updatedAt = null;
 
   if (selectedTerm) {
     // rank is only ever populated for top25_university — presidents_list/deans_list
@@ -116,7 +110,7 @@ export async function getPublicAchieversData(filters = {}) {
     const { data: honors } = await supabaseAdmin
       .from("academic_honors")
       .select(`
-        id, honor_type, gwa, rank, awarded_at,
+        id, honor_type, gwa, rank,
         students ( user_id, first_name, last_name, programs:program_id ( code ) )
       `)
       .eq("term_id", selectedTerm.id);
@@ -189,11 +183,6 @@ export async function getPublicAchieversData(filters = {}) {
         return (a.students?.last_name ?? "").localeCompare(b.students?.last_name ?? "");
       })
       .map(toEntry);
-
-    updatedAt = rows.reduce(
-      (latest, h) => (h.awarded_at && (!latest || h.awarded_at > latest) ? h.awarded_at : latest),
-      null
-    );
   }
 
   return {
@@ -209,7 +198,6 @@ export async function getPublicAchieversData(filters = {}) {
       ? `${SEMESTER_LABEL[selectedTerm.semester] ?? `Semester ${selectedTerm.semester}`}, A.Y. ${selectedTerm.school_year}`
       : null,
     isFiltered,
-    updatedAt: formatUpdatedAt(updatedAt),
     criteriaUrl: "/legal/terms#recognition-criteria",
     disclaimer:
       "Public rankings are evaluated automatically from finalized grades — no manual review step. Draft records and sensitive identifiers are never shown.",
