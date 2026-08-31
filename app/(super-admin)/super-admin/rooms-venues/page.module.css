@@ -439,15 +439,6 @@
   line-height: 1.4;
 }
 
-.venueCapacity {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.78rem;
-  color: #9aabbc;
-  margin: 4px 0 0;
-}
-
 /* ── Card footer ── */
 .venueCardFooter {
   display: flex;
@@ -804,16 +795,8 @@
   flex-shrink: 0;
 }
 
-/* Required / optional */
+/* Required */
 .vfReq { color: #dc2626; font-size: 12px; margin-left: 1px; }
-.vfOpt {
-  font-size: 10px;
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0;
-  color: #b0bfce;
-  margin-left: 4px;
-}
 
 /* Venue type 2×2 card grid */
 .vfTypeGrid {
@@ -976,88 +959,6 @@
 
 .vfFieldError { font-size: 12px; color: #c0392b; margin-top: 3px; }
 
-/* Capacity card with stepper */
-.vfCapacityCard {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 16px;
-  background: #fafcff;
-  border: 1.5px solid #dce4ef;
-  border-radius: 10px;
-  flex-wrap: wrap;
-}
-
-.vfCapacityLabel {
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: #1e2f45;
-  margin: 0 0 2px 0;
-}
-
-.vfCapacitySub {
-  font-size: 0.78rem;
-  color: #9aabbc;
-  margin: 0;
-}
-
-.vfStepperControls {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.vfStepperBtn {
-  height: 32px;
-  min-width: 34px;
-  padding: 0 6px;
-  border-radius: 8px;
-  border: 1.5px solid #d0d8e4;
-  background: #ffffff;
-  color: #4a87d0;
-  font-size: 0.75rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: background 80ms ease, border-color 80ms ease;
-}
-
-.vfStepperBtn:hover:not(:disabled) {
-  background: #eff6ff;
-  border-color: #4a87d0;
-}
-
-.vfStepperBtn:disabled { opacity: 0.35; cursor: not-allowed; }
-
-.vfStepperInput {
-  width: 64px;
-  height: 36px;
-  border: 1.5px solid #dce4ef;
-  border-radius: 8px;
-  text-align: center;
-  font-size: 1rem;
-  font-weight: 800;
-  color: #1e2f45;
-  background: #ffffff;
-  outline: none;
-  box-sizing: border-box;
-  transition: border-color 100ms ease, box-shadow 100ms ease;
-  -moz-appearance: textfield;
-}
-
-.vfStepperInput::-webkit-outer-spin-button,
-.vfStepperInput::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-
-.vfStepperInput:focus {
-  border-color: #4a87d0;
-  box-shadow: 0 0 0 3px rgba(74,135,208,0.14);
-}
-
-.vfStepperInput:disabled { background: #f4f6fa; color: #a0aec0; cursor: not-allowed; }
-
 /* Status toggle */
 .vfToggleRow {
   display: flex;
@@ -1147,7 +1048,6 @@
 /* Responsive */
 @media (max-width: 480px) {
   .vfTypeGrid { grid-template-columns: 1fr 1fr; }
-  .vfCapacityCard { flex-direction: column; align-items: flex-start; }
 }
 
 /* ── Form modal ── */

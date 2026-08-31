@@ -28,7 +28,6 @@ export default function VenueForm({ venue, programs = [], termId = null, onCance
     name:         venue?.name         ?? "",
     venue_type:   venue?.venue_type   ?? "",
     venue_subtype: venue?.venue_subtype ?? "",
-    capacity:     venue?.capacity     ?? "",
     is_active:    venue?.is_active    ?? true,
     allowed_program_ids: restrictionRows
       .filter((r) => (r.restriction_type ?? "lecture") === "lecture")
@@ -77,23 +76,12 @@ export default function VenueForm({ venue, programs = [], termId = null, onCance
     setErrors((e)    => ({ ...e, [key]: undefined }));
   }
 
-  function stepCapacity(delta) {
-    const current = fields.capacity === "" ? 0 : Number(fields.capacity);
-    const next = Math.min(9999, Math.max(1, current + delta));
-    set("capacity", next);
-  }
-
   function validate() {
     const errs = {};
     if (!fields.name.trim())     errs.name = "Venue name is required.";
     else if (fields.name.trim().length > 120) errs.name = "Max 120 characters.";
     if (!fields.venue_type)      errs.venue_type = "Venue type is required.";
     if (fields.venue_type && !fields.venue_subtype) errs.venue_subtype = "Subtype is required.";
-    if (fields.capacity !== "" && fields.capacity !== null) {
-      const cap = Number(fields.capacity);
-      if (isNaN(cap) || cap < 1)   errs.capacity = "Capacity must be at least 1.";
-      else if (cap > 9999)          errs.capacity = "Capacity cannot exceed 9999.";
-    }
     return errs;
   }
 
@@ -108,7 +96,6 @@ export default function VenueForm({ venue, programs = [], termId = null, onCance
       name:          fields.name.trim(),
       venue_type:    fields.venue_type,
       venue_subtype: fields.venue_subtype || null,
-      capacity:      fields.capacity !== "" ? Number(fields.capacity) : null,
       is_active:     fields.is_active,
       allowed_program_ids: fields.allowed_program_ids,
       allowed_pe_program_ids: fields.allowed_pe_program_ids,
@@ -246,42 +233,6 @@ export default function VenueForm({ venue, programs = [], termId = null, onCance
               {errors.name && <span className={styles.vfFieldError}>{errors.name}</span>}
             </div>
 
-            {/* Capacity stepper */}
-            <div className={styles.vfCapacityCard}>
-              <div>
-                <p className={styles.vfCapacityLabel}>Capacity <span className={styles.vfOpt}>optional</span></p>
-                <p className={styles.vfCapacitySub}>Maximum number of students (1–9999)</p>
-                {errors.capacity && <span className={styles.vfFieldError}>{errors.capacity}</span>}
-              </div>
-              <div className={styles.vfStepperControls}>
-                <button type="button" className={styles.vfStepperBtn}
-                  onClick={() => stepCapacity(-10)} disabled={submitting || !fields.capacity || fields.capacity <= 1}>
-                  −10
-                </button>
-                <button type="button" className={styles.vfStepperBtn}
-                  onClick={() => stepCapacity(-1)}  disabled={submitting || !fields.capacity || fields.capacity <= 1}>
-                  −
-                </button>
-                <input
-                  className={styles.vfStepperInput}
-                  type="number"
-                  min="1"
-                  max="9999"
-                  placeholder="—"
-                  value={fields.capacity}
-                  onChange={(e) => set("capacity", e.target.value)}
-                  disabled={submitting}
-                />
-                <button type="button" className={styles.vfStepperBtn}
-                  onClick={() => stepCapacity(1)}  disabled={submitting || fields.capacity >= 9999}>
-                  +
-                </button>
-                <button type="button" className={styles.vfStepperBtn}
-                  onClick={() => stepCapacity(10)} disabled={submitting || fields.capacity >= 9999}>
-                  +10
-                </button>
-              </div>
-            </div>
           </div>
 
           {/* ── Allowed Programs (lecture role) ── */}

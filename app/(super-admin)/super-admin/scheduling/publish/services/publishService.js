@@ -12,9 +12,9 @@ export async function getPublishPageData() {
 
   const termId = activeTerm?.id ?? null;
 
-  if (!termId) return { activeTerm: null, stats: null };
+  if (!termId) return { activeTerm: null, stats: null, alreadyPublished: false };
 
-  const [entriesRes, sectionsRes, teacherRowsRes, hardRes, allConflictsRes] = await Promise.all([
+  const [entriesRes, sectionsRes, teacherRowsRes, hardRes, allConflictsRes, publicationRes] = await Promise.all([
     supabaseAdmin
       .from("schedule_entries")
       .select("*", { count: "exact", head: true })
@@ -44,6 +44,17 @@ export async function getPublishPageData() {
       .select("*", { count: "exact", head: true })
       .eq("term_id", termId)
       .eq("is_resolved", false),
+
+    // Publishing no longer locks the term (locking is a separate, teacher
+    // -grading-facing control on Academic Terms) — "already published" now
+    // reflects a real schedule_publications row instead of is_locked.
+    supabaseAdmin
+      .from("schedule_publications")
+      .select("id")
+      .eq("term_id", termId)
+      .eq("status", "published")
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   const uniqueTeachers = new Set((teacherRowsRes.data ?? []).map((r) => r.teacher_id)).size;
@@ -57,5 +68,6 @@ export async function getPublishPageData() {
       hardConflictCount:  hardRes.count      ?? 0,
       totalConflictCount: allConflictsRes.count ?? 0,
     },
+    alreadyPublished: !!publicationRes.data,
   };
 }

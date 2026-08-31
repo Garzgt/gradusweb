@@ -631,7 +631,7 @@ export async function getEntryAvailabilityMap({
     allBookingsQuery,
     supabaseAdmin
       .from("venues")
-      .select("id, name, venue_type, venue_subtype, capacity")
+      .select("id, name, venue_type, venue_subtype")
       .eq("is_active", true),
   ]);
 
@@ -874,7 +874,7 @@ export async function getAvailableVenues({
   const [venuesRes, busyRes] = await Promise.all([
     supabaseAdmin
       .from("venues")
-      .select("id, name, venue_type, venue_subtype, capacity")
+      .select("id, name, venue_type, venue_subtype")
       .eq("is_active", true)
       .order("name"),
     busyQuery,

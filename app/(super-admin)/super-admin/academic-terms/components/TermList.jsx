@@ -191,7 +191,7 @@ export default function TermList({ terms }) {
                       onClick={() => setConfirm({ type: "lock", termId: term.id })}
                       title="Lock term"
                     >
-                      <LockIcon />
+                      <UnlockIcon />
                     </button>
                   )}
                   {term.is_active && term.is_locked && (
@@ -201,7 +201,7 @@ export default function TermList({ terms }) {
                       onClick={() => handleUnlock(term.id)}
                       title="Unlock term"
                     >
-                      <UnlockIcon />
+                      <LockIcon />
                     </button>
                   )}
                   <button

@@ -10,6 +10,7 @@ CREATE TABLE public.profiles (
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  push_token text,
   CONSTRAINT profiles_pkey PRIMARY KEY (user_id),
   CONSTRAINT profiles_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
 );
@@ -129,8 +130,6 @@ CREATE TABLE public.sections (
   section_code text NOT NULL,
   year_level integer NOT NULL CHECK (year_level >= 1 AND year_level <= 4),
   semester smallint NOT NULL CHECK (semester = ANY (ARRAY[1, 2])),
-  capacity integer NOT NULL DEFAULT 40 CHECK (capacity > 0),
-  enrolled_count integer NOT NULL DEFAULT 0 CHECK (enrolled_count >= 0),
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
@@ -145,7 +144,6 @@ CREATE TABLE public.venues (
   name text NOT NULL UNIQUE,
   venue_type USER-DEFINED NOT NULL,
   venue_subtype text,
-  capacity integer CHECK (capacity IS NULL OR capacity > 0),
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
@@ -414,6 +412,7 @@ CREATE TABLE public.grade_components (
   a3_score numeric,
   a4_score numeric,
   a5_score numeric,
+  incentive_points numeric NOT NULL DEFAULT 0,
   CONSTRAINT grade_components_pkey PRIMARY KEY (id),
   CONSTRAINT grade_components_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id),
   CONSTRAINT grade_components_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
@@ -436,6 +435,8 @@ CREATE TABLE public.grades (
   posted_by uuid,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  midterm_incentive_points numeric NOT NULL DEFAULT 0,
+  final_incentive_points numeric NOT NULL DEFAULT 0,
   CONSTRAINT grades_pkey PRIMARY KEY (id),
   CONSTRAINT grades_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id),
   CONSTRAINT grades_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id),
@@ -631,4 +632,29 @@ CREATE TABLE public.section_day_cap_rules (
   CONSTRAINT section_day_cap_rules_pkey PRIMARY KEY (id),
   CONSTRAINT section_day_cap_rules_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
   CONSTRAINT section_day_cap_rules_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id)
+);
+CREATE TABLE public.attendance_meeting_notifications (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  class_offering_id uuid NOT NULL,
+  student_id uuid NOT NULL,
+  meeting_date date NOT NULL,
+  period text NOT NULL CHECK (period = ANY (ARRAY['midterm'::text, 'final'::text])),
+  notified_value numeric NOT NULL,
+  notified_at timestamp with time zone NOT NULL DEFAULT now(),
+  notified_by uuid,
+  CONSTRAINT attendance_meeting_notifications_pkey PRIMARY KEY (id),
+  CONSTRAINT attendance_meeting_notifications_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id),
+  CONSTRAINT attendance_meeting_notifications_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id)
+);
+CREATE TABLE public.grade_finalize_notifications (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  class_offering_id uuid NOT NULL,
+  student_id uuid NOT NULL,
+  item_key text NOT NULL,
+  notified_value text NOT NULL,
+  notified_at timestamp with time zone NOT NULL DEFAULT now(),
+  notified_by uuid,
+  CONSTRAINT grade_finalize_notifications_pkey PRIMARY KEY (id),
+  CONSTRAINT grade_finalize_notifications_class_offering_id_fkey FOREIGN KEY (class_offering_id) REFERENCES public.class_offerings(id),
+  CONSTRAINT grade_finalize_notifications_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.students(id)
 );

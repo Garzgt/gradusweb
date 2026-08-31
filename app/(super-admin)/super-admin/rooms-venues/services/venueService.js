@@ -9,7 +9,7 @@ export async function getVenues(termId) {
   const [{ data: venues, error: venuesErr }, { data: restrictions, error: restrErr }] = await Promise.all([
     supabaseAdmin
       .from("venues")
-      .select("id, name, venue_type, venue_subtype, capacity, is_active, created_at, lecture_fallback_enabled")
+      .select("id, name, venue_type, venue_subtype, is_active, created_at, lecture_fallback_enabled")
       .order("created_at", { ascending: false }),
     termId
       ? supabaseAdmin

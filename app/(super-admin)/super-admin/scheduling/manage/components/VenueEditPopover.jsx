@@ -138,7 +138,6 @@ export default function VenueEditPopover({ state, termId, onSelect, onClose }) {
                 <div className={styles.venuePopItemName}>{venue.name}</div>
                 <div className={styles.venuePopItemType}>
                   {VENUE_TYPE_LABELS[venue.venue_type] ?? venue.venue_type ?? "—"}
-                  {venue.capacity ? ` · Cap ${venue.capacity}` : ""}
                 </div>
               </div>
               <span className={`${styles.venuePopItemBadge} ${

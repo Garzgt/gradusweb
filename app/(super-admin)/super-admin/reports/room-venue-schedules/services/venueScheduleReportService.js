@@ -15,7 +15,7 @@ export async function getVenueScheduleReportData() {
   const [venuesRes, entryCountRes] = await Promise.all([
     supabaseAdmin
       .from("venues")
-      .select("id, name, venue_type, venue_subtype, capacity, is_active")
+      .select("id, name, venue_type, venue_subtype, is_active")
       .eq("is_active", true)
       .order("name", { ascending: true }),
 

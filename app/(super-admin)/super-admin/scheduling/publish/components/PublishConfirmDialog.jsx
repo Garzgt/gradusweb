@@ -23,8 +23,9 @@ export default function PublishConfirmDialog({ activeTerm, isPublishing, onConfi
           {activeTerm.school_year} · Sem {activeTerm.semester}
         </div>
         <p className={styles.dialogBody}>
-          This will lock the schedule and make it visible to all students and teachers.
-          Once published, entries cannot be changed without regenerating the schedule.
+          This will make the schedule visible to all students and teachers. It does not
+          lock the term — grading and other term settings stay open unless you lock it
+          separately from Academic Terms.
         </p>
         <div className={styles.dialogActions}>
           <button type="button" className={styles.btnDialogCancel} onClick={onCancel} disabled={isPublishing}>

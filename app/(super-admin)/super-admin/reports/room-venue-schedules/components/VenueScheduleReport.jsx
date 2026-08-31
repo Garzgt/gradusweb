@@ -52,7 +52,6 @@ function VenueInfoBar({ venue, entries, activeTerm }) {
             )}
           </p>
           <p className={styles.venueMetaSub}>
-            {venue.capacity ? `Capacity: ${venue.capacity} · ` : ""}
             {activeTerm?.school_year ?? "—"} · {SEMESTER_LABEL[activeTerm?.semester] ?? `Sem ${activeTerm?.semester ?? "—"}`}
           </p>
         </div>
@@ -191,7 +190,6 @@ export default function VenueScheduleReport({ activeTerm, venues, totalEntries }
               {filteredVenues.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
-                  {v.capacity ? ` (cap. ${v.capacity})` : ""}
                 </option>
               ))}
             </select>
