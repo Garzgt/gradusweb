@@ -26,10 +26,50 @@ function getRankClass(rank) {
   return styles.rankDefault;
 }
 
+// Standard competition ranking ("1224"): an exact GWA tie (compared as
+// displayed, 4 decimals) shares the same rank, and the next distinct rank
+// skips ahead by however many tied — e.g. 1, 2, 3, 3, 5. This is fairer
+// than breaking ties arbitrarily (alphabetically or otherwise): nobody in
+// a tied group is declared better than the other, and whoever follows
+// still gets a rank that reflects how many people are genuinely at or
+// above them. Computed fresh from whatever list is passed in (global Top
+// 25 or a department-filtered view) rather than the stored DB rank column,
+// for the same reason the 1st/2nd/3rd badges use local position — a
+// department filter must show that department's own standing, not sparse
+// global rank numbers. Requires achievers to already be GWA-ascending
+// (true here since it's derived from the stored rank, itself GWA-sorted).
+// The `.N` suffix marks which tied member is listed first, for a stable
+// display order only — it does not imply either is actually ahead.
+function annotateRanks(achievers) {
+  const ranks = achievers.map((achiever, index) => {
+    if (index === 0) return 1;
+    const tiedWithPrev = formatGwa(achiever.gwa) === formatGwa(achievers[index - 1].gwa);
+    return tiedWithPrev ? -1 : index + 1;
+  });
+  for (let i = 1; i < ranks.length; i++) {
+    if (ranks[i] === -1) ranks[i] = ranks[i - 1];
+  }
+
+  return achievers.map((achiever, index) => {
+    const tieCount = ranks.filter((r) => r === ranks[index]).length;
+    const subIndex = ranks.slice(0, index + 1).filter((r) => r === ranks[index]).length;
+    return {
+      ...achiever,
+      displayRank: ranks[index],
+      rankLabel: tieCount === 1 ? String(ranks[index]) : `${ranks[index]}.${subIndex}`,
+    };
+  });
+}
+
 export default async function PublicAchieversSection({ filters = {} }) {
   const data = await getPublicAchieversData(filters);
-  const topThree = data.achievers.slice(0, 3);
-  const remaining = data.achievers.slice(3);
+  const rankedAchievers = annotateRanks(data.achievers);
+  // Podium is "everyone at displayRank <= 3", not a fixed slice(0, 3) — a
+  // tie at 3rd means the podium can hold more than 3 cards, which is the
+  // fair outcome: hiding a genuinely tied achiever to keep exactly 3 cards
+  // would itself be unfair to them.
+  const topThree = rankedAchievers.filter((achiever) => achiever.displayRank <= 3);
+  const remaining = rankedAchievers.filter((achiever) => achiever.displayRank > 3);
   const hasAchievers = data.achievers.length > 0;
 
   return (
@@ -58,32 +98,27 @@ export default async function PublicAchieversSection({ filters = {} }) {
         {hasAchievers && (
           <>
             <div className={`${styles.topThreeGrid} gradus-stagger-rise`} style={{ "--gradus-stagger-step": "120ms" }}>
-              {topThree.map((achiever, index) => {
-                const position = index + 1; // position within the CURRENT view — a department
-                // filter shows that department's own 1st/2nd/3rd, not whatever the achiever's
-                // true global rank happens to be (which could be anything, e.g. #16).
-                return (
-                <article className={styles.topCard} data-rank={position} key={achiever.achieverId} style={{ "--gradus-index": index }}>
+              {topThree.map((achiever, index) => (
+                <article className={styles.topCard} data-rank={achiever.displayRank} key={achiever.achieverId} style={{ "--gradus-index": index }}>
                   <AchieverAvatar avatarUrl={achiever.avatarUrl} displayName={achiever.displayName} />
-                  <span className={`${styles.rankBadge} ${getRankClass(position)}`}>
-                    {position === 1 ? "1st" : position === 2 ? "2nd" : "3rd"}
+                  <span className={`${styles.rankBadge} ${getRankClass(achiever.displayRank)}`}>
+                    {achiever.displayRank === 1 ? "1st" : achiever.displayRank === 2 ? "2nd" : "3rd"}
                   </span>
                   <h3>{achiever.displayName}</h3>
                   <p>{achiever.program}</p>
                   <span className={styles.gwaChip}>GWA {formatGwa(achiever.gwa)}</span>
                   <small>{achiever.recognitionLabel}</small>
                 </article>
-                );
-              })}
+              ))}
             </div>
 
             {remaining.length > 0 && (
               <>
                 <p className={styles.rankListTitle}>Extended Rankings</p>
-                <ol className={styles.rankList} start={4}>
+                <ol className={styles.rankList} start={remaining[0].displayRank}>
                   {remaining.map((achiever, index) => (
                     <li key={achiever.achieverId}>
-                      <span className={styles.listRank}>{index + 4}</span>
+                      <span className={styles.listRank}>{achiever.rankLabel}</span>
                       <AchieverAvatar avatarUrl={achiever.avatarUrl} displayName={achiever.displayName} />
                       <div className={styles.listDetails}>
                         <span className={styles.listName}>{achiever.displayName}</span>

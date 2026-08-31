@@ -175,12 +175,18 @@ export async function getPublicAchieversData(filters = {}) {
     // President's/Dean's List have no rank to sort a leaderboard by — group
     // President's List first (the stricter GWA band), then Dean's List, and
     // order each group by GWA (lower is better) rather than inventing a rank.
+    // An exact GWA tie (possible even at 4-decimal precision) falls back to
+    // last name alphabetically, so ties resolve the same way every time
+    // instead of an arbitrary DB-query order.
     const HONOR_ROLL_ORDER = { presidents_list: 0, deans_list: 1 };
     honorRoll = rows
       .filter((h) => h.rank == null)
       .sort((a, b) => {
         const orderDiff = (HONOR_ROLL_ORDER[a.honor_type] ?? 99) - (HONOR_ROLL_ORDER[b.honor_type] ?? 99);
-        return orderDiff !== 0 ? orderDiff : Number(a.gwa) - Number(b.gwa);
+        if (orderDiff !== 0) return orderDiff;
+        const gwaDiff = Number(a.gwa) - Number(b.gwa);
+        if (gwaDiff !== 0) return gwaDiff;
+        return (a.students?.last_name ?? "").localeCompare(b.students?.last_name ?? "");
       })
       .map(toEntry);
 

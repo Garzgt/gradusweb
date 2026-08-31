@@ -208,7 +208,7 @@ VALUES
   ('6a47c5b8-a6f6-4570-9d65-d9841a8bf6fa', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-09'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.8085, NULL, NULL, NOW(), NULL),
   ('013fd22a-695a-419a-97ce-5b4ce2ca6aea', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-10'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.4764, NULL, NULL, NOW(), NULL),
   ('df96e42b-90c2-41e4-b4ef-45dcf4f6e924', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-11'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.1686, NULL, NULL, NOW(), NULL),
-  ('16e829c8-a815-428a-a095-beddadbbe4ae', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-12'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.3838, NULL, NULL, NOW(), NULL),
+  ('16e829c8-a815-428a-a095-beddadbbe4ae', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-12'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.2650, NULL, NULL, NOW(), NULL),
   ('25de0325-d303-4cbd-a9a3-34e6f91bce19', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-13'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.1386, NULL, NULL, NOW(), NULL),
   ('30306c0a-7a50-4ca6-b611-285cb7e68836', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-14'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.2416, NULL, NULL, NOW(), NULL),
   ('c7c87e68-4aaf-4469-a86a-0aa7e9a18990', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-15'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.0186, NULL, NULL, NOW(), NULL),
@@ -221,20 +221,24 @@ VALUES
   ('8bc5917d-eedb-47aa-ae82-06b7dd8cfc75', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-22'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.8867, NULL, NULL, NOW(), NULL),
   ('dfc4d6a2-7b10-44a6-a94d-97fb04f47235', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-23'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.9266, NULL, NULL, NOW(), NULL),
   ('275d3546-f407-47fd-b767-fb64c1be4a8c', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-24'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.5148, NULL, NULL, NOW(), NULL),
-  ('b1cfff7b-5ca6-48ef-b6e0-3be730a7d4e4', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-25'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.3038, NULL, NULL, NOW(), NULL)
+  ('b1cfff7b-5ca6-48ef-b6e0-3be730a7d4e4', (SELECT id FROM students WHERE student_number = 'TEST-BSIT-25'), (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1), 'top25_university', 1.2650, NULL, NULL, NOW(), NULL)
 ON CONFLICT (id) DO NOTHING;
 
 -- Recompute rank from live GWA data across ALL top25_university rows in
 -- this term (crowd-test AND any real ones, e.g. Gary Noche) rather than
 -- trusting a frozen snapshot — a hardcoded rank goes stale the moment any
 -- other top25_university row in the term is added, removed, or changes
--- GWA, silently breaking the achievers page's sort order.
+-- GWA, silently breaking the achievers page's sort order. An exact GWA tie
+-- (possible even at 4-decimal precision) falls back to last name
+-- alphabetically, matching the same tiebreak used for the President's/
+-- Dean's List honor roll in publicAchieversService.js.
 UPDATE academic_honors AS ah
 SET rank = ranked.new_rank
 FROM (
-  SELECT id, ROW_NUMBER() OVER (ORDER BY gwa ASC) AS new_rank
-  FROM academic_honors
-  WHERE term_id = (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1)
-    AND honor_type = 'top25_university'
+  SELECT ah2.id, ROW_NUMBER() OVER (ORDER BY ah2.gwa ASC, s.last_name ASC) AS new_rank
+  FROM academic_honors ah2
+  JOIN students s ON s.id = ah2.student_id
+  WHERE ah2.term_id = (SELECT id FROM academic_terms WHERE school_year = '2026-2027' AND semester = 1)
+    AND ah2.honor_type = 'top25_university'
 ) AS ranked
 WHERE ah.id = ranked.id;
