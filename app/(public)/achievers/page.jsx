@@ -8,7 +8,9 @@ export const metadata = {
     "Published academic achiever rankings with policy-safe display fields for public viewing.",
 };
 
-export default function Page() {
+export default async function Page({ searchParams }) {
+  const params = await searchParams;
+
   return (
     <main className={styles.page}>
       <section className={styles.hero}>
@@ -28,7 +30,7 @@ export default function Page() {
         </div>
       </section>
 
-      <PublicAchieversSection />
+      <PublicAchieversSection filters={{ term: params?.term, year: params?.year, program: params?.program }} />
     </main>
   );
 }

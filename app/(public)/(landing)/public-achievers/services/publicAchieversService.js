@@ -24,17 +24,8 @@ const HONOR_LABELS = {
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
-// "A*** S***" style masking per the Terms & Recognition Criteria page —
-// display names are masked by default unless a student has separately
-// consented to full-name display (no such consent flag exists yet, so
-// every entry is masked).
-function maskName(firstName, lastName) {
-  const maskWord = (word) => {
-    const trimmed = (word || "").trim();
-    if (!trimmed) return "";
-    return `${trimmed[0].toUpperCase()}${"*".repeat(Math.max(trimmed.length - 1, 3))}`;
-  };
-  return [maskWord(firstName), maskWord(lastName)].filter(Boolean).join(" ");
+function formatFullName(firstName, lastName) {
+  return [firstName, lastName].map((part) => (part || "").trim()).filter(Boolean).join(" ");
 }
 
 // null when nothing has been published yet — the UI shows an "Updated:"
@@ -49,7 +40,9 @@ function formatUpdatedAt(isoString) {
   });
 }
 
-export async function getPublicAchieversData() {
+export async function getPublicAchieversData(filters = {}) {
+  const { term: termFilter, year: yearFilter, program: programFilter } = filters;
+
   const [{ data: terms }, { data: programs }] = await Promise.all([
     supabaseAdmin
       .from("academic_terms")
@@ -66,30 +59,83 @@ export async function getPublicAchieversData() {
   const yearOptions = [...new Set(termList.map((t) => t.school_year))];
   const programOptions = ["All Departments", ...(programs ?? []).map((p) => p.code)];
 
+  // A term+year picked from the filter bar overrides the active term; picking
+  // only a year (term left default) still narrows to that year's term.
+  let selectedTerm = activeTerm;
+  if (termFilter && yearFilter) {
+    selectedTerm =
+      termList.find(
+        (t) => (SEMESTER_LABEL[t.semester] ?? `Semester ${t.semester}`) === termFilter && t.school_year === yearFilter
+      ) ?? selectedTerm;
+  } else if (yearFilter) {
+    selectedTerm = termList.find((t) => t.school_year === yearFilter) ?? selectedTerm;
+  }
+
+  const isFiltered = Boolean(termFilter || yearFilter || (programFilter && programFilter !== "All Departments"));
+
   let achievers = [];
+  let honorRoll = [];
   let updatedAt = null;
 
-  if (activeTerm) {
+  if (selectedTerm) {
+    // rank is only ever populated for top25_university — presidents_list/deans_list
+    // qualify by GWA band, not by a numeric rank, so they must NOT be filtered out
+    // by rank being null (that used to silently drop every non-Top25 honoree).
     const { data: honors } = await supabaseAdmin
       .from("academic_honors")
       .select(`
         id, honor_type, gwa, rank, awarded_at,
-        students ( first_name, last_name, programs:program_id ( code ) )
+        students ( user_id, first_name, last_name, programs:program_id ( code ) )
       `)
-      .eq("term_id", activeTerm.id)
-      .not("rank", "is", null)
-      .order("rank", { ascending: true });
+      .eq("term_id", selectedTerm.id);
 
-    const rows = honors ?? [];
-    achievers = rows.map((h) => ({
+    let rows = honors ?? [];
+    if (programFilter && programFilter !== "All Departments") {
+      rows = rows.filter((h) => h.students?.programs?.code === programFilter);
+    }
+
+    // The profile photo isn't stored in public.profiles.avatar_url (that column
+    // is unused) — the Mobile app's own Home dashboard reads it straight from
+    // Supabase Auth's user_metadata (populated by Google Sign-In), so this has
+    // to go through the Admin Auth API rather than a normal table query.
+    const userIds = [...new Set(rows.map((h) => h.students?.user_id).filter(Boolean))];
+    const avatarByUserId = {};
+    await Promise.all(
+      userIds.map(async (userId) => {
+        const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
+        const meta = data?.user?.user_metadata;
+        avatarByUserId[userId] = meta?.avatar_url ?? meta?.picture ?? null;
+      })
+    );
+
+    const toEntry = (h) => ({
       achieverId: h.id,
       rank: h.rank,
-      displayName: maskName(h.students?.first_name, h.students?.last_name),
+      displayName: formatFullName(h.students?.first_name, h.students?.last_name),
+      avatarUrl: avatarByUserId[h.students?.user_id] ?? null,
       program: h.students?.programs?.code ?? "—",
       recognitionLabel: HONOR_LABELS[h.honor_type] ?? h.honor_type,
-      termCode: SEMESTER_LABEL[activeTerm.semester] ?? `Semester ${activeTerm.semester}`,
-      academicYear: activeTerm.school_year,
-    }));
+      termCode: SEMESTER_LABEL[selectedTerm.semester] ?? `Semester ${selectedTerm.semester}`,
+      academicYear: selectedTerm.school_year,
+    });
+
+    // Top 25 keeps its existing ranked leaderboard treatment.
+    achievers = rows
+      .filter((h) => h.rank != null)
+      .sort((a, b) => a.rank - b.rank)
+      .map(toEntry);
+
+    // President's/Dean's List have no rank to sort a leaderboard by — group
+    // President's List first (the stricter GWA band), then Dean's List, and
+    // order each group by GWA (lower is better) rather than inventing a rank.
+    const HONOR_ROLL_ORDER = { presidents_list: 0, deans_list: 1 };
+    honorRoll = rows
+      .filter((h) => h.rank == null)
+      .sort((a, b) => {
+        const orderDiff = (HONOR_ROLL_ORDER[a.honor_type] ?? 99) - (HONOR_ROLL_ORDER[b.honor_type] ?? 99);
+        return orderDiff !== 0 ? orderDiff : Number(a.gwa) - Number(b.gwa);
+      })
+      .map(toEntry);
 
     updatedAt = rows.reduce(
       (latest, h) => (h.awarded_at && (!latest || h.awarded_at > latest) ? h.awarded_at : latest),
@@ -102,14 +148,19 @@ export async function getPublicAchieversData() {
       termOptions: termOptions.length ? termOptions : ["1st Semester", "2nd Semester"],
       yearOptions: yearOptions.length ? yearOptions : [],
       programOptions,
+      selectedTerm: termFilter || (selectedTerm ? SEMESTER_LABEL[selectedTerm.semester] ?? `Semester ${selectedTerm.semester}` : termOptions[0]),
+      selectedYear: yearFilter || selectedTerm?.school_year || yearOptions[0],
+      selectedProgram: programFilter || "All Departments",
     },
-    activeTermLabel: activeTerm
-      ? `${SEMESTER_LABEL[activeTerm.semester] ?? `Semester ${activeTerm.semester}`}, A.Y. ${activeTerm.school_year}`
+    activeTermLabel: selectedTerm
+      ? `${SEMESTER_LABEL[selectedTerm.semester] ?? `Semester ${selectedTerm.semester}`}, A.Y. ${selectedTerm.school_year}`
       : null,
+    isFiltered,
     updatedAt: formatUpdatedAt(updatedAt),
     criteriaUrl: "/legal/terms#recognition-criteria",
     disclaimer:
       "Public rankings are evaluated automatically from finalized grades — no manual review step. Draft records and sensitive identifiers are never shown.",
     achievers,
+    honorRoll,
   };
 }

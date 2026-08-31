@@ -341,8 +341,8 @@
 .rankList li {
 	position: relative;
 	display: grid;
-	grid-template-columns: 3rem minmax(0, 1fr);
-	gap: 0.34rem 0.74rem;
+	grid-template-columns: 2.6rem 2.5rem minmax(0, 1fr);
+	gap: 0.34rem 0.7rem;
 	padding: 0.72rem 0.86rem;
 	border-bottom: 1px solid #edf0f4;
 	align-items: center;
@@ -361,12 +361,76 @@
 	border-bottom: 0;
 }
 
-.rankList li span:nth-child(3),
-.rankList li span:nth-child(4) {
-	grid-column: 2 / 3;
+/* Shared by both the Extended Rankings list and the Honor Roll: a single
+   flexible block holding name + meta fields, so adding/reordering fields
+   (like the avatar) never depends on fragile nth-child position math. */
+.listDetails {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: 0.6rem;
+	row-gap: 0.1rem;
+	min-width: 0;
+}
+
+.listName {
+	font-weight: 700;
+	color: #2b2f37;
+	overflow-wrap: anywhere;
+}
+
+.listMeta {
 	font-size: 0.78rem;
 	color: #5a606e;
 	overflow-wrap: anywhere;
+}
+
+/* Honor Roll: President's/Dean's List qualify by GWA band, not by numeric
+   rank, so this reuses the rankList look without a rank-number column. */
+.honorRollList {
+	margin: 0.52rem 0 0;
+	padding: 0;
+	list-style: none;
+	border-radius: var(--radius-lg);
+	overflow: hidden;
+	border: 1px solid rgba(128, 0, 0, 0.16);
+	box-shadow: 0 12px 24px rgba(35, 38, 48, 0.08);
+	background: #ffffff;
+}
+
+.honorRollItem {
+	position: relative;
+	display: grid;
+	grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+	gap: 0.34rem 0.7rem;
+	padding: 0.72rem 0.86rem;
+	border-bottom: 1px solid #edf0f4;
+	align-items: center;
+	transition: background-color 180ms ease;
+}
+
+.honorRollItem:nth-child(odd) {
+	background: #fcfdff;
+}
+
+.honorRollItem:hover {
+	background: #fff9ef;
+}
+
+.honorRollItem:last-child {
+	border-bottom: 0;
+}
+
+.honorRollBadge {
+	justify-self: start;
+	border-radius: 999px;
+	border: 1px solid rgba(128, 0, 0, 0.18);
+	background: #fff6e2;
+	color: var(--brand-primary);
+	padding: 0.22rem 0.62rem;
+	font-size: 0.72rem;
+	font-weight: 800;
+	white-space: nowrap;
 }
 
 .listRank {
@@ -379,6 +443,31 @@
 	color: #3f4654;
 	min-block-size: 1.82rem;
 	border: 1px solid #d6dce6;
+}
+
+.avatar {
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: 50%;
+	object-fit: cover;
+	display: grid;
+	place-items: center;
+	background: linear-gradient(135deg, var(--brand-primary), #b3552e);
+	color: #fff7ef;
+	font-weight: 800;
+	font-size: 0.82rem;
+	letter-spacing: 0.02em;
+	border: 2px solid #ffffff;
+	box-shadow: 0 4px 10px rgba(35, 38, 48, 0.16);
+	flex-shrink: 0;
+}
+
+.topCard .avatar {
+	width: 3.6rem;
+	height: 3.6rem;
+	font-size: 1.1rem;
+	justify-self: center;
+	margin-bottom: 0.1rem;
 }
 
 .metaRow {
@@ -492,14 +581,13 @@
 		order: 3;
 	}
 
-	.rankList li {
-		grid-template-columns: 3rem 1fr 1fr 1fr;
-		align-items: center;
+	.listDetails {
+		flex-wrap: nowrap;
+		column-gap: 1.1rem;
 	}
 
-	.rankList li span:nth-child(3),
-	.rankList li span:nth-child(4) {
-		grid-column: auto;
+	.listMeta {
+		flex: 1;
 	}
 }
 
@@ -517,7 +605,8 @@
 	}
 
 	.topThreeGrid,
-	.rankList {
+	.rankList,
+	.honorRollList {
 		max-width: 26rem;
 		margin-inline: auto;
 		width: 100%;
@@ -554,8 +643,23 @@
 	}
 
 	.rankList li {
-		grid-template-columns: 2.4rem minmax(0, 1fr);
-		gap: 0.24rem 0.52rem;
+		grid-template-columns: 2.2rem 2.2rem minmax(0, 1fr);
+		gap: 0.24rem 0.5rem;
+	}
+
+	.honorRollItem {
+		grid-template-columns: 2.2rem minmax(0, 1fr);
+		gap: 0.3rem 0.5rem;
+	}
+
+	.honorRollBadge {
+		grid-column: 1 / -1;
+		justify-self: start;
+	}
+
+	.listDetails {
+		flex-direction: column;
+		row-gap: 0.05rem;
 	}
 }
 
