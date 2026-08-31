@@ -1,6 +1,14 @@
 import styles from "./section.module.css";
 import { getPublicAchieversData } from "./services/publicAchieversService";
 import AchieverFilterBar from "./components/AchieverFilterBar";
+import AchieverAvatar from "./components/AchieverAvatar";
+
+// 4 decimals — matches the Mobile app's GWA calculator precision (see
+// gradeService.js computeTermGwa), which reduces tie collisions versus the
+// old 2-decimal display.
+function formatGwa(gwa) {
+  return Number.isFinite(gwa) ? gwa.toFixed(4) : "—";
+}
 
 function getRankClass(rank) {
   if (rank === 1) {
@@ -18,31 +26,11 @@ function getRankClass(rank) {
   return styles.rankDefault;
 }
 
-function getInitials(name) {
-  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0][0].toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-function AchieverAvatar({ avatarUrl, displayName }) {
-  if (avatarUrl) {
-    // eslint-disable-next-line @next/next/no-img-element -- external Supabase Storage URLs, not local assets
-    return <img className={styles.avatar} src={avatarUrl} alt="" />;
-  }
-  return (
-    <span className={styles.avatar} aria-hidden="true">
-      {getInitials(displayName)}
-    </span>
-  );
-}
-
 export default async function PublicAchieversSection({ filters = {} }) {
   const data = await getPublicAchieversData(filters);
   const topThree = data.achievers.slice(0, 3);
   const remaining = data.achievers.slice(3);
   const hasAchievers = data.achievers.length > 0;
-  const hasHonorRoll = data.honorRoll.length > 0;
 
   return (
     <section aria-labelledby="public-achievers-title" className={styles.section} id="achievers">
@@ -70,30 +58,37 @@ export default async function PublicAchieversSection({ filters = {} }) {
         {hasAchievers && (
           <>
             <div className={`${styles.topThreeGrid} gradus-stagger-rise`} style={{ "--gradus-stagger-step": "120ms" }}>
-              {topThree.map((achiever, index) => (
-                <article className={styles.topCard} data-rank={achiever.rank} key={achiever.achieverId} style={{ "--gradus-index": index }}>
+              {topThree.map((achiever, index) => {
+                const position = index + 1; // position within the CURRENT view — a department
+                // filter shows that department's own 1st/2nd/3rd, not whatever the achiever's
+                // true global rank happens to be (which could be anything, e.g. #16).
+                return (
+                <article className={styles.topCard} data-rank={position} key={achiever.achieverId} style={{ "--gradus-index": index }}>
                   <AchieverAvatar avatarUrl={achiever.avatarUrl} displayName={achiever.displayName} />
-                  <span className={`${styles.rankBadge} ${getRankClass(achiever.rank)}`}>
-                    {achiever.rank === 1 ? "1st" : achiever.rank === 2 ? "2nd" : "3rd"}
+                  <span className={`${styles.rankBadge} ${getRankClass(position)}`}>
+                    {position === 1 ? "1st" : position === 2 ? "2nd" : "3rd"}
                   </span>
                   <h3>{achiever.displayName}</h3>
                   <p>{achiever.program}</p>
+                  <span className={styles.gwaChip}>GWA {formatGwa(achiever.gwa)}</span>
                   <small>{achiever.recognitionLabel}</small>
                 </article>
-              ))}
+                );
+              })}
             </div>
 
             {remaining.length > 0 && (
               <>
                 <p className={styles.rankListTitle}>Extended Rankings</p>
                 <ol className={styles.rankList} start={4}>
-                  {remaining.map((achiever) => (
+                  {remaining.map((achiever, index) => (
                     <li key={achiever.achieverId}>
-                      <span className={styles.listRank}>{achiever.rank}</span>
+                      <span className={styles.listRank}>{index + 4}</span>
                       <AchieverAvatar avatarUrl={achiever.avatarUrl} displayName={achiever.displayName} />
                       <div className={styles.listDetails}>
                         <span className={styles.listName}>{achiever.displayName}</span>
                         <span className={styles.listMeta}>{achiever.program}</span>
+                        <span className={styles.listMeta}>GWA {formatGwa(achiever.gwa)}</span>
                         <span className={styles.listMeta}>{achiever.recognitionLabel}</span>
                       </div>
                     </li>
@@ -104,25 +99,7 @@ export default async function PublicAchieversSection({ filters = {} }) {
           </>
         )}
 
-        {hasHonorRoll && (
-          <>
-            <p className={styles.rankListTitle}>Honor Roll</p>
-            <ul className={styles.honorRollList}>
-              {data.honorRoll.map((achiever) => (
-                <li key={achiever.achieverId} className={styles.honorRollItem}>
-                  <AchieverAvatar avatarUrl={achiever.avatarUrl} displayName={achiever.displayName} />
-                  <div className={styles.listDetails}>
-                    <span className={styles.listName}>{achiever.displayName}</span>
-                    <span className={styles.listMeta}>{achiever.program}</span>
-                  </div>
-                  <span className={styles.honorRollBadge}>{achiever.recognitionLabel}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-
-        {!hasAchievers && !hasHonorRoll && (
+        {!hasAchievers && (
           <div className={styles.emptyState}>
             <strong>
               {data.isFiltered

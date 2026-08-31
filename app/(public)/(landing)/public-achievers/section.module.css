@@ -194,10 +194,12 @@
 	border-radius: var(--radius-lg);
 	background: linear-gradient(165deg, #ffffff, #fafbff);
 	box-shadow: 0 16px 30px rgba(35, 38, 48, 0.11);
-	padding: 0.95rem;
+	padding: 1.1rem 0.95rem;
 	display: grid;
-	gap: 0.45rem;
+	gap: 0.4rem;
 	align-content: start;
+	justify-items: center;
+	text-align: center;
 	min-height: 100%;
 	overflow: hidden;
 	isolation: isolate;
@@ -267,6 +269,18 @@
 	overflow-wrap: anywhere;
 }
 
+.gwaChip {
+	display: inline-flex;
+	border-radius: 999px;
+	padding: 0.16rem 0.56rem;
+	font-size: 0.72rem;
+	font-weight: 700;
+	color: var(--brand-primary);
+	background: rgba(128, 0, 0, 0.08);
+	border: 1px solid rgba(128, 0, 0, 0.16);
+	font-variant-numeric: tabular-nums;
+}
+
 .topCard[data-rank="1"] {
 	border-color: rgba(183, 123, 0, 0.45);
 	background: linear-gradient(160deg, #fffdf5, #fff6df);
@@ -284,7 +298,6 @@
 }
 
 .rankBadge {
-	justify-self: start;
 	border-radius: 999px;
 	border: 1px solid transparent;
 	padding: 0.22rem 0.62rem;
@@ -361,15 +374,21 @@
 	border-bottom: 0;
 }
 
-/* Shared by both the Extended Rankings list and the Honor Roll: a single
-   flexible block holding name + meta fields, so adding/reordering fields
-   (like the avatar) never depends on fragile nth-child position math. */
+/* Name / program / GWA / recognition label — fixed-width grid columns so
+   these line up across every row like a real table. A flex layout here
+   used to size each field to its own content, so "BEED" vs "President's
+   Lister" shifted every later column left/right row to row instead of
+   forming a straight column. */
 .listDetails {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	column-gap: 0.6rem;
-	row-gap: 0.1rem;
+	display: grid;
+	/* This grid only covers name→label — the rank number + avatar sit to its
+	   left, outside it (see .rankList li's own 2.6rem + 2.5rem columns
+	   below), so centering BEED/GWA within .listDetails' own width still
+	   lands right of the row's true visual center. Giving name slightly
+	   less flex-share than label pulls the block left to compensate. */
+	grid-template-columns: minmax(7rem, 0.9fr) 4.2rem 5.6rem minmax(7rem, 1.1fr);
+	align-items: center;
+	column-gap: 1.1rem;
 	min-width: 0;
 }
 
@@ -385,53 +404,26 @@
 	overflow-wrap: anywhere;
 }
 
-/* Honor Roll: President's/Dean's List qualify by GWA band, not by numeric
-   rank, so this reuses the rankList look without a rank-number column. */
-.honorRollList {
-	margin: 0.52rem 0 0;
-	padding: 0;
-	list-style: none;
-	border-radius: var(--radius-lg);
-	overflow: hidden;
-	border: 1px solid rgba(128, 0, 0, 0.16);
-	box-shadow: 0 12px 24px rgba(35, 38, 48, 0.08);
-	background: #ffffff;
+/* Department and GWA — centered within their own fixed-width column, same
+   look as the top-3 honor cards above (which center everything via
+   .topCard's justify-items). text-align only, no margin — margin here
+   previously ate into the fixed column's own width and forced GWA to wrap. */
+.listMeta:nth-child(2),
+.listMeta:nth-child(3) {
+	text-align: center;
 }
 
-.honorRollItem {
-	position: relative;
-	display: grid;
-	grid-template-columns: 2.5rem minmax(0, 1fr) auto;
-	gap: 0.34rem 0.7rem;
-	padding: 0.72rem 0.86rem;
-	border-bottom: 1px solid #edf0f4;
-	align-items: center;
-	transition: background-color 180ms ease;
+.listMeta:nth-child(3) {
+	margin-right: 0.4rem;
 }
 
-.honorRollItem:nth-child(odd) {
-	background: #fcfdff;
+/* President's/Dean's Lister — the last column, right-aligned to close off
+   the row instead of hugging the gap after GWA. */
+.listMeta:last-child {
+	margin-left: 1.3rem;
+	text-align: right;
 }
 
-.honorRollItem:hover {
-	background: #fff9ef;
-}
-
-.honorRollItem:last-child {
-	border-bottom: 0;
-}
-
-.honorRollBadge {
-	justify-self: start;
-	border-radius: 999px;
-	border: 1px solid rgba(128, 0, 0, 0.18);
-	background: #fff6e2;
-	color: var(--brand-primary);
-	padding: 0.22rem 0.62rem;
-	font-size: 0.72rem;
-	font-weight: 800;
-	white-space: nowrap;
-}
 
 .listRank {
 	display: grid;
@@ -463,11 +455,20 @@
 }
 
 .topCard .avatar {
-	width: 3.6rem;
-	height: 3.6rem;
-	font-size: 1.1rem;
-	justify-self: center;
-	margin-bottom: 0.1rem;
+	width: 3.1rem;
+	height: 3.1rem;
+	font-size: 1rem;
+	margin-bottom: 0.15rem;
+	border-width: 3px;
+}
+
+/* Rank 1 gets a slightly larger, gold-ringed avatar for podium emphasis */
+.topCard[data-rank="1"] .avatar {
+	width: 3.8rem;
+	height: 3.8rem;
+	font-size: 1.15rem;
+	border-color: #ffcd4a;
+	box-shadow: 0 6px 16px rgba(183, 123, 0, 0.28);
 }
 
 .metaRow {
@@ -552,17 +553,12 @@
 	}
 }
 
-@media (min-width: 920px) {
-	.controls {
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		align-items: end;
-	}
-
-	.controls p {
-		align-self: center;
-		justify-self: end;
-	}
-
+/* Podium layout — 2nd left, 1st middle (elevated), 3rd right. Matched to
+   ~700px, where .topThreeGrid's own auto-fit columns already go 3-wide
+   (3 x 14rem cards + 2 gaps), instead of the higher 920px breakpoint used
+   for the unrelated filter-bar layout below — that gap used to leave a
+   ~700-919px range showing 3 columns in plain rank order, no podium. */
+@media (min-width: 700px) {
 	.topThreeGrid {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		align-items: end;
@@ -570,7 +566,12 @@
 
 	.topCard[data-rank="1"] {
 		order: 2;
-		transform: translateY(-7px);
+		transform: translateY(-14px) scale(1.04);
+	}
+
+	.topCard[data-rank="1"]:hover,
+	.topCard[data-rank="1"]:focus-within {
+		transform: translateY(-20px) scale(1.04);
 	}
 
 	.topCard[data-rank="2"] {
@@ -580,14 +581,17 @@
 	.topCard[data-rank="3"] {
 		order: 3;
 	}
+}
 
-	.listDetails {
-		flex-wrap: nowrap;
-		column-gap: 1.1rem;
+@media (min-width: 920px) {
+	.controls {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		align-items: end;
 	}
 
-	.listMeta {
-		flex: 1;
+	.controls p {
+		align-self: center;
+		justify-self: end;
 	}
 }
 
@@ -605,8 +609,7 @@
 	}
 
 	.topThreeGrid,
-	.rankList,
-	.honorRollList {
+	.rankList {
 		max-width: 26rem;
 		margin-inline: auto;
 		width: 100%;
@@ -647,18 +650,8 @@
 		gap: 0.24rem 0.5rem;
 	}
 
-	.honorRollItem {
-		grid-template-columns: 2.2rem minmax(0, 1fr);
-		gap: 0.3rem 0.5rem;
-	}
-
-	.honorRollBadge {
-		grid-column: 1 / -1;
-		justify-self: start;
-	}
-
 	.listDetails {
-		flex-direction: column;
+		grid-template-columns: 1fr;
 		row-gap: 0.05rem;
 	}
 }
