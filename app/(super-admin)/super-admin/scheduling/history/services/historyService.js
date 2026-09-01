@@ -12,18 +12,32 @@ export async function getHistoryPageData() {
 
   const termId = activeTerm?.id ?? null;
 
-  if (!termId) return { activeTerm: null, generationLogs: [] };
+  if (!termId) return { activeTerm: null, generationLogs: [], isPublished: false };
 
-  const { data: logs, error: logsError } = await supabaseAdmin
-    .from("schedule_generation_logs")
-    .select("id, scope, regeneration_mode, status, started_at, finished_at, summary, notes, created_at")
-    .eq("term_id", termId)
-    .order("created_at", { ascending: false });
+  const [{ data: logs, error: logsError }, { data: publication, error: pubError }] = await Promise.all([
+    supabaseAdmin
+      .from("schedule_generation_logs")
+      .select("id, scope, regeneration_mode, status, started_at, finished_at, summary, notes, created_at")
+      .eq("term_id", termId)
+      .order("created_at", { ascending: false }),
+
+    // "Published" here means a real schedule_publications row, independent
+    // of academic_terms.is_locked (a separate, unrelated control).
+    supabaseAdmin
+      .from("schedule_publications")
+      .select("id")
+      .eq("term_id", termId)
+      .eq("status", "published")
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
   if (logsError) throw logsError;
+  if (pubError) throw pubError;
 
   return {
     activeTerm,
     generationLogs: logs ?? [],
+    isPublished: !!publication,
   };
 }

@@ -45,8 +45,8 @@ function Stepper() {
   );
 }
 
-export default function HistoryPanel({ activeTerm, generationLogs, isLocked: initialLocked }) {
-  const [isLocked,      setIsLocked]      = useState(initialLocked);
+export default function HistoryPanel({ activeTerm, generationLogs, isPublished: initialPublished }) {
+  const [isPublished,   setIsPublished]   = useState(initialPublished);
   const [isDialogOpen,  setIsDialogOpen]  = useState(false);
   const [isRollingBack, setIsRollingBack] = useState(false);
 
@@ -55,7 +55,7 @@ export default function HistoryPanel({ activeTerm, generationLogs, isLocked: ini
     setIsRollingBack(true);
     rollbackSchedule(activeTerm.id)
       .then(() => {
-        setIsLocked(false);
+        setIsPublished(false);
         setIsDialogOpen(false);
         setIsRollingBack(false);
       })
@@ -86,13 +86,13 @@ export default function HistoryPanel({ activeTerm, generationLogs, isLocked: ini
               <span className={styles.metaPill}>No active term</span>
             )}
             {activeTerm && (
-              <span className={`${styles.metaPill} ${isLocked ? styles.metaPillLocked : styles.metaPillUnlocked}`}>
+              <span className={`${styles.metaPill} ${isPublished ? styles.metaPillLocked : styles.metaPillUnlocked}`}>
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  {isLocked
-                    ? <><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></>
+                  {isPublished
+                    ? <polyline points="20 6 9 17 4 12"/>
                     : <><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></>}
                 </svg>
-                {isLocked ? "Published & Locked" : "Unlocked — not published"}
+                {isPublished ? "Published" : "Not published"}
               </span>
             )}
           </div>
@@ -119,25 +119,25 @@ export default function HistoryPanel({ activeTerm, generationLogs, isLocked: ini
         </div>
       ) : (
         <>
-          {/* Lock / rollback status card */}
-          <div className={`${styles.rollbackCard} ${isLocked ? styles.rollbackCardLocked : ""}`}>
+          {/* Publish / rollback status card */}
+          <div className={`${styles.rollbackCard} ${isPublished ? styles.rollbackCardLocked : ""}`}>
             <div className={styles.rollbackCardInfo}>
               <span className={styles.rollbackCardTitle}>
-                {isLocked ? "Schedule is published and locked" : "Schedule is unlocked"}
+                {isPublished ? "Schedule is published" : "Schedule is not published"}
               </span>
               <span className={styles.rollbackCardSub}>
-                {isLocked
-                  ? "Unlock the schedule if you need to make changes and re-publish."
+                {isPublished
+                  ? "Unpublish if you need to make changes and re-publish."
                   : "Generate or edit the schedule, then publish when ready."}
               </span>
             </div>
-            {isLocked ? (
+            {isPublished ? (
               <button type="button" className={styles.btnRollback} onClick={() => setIsDialogOpen(true)}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                   <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
                   <path d="M3 3v5h5"/>
                 </svg>
-                Unlock Schedule
+                Unpublish Schedule
               </button>
             ) : (
               <Link href="/super-admin/scheduling/generate" className={styles.btnFooterGenerate}>
