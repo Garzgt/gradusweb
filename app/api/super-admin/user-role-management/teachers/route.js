@@ -101,6 +101,92 @@ async function issueSetPasswordLink(userId, teacherId, email, name, baseUrl) {
   return emailSent;
 }
 
+// "Delete Account" (see DELETE handler below) never hard-deletes — it bans
+// the auth account and unlinks it, because a whole web of tables carry
+// non-cascading FKs onto profiles.user_id / auth.users.id once an account
+// has any real history. Left alone, every delete-then-relink-with-a-
+// different-email cycle would leave that old banned account sitting around
+// forever, orphaned. This purges it for real once a teacher gets a new
+// account.
+//
+// Every FK column onto profiles.user_id / auth.users.id in the schema,
+// split by nullability (checked directly against GradusTableStructure.sql,
+// not guessed): the nullable ones are cleared to NULL, which preserves the
+// actual data (a grade, an honor, a resolved conflict) and only drops the
+// "who did this" attribution. The NOT NULL ones are pure log/notification
+// tables with no real data of their own, so those rows are deleted outright.
+//
+// Each step's error is captured individually (not just the final delete)
+// and included in the failure log — silently swallowing a mid-sequence
+// failure is exactly what let one missed table go unnoticed the first time
+// this was written.
+const NULLABLE_FK_COLUMNS = [
+  ["academic_terms", "created_by"],
+  ["teacher_subject_assignments", "assigned_by"],
+  ["schedule_generation_logs", "started_by"],
+  ["schedule_publications", "published_by"],
+  ["schedule_conflicts", "resolved_by"],
+  ["grade_sheet_settings", "locked_by"],
+  ["grade_attendance_entries", "created_by"],
+  ["grade_components", "posted_by"],
+  ["grades", "posted_by"],
+  ["academic_honors", "awarded_by"],
+];
+const LOG_ONLY_TABLES = [
+  ["grade_audit_logs", "actor_id"],
+  ["notifications", "recipient_user_id"],
+  ["media_uploads", "owner_user_id"],
+  ["classlist_import_logs", "imported_by"],
+  ["grade_export_logs", "exported_by"],
+  ["password_reset_tokens", "user_id"],
+  ["admin_audit_logs", "user_id"],
+];
+
+async function purgeOrphanedAccount(oldUserId, teacherId) {
+  const failures = [];
+
+  for (const [table, column] of NULLABLE_FK_COLUMNS) {
+    const { error } = await supabaseAdmin.from(table).update({ [column]: null }).eq(column, oldUserId);
+    if (error) failures.push(`${table}.${column}: ${error.message}`);
+  }
+
+  for (const [table, column] of LOG_ONLY_TABLES) {
+    const { error } = await supabaseAdmin.from(table).delete().eq(column, oldUserId);
+    if (error) failures.push(`${table}.${column}: ${error.message}`);
+  }
+
+  if (failures.length > 0) {
+    await supabaseAdmin.from("admin_audit_logs").insert({
+      event: "orphaned_teacher_account_purge_failed",
+      metadata: { teacher_id: teacherId, target_user_id: oldUserId, reason: failures.join(" | ") },
+    });
+    return;
+  }
+
+  const { error: profileErr } = await supabaseAdmin.from("profiles").delete().eq("user_id", oldUserId);
+  if (profileErr) {
+    await supabaseAdmin.from("admin_audit_logs").insert({
+      event: "orphaned_teacher_account_purge_failed",
+      metadata: { teacher_id: teacherId, target_user_id: oldUserId, reason: `profiles: ${profileErr.message}` },
+    });
+    return;
+  }
+
+  const { error: deleteErr } = await supabaseAdmin.auth.admin.deleteUser(oldUserId);
+  if (deleteErr) {
+    await supabaseAdmin.from("admin_audit_logs").insert({
+      event: "orphaned_teacher_account_purge_failed",
+      metadata: { teacher_id: teacherId, target_user_id: oldUserId, reason: `auth.deleteUser: ${deleteErr.message}` },
+    });
+    return;
+  }
+
+  await supabaseAdmin.from("admin_audit_logs").insert({
+    event: "orphaned_teacher_account_purged",
+    metadata: { teacher_id: teacherId, purged_user_id: oldUserId },
+  });
+}
+
 // ── GET — list all teachers with account info ──────────────────────────────
 export async function GET() {
   try {
@@ -319,6 +405,30 @@ export async function PATCH(request) {
       metadata: { teacher_id, email: normalizedEmail, email_sent: emailSent },
     });
 
+    // This teacher just got a brand-new account — if they were previously
+    // "deleted" (banned + unlinked, never hard-deleted), that old account
+    // would otherwise sit around orphaned forever. Find it via the delete
+    // event's own audit log and purge it for real now that it's safe to.
+    const { data: deleteEvents } = await supabaseAdmin
+      .from("admin_audit_logs")
+      .select("metadata")
+      .eq("event", "teacher_account_deleted")
+      .contains("metadata", { teacher_id })
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    const oldUserId = deleteEvents?.[0]?.metadata?.user_id;
+    if (oldUserId && oldUserId !== userId) {
+      const { data: stillLinked } = await supabaseAdmin
+        .from("teachers")
+        .select("id")
+        .eq("user_id", oldUserId)
+        .maybeSingle();
+      if (!stillLinked) {
+        await purgeOrphanedAccount(oldUserId, teacher_id);
+      }
+    }
+
     return NextResponse.json({ ok: true, user_id: userId, email: normalizedEmail, account_active: true, emailSent });
   }
 
@@ -359,7 +469,15 @@ export async function PATCH(request) {
 
     const teacherName = `${teacher.first_name} ${teacher.last_name}`;
 
-    const { error: unbanErr } = await supabaseAdmin.auth.admin.updateUserById(user_id, { ban_duration: "none" });
+    // Also refresh auth.users' own user_metadata.full_name here, not just
+    // profiles.full_name below — the Supabase Dashboard's Auth "Display
+    // name" column reads directly from that metadata, not from profiles,
+    // so without this it keeps showing whichever teacher the account was
+    // originally created for even after being reactivated for someone else.
+    const { error: unbanErr } = await supabaseAdmin.auth.admin.updateUserById(user_id, {
+      ban_duration: "none",
+      user_metadata: { full_name: teacherName, app_role: "teacher" },
+    });
     if (unbanErr) return NextResponse.json({ error: unbanErr.message }, { status: 500 });
 
     const { error: reactivateErr } = await supabaseAdmin
