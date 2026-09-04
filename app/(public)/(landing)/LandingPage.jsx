@@ -26,8 +26,8 @@ const navLinks = [
 
 const primaryActions = [
   { label: "Open Web System", href: "/login", variant: "primary" },
-  { label: "Desktop App", href: "/downloads#desktop", variant: "secondary" },
-  { label: "Mobile App", href: "/downloads#mobile", variant: "outline" },
+  { label: "Desktop App", href: "/downloads/desktop", variant: "secondary" },
+  { label: "Mobile App", href: "/downloads/mobile", variant: "outline" },
 ];
 
 function ActionButtons({ compact = false }) {

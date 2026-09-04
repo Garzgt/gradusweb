@@ -1,52 +1,52 @@
-﻿const platformAccessCards = [
+// Status/version/size/link numbers come from DOWNLOAD_RELEASES (the downloads
+// page's own service) so this landing teaser can never drift out of sync with
+// the real /downloads page again.
+import { DOWNLOAD_RELEASES } from "@/app/(public)/downloads/services/downloadsService";
+
+const platformAccessCards = [
   {
     id: "web",
     title: "Web Platform",
-    status: "Available",
+    status: DOWNLOAD_RELEASES.web.status,
     imageSrc: "/PlatformImage/WebTemporary.png",
     imageAlt: "Web dashboard preview",
     note: "For Super Admin workflows and institutional access.",
     metadata: ["Institutional access", "Secure login", "Live policy checks"],
-    actionLabel: "Open Web System",
-    actionHref: "/login",
+    actionLabel: DOWNLOAD_RELEASES.web.actionLabel,
+    actionHref: DOWNLOAD_RELEASES.web.actionHref,
   },
   {
     id: "desktop",
     title: "Desktop App",
-    status: "Available",
+    status: DOWNLOAD_RELEASES.desktop.status,
     imageSrc: "/PlatformImage/DesktopTemporary.png",
     imageAlt: "Desktop app login and grading preview",
     note: "Teacher-focused grading and encoding experience.",
-    metadata: ["Windows support", "Latest package: v1.0.0", "Installer: 184 MB"],
+    metadata: [
+      "Windows support",
+      `Latest package: ${DOWNLOAD_RELEASES.desktop.version}`,
+      `Installer: ${DOWNLOAD_RELEASES.desktop.sizeLabel}`,
+    ],
     actionLabel: "Download Desktop App",
-    actionHref: "/downloads#desktop",
+    actionHref: "/downloads/desktop",
   },
   {
     id: "mobile",
     title: "Mobile App",
-    status: "Beta",
+    status: DOWNLOAD_RELEASES.mobile.status,
     imageSrc: "/PlatformImage/MobileTemporary.png",
     imageAlt: "Mobile learning access preview",
     note: "Student access for grades, schedules, and recognition updates.",
-    metadata: ["Android beta", "iOS pilot queue", "QR quick access"],
-    qrCodes: [
-      {
-        src: "/PlatformImage/QrForBoth.png",
-        alt: "Android install QR",
-        label: "Android",
-      },
-      {
-        src: "/PlatformImage/QrForBoth.png",
-        alt: "iOS install QR",
-        label: "iOS",
-      },
+    metadata: [
+      "Android support",
+      `Latest package: ${DOWNLOAD_RELEASES.mobile.version}`,
+      `Install size: ${DOWNLOAD_RELEASES.mobile.sizeLabel}`,
     ],
     actionLabel: "Get Mobile App",
-    actionHref: "/downloads#mobile",
+    actionHref: "/downloads/mobile",
   },
 ];
 
 export function getPlatformAccessCards() {
   return platformAccessCards;
 }
-

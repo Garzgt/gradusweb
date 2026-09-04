@@ -1,0 +1,300 @@
+.page {
+	min-height: 100dvh;
+	padding: clamp(1rem, 2.8vw, 2rem);
+	padding-bottom: clamp(2.5rem, 6vw, 4rem);
+	background: linear-gradient(180deg, var(--platform-accent-soft), #f8f9fb 22%);
+	color: var(--text-primary);
+}
+
+.topBar {
+	width: min(var(--max-content-width), 100%);
+	margin: 0 auto;
+}
+
+.backLink {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	font-size: 0.86rem;
+	font-weight: 700;
+	color: var(--platform-accent-dark);
+}
+
+/* ─── Listing header ─── */
+
+.listing {
+	width: min(var(--max-content-width), 100%);
+	margin: 0.9rem auto 0;
+	display: flex;
+	align-items: flex-start;
+	gap: 1.3rem;
+	border-radius: var(--radius-lg);
+	background: #ffffff;
+	border: 1px solid var(--border-default);
+	box-shadow: var(--shadow-card);
+	padding: clamp(1.2rem, 3vw, 2rem);
+}
+
+.appIcon {
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 1.6rem;
+	overflow: hidden;
+	background: var(--platform-icon-bg);
+	box-shadow: 0 10px 26px rgba(20, 22, 30, 0.2);
+	line-height: 0;
+	padding: 0.7rem;
+}
+
+.appIcon img {
+	display: block;
+}
+
+.listingMeta {
+	display: grid;
+	gap: 0.3rem;
+	min-width: 0;
+}
+
+.category {
+	margin: 0;
+	font-size: 0.72rem;
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--platform-accent);
+}
+
+.listingMeta h1 {
+	margin: 0.1rem 0 0;
+	font-family: var(--font-display), Georgia, serif;
+	font-size: clamp(1.5rem, 3.2vw, 2rem);
+	line-height: 1.16;
+	color: var(--platform-accent-dark);
+}
+
+.developer {
+	margin: 0.2rem 0 0;
+	font-size: 0.9rem;
+	font-weight: 700;
+	color: var(--text-secondary);
+}
+
+.badgeRow {
+	margin-top: 0.7rem;
+	display: flex;
+	gap: 0.45rem;
+	flex-wrap: wrap;
+}
+
+.statusBadge {
+	border-radius: 999px;
+	font-size: 0.74rem;
+	font-weight: 700;
+	padding: 0.22rem 0.62rem;
+	border: 1px solid transparent;
+}
+
+.statusAvailable {
+	background: #d4f5ed;
+	color: #106b52;
+	border-color: rgba(16, 107, 82, 0.25);
+}
+
+.statusBeta {
+	background: #f8f9fa;
+	color: var(--text-primary);
+	border-color: #d3d6dc;
+}
+
+.statusSoon {
+	background: #ffe7a3;
+	color: #593f00;
+	border-color: #f3cc64;
+}
+
+.chip {
+	padding: 0.22rem 0.6rem;
+	border-radius: 999px;
+	font-size: 0.74rem;
+	font-weight: 700;
+	background: var(--platform-accent-soft);
+	color: var(--platform-accent-dark);
+}
+
+.installButton {
+	margin-top: 1.1rem;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	border-radius: 999px;
+	background: var(--platform-accent);
+	color: #ffffff;
+	font-size: 0.92rem;
+	font-weight: 800;
+	padding: 0.78rem 1.5rem;
+	transition: background-color 200ms ease, transform 220ms ease, box-shadow 220ms ease;
+}
+
+.installButton:hover,
+.installButton:focus-visible {
+	background: var(--platform-accent-dark);
+	transform: translateY(-2px);
+	box-shadow: 0 14px 26px rgba(0, 0, 0, 0.18);
+}
+
+.installButtonDisabled {
+	margin-top: 1.1rem;
+	display: inline-flex;
+	align-items: center;
+	border-radius: 999px;
+	background: #f1f3f5;
+	color: #7a8394;
+	font-size: 0.9rem;
+	font-weight: 700;
+	padding: 0.78rem 1.5rem;
+	border: 1px dashed #c7cdd6;
+}
+
+/* ─── Screenshots ─── */
+
+.screenshotSection {
+	width: min(var(--max-content-width), 100%);
+	margin: clamp(1.4rem, 3vw, 2rem) auto 0;
+}
+
+.screenshotSection h2 {
+	margin: 0 0 0.7rem;
+	font-family: var(--font-display), Georgia, serif;
+	font-size: 1.15rem;
+	color: var(--text-primary);
+}
+
+.screenshotStrip {
+	display: flex;
+	gap: 0.75rem;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	padding-bottom: 0.3rem;
+}
+
+.screenshotItem {
+	margin: 0;
+	flex: 0 0 auto;
+	scroll-snap-align: start;
+	border-radius: var(--radius-md);
+	overflow: hidden;
+	border: 1px solid var(--border-default);
+	box-shadow: var(--shadow-soft);
+	background: #eceff4;
+}
+
+.screenshotImage {
+	display: block;
+	object-fit: cover;
+}
+
+.screenshotPortrait .screenshotImage {
+	width: 11rem;
+	height: 22rem;
+}
+
+.screenshotLandscape .screenshotImage {
+	width: 19rem;
+	height: 12rem;
+}
+
+/* ─── About / requirements ─── */
+
+.detailGrid {
+	width: min(var(--max-content-width), 100%);
+	margin: clamp(1.4rem, 3vw, 2rem) auto 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 18rem;
+	gap: 1.4rem;
+	align-items: start;
+}
+
+.aboutColumn {
+	border-radius: var(--radius-lg);
+	background: #ffffff;
+	border: 1px solid var(--border-default);
+	box-shadow: var(--shadow-card);
+	padding: clamp(1.1rem, 2.4vw, 1.6rem);
+}
+
+.aboutColumn h2 {
+	margin: 0;
+	font-family: var(--font-display), Georgia, serif;
+	font-size: 1.15rem;
+}
+
+.aboutColumn h3 {
+	margin: 1.2rem 0 0;
+	font-size: 0.98rem;
+}
+
+.aboutColumn p {
+	margin: 0.5rem 0 0;
+	line-height: 1.6;
+	color: var(--text-secondary);
+}
+
+.featureList {
+	margin: 0.6rem 0 0;
+	padding-left: 1.1rem;
+	display: grid;
+	gap: 0.4rem;
+	font-size: 0.9rem;
+	line-height: 1.42;
+}
+
+.requirementsCard {
+	border-radius: var(--radius-lg);
+	background: var(--platform-accent-soft);
+	border: 1px solid var(--border-default);
+	padding: clamp(1rem, 2.4vw, 1.4rem);
+}
+
+.requirementsCard h3 {
+	margin: 0;
+	font-size: 0.92rem;
+	color: var(--platform-accent-dark);
+}
+
+.requirementsCard ul {
+	margin: 0.6rem 0 0;
+	padding-left: 1.05rem;
+	display: grid;
+	gap: 0.4rem;
+	font-size: 0.86rem;
+	line-height: 1.4;
+	color: var(--text-primary);
+}
+
+/* ─── Responsive ─── */
+
+@media (max-width: 719px) {
+	.listing {
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+	}
+
+	.badgeRow {
+		justify-content: center;
+	}
+
+	.detailGrid {
+		grid-template-columns: 1fr;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.installButton,
+	.backLink {
+		transition: none !important;
+	}
+}

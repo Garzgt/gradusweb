@@ -10,12 +10,12 @@
     },
     {
       label: "Download Desktop App",
-      href: "/downloads#desktop",
+      href: "/downloads/desktop",
       variant: "secondary",
     },
     {
       label: "Get Mobile App",
-      href: "/downloads#mobile",
+      href: "/downloads/mobile",
       variant: "outline",
     },
   ],
