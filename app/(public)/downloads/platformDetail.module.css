@@ -1,12 +1,16 @@
 .page {
+	position: relative;
 	min-height: 100dvh;
 	padding: clamp(1rem, 2.8vw, 2rem);
 	padding-bottom: clamp(2.5rem, 6vw, 4rem);
-	background: linear-gradient(180deg, var(--platform-accent-soft), #f8f9fb 22%);
+	background: linear-gradient(180deg, var(--platform-accent-soft), #f8f9fb 26%);
 	color: var(--text-primary);
+	overflow: clip;
 }
 
 .topBar {
+	position: relative;
+	z-index: 1;
 	width: min(var(--max-content-width), 100%);
 	margin: 0 auto;
 }
@@ -18,41 +22,114 @@
 	font-size: 0.86rem;
 	font-weight: 700;
 	color: var(--platform-accent-dark);
+	transition: transform 200ms ease;
 }
 
-/* ─── Listing header ─── */
+.backLink:hover,
+.backLink:focus-visible {
+	transform: translateX(-2px);
+}
 
-.listing {
+/* ─── Hero banner ─── */
+
+.banner {
+	position: relative;
 	width: min(var(--max-content-width), 100%);
 	margin: 0.9rem auto 0;
 	display: flex;
-	align-items: flex-start;
-	gap: 1.3rem;
+	align-items: center;
+	justify-content: center;
+	gap: clamp(2rem, 6vw, 4.5rem);
 	border-radius: var(--radius-lg);
-	background: #ffffff;
-	border: 1px solid var(--border-default);
-	box-shadow: var(--shadow-card);
-	padding: clamp(1.2rem, 3vw, 2rem);
+	padding: clamp(1.5rem, 3.6vw, 2.5rem);
+	background: linear-gradient(135deg, var(--platform-accent), var(--platform-accent-dark) 75%);
+	box-shadow: 0 26px 52px rgba(10, 14, 24, 0.28);
+	color: #ffffff;
+	overflow: hidden;
+}
+
+.bannerGlow {
+	position: absolute;
+	top: -30%;
+	right: -10%;
+	width: 22rem;
+	height: 22rem;
+	border-radius: 50%;
+	background: radial-gradient(circle, var(--platform-accent-bright), transparent 68%);
+	opacity: 0.35;
+	filter: blur(10px);
+	pointer-events: none;
+}
+
+.bannerInfo {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 1.5rem;
+	min-width: 0;
+}
+
+/* Hero preview image — laptop/desktop widths only, hidden on mobile (see
+   responsive block below, matches the .banner column-stack breakpoint plus
+   a wider cutoff since the fixed-width preview needs real horizontal room). */
+.bannerPreview {
+	position: relative;
+	flex: 0 0 auto;
+	border-radius: var(--radius-md);
+	overflow: hidden;
+	border: 1px solid rgba(255, 255, 255, 0.25);
+	box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+}
+
+.bannerPreview img {
+	object-fit: cover;
+}
+
+.bannerPreviewLandscape {
+	width: 20rem;
+	height: 12.4rem;
+}
+
+.bannerPreviewPortrait {
+	width: 8.2rem;
+	height: 14.6rem;
 }
 
 .appIcon {
+	position: relative;
 	flex: 0 0 auto;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: 1.6rem;
+	width: 7.9rem;
+	height: 7.9rem;
+	border-radius: 1.7rem;
 	overflow: hidden;
 	background: var(--platform-icon-bg);
-	box-shadow: 0 10px 26px rgba(20, 22, 30, 0.2);
-	line-height: 0;
+	box-shadow: 0 14px 30px rgba(0, 0, 0, 0.3), 0 0 0 4px rgba(255, 255, 255, 0.14);
+	transition: width 220ms ease, height 220ms ease;
+}
+
+.appIconImage {
+	object-fit: contain;
+	box-sizing: border-box;
 	padding: 0.7rem;
 }
 
-.appIcon img {
-	display: block;
+/* Matches the .bannerPreview height per orientation, but only once the
+   preview itself is visible (see the >=1024px block below) — otherwise the
+   icon stays its compact default size on mobile/tablet. */
+@media (min-width: 1024px) {
+	.appIconLandscape {
+		width: 12.4rem;
+		height: 12.4rem;
+	}
+
+	.appIconPortrait {
+		width: 14.6rem;
+		height: 14.6rem;
+	}
 }
 
 .listingMeta {
+	position: relative;
 	display: grid;
 	gap: 0.3rem;
 	min-width: 0;
@@ -64,26 +141,26 @@
 	font-weight: 800;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
-	color: var(--platform-accent);
+	color: var(--platform-accent-bright);
 }
 
 .listingMeta h1 {
 	margin: 0.1rem 0 0;
 	font-family: var(--font-display), Georgia, serif;
-	font-size: clamp(1.5rem, 3.2vw, 2rem);
+	font-size: clamp(1.5rem, 3.2vw, 2.1rem);
 	line-height: 1.16;
-	color: var(--platform-accent-dark);
+	color: #ffffff;
 }
 
 .developer {
 	margin: 0.2rem 0 0;
 	font-size: 0.9rem;
 	font-weight: 700;
-	color: var(--text-secondary);
+	color: rgba(255, 255, 255, 0.82);
 }
 
 .badgeRow {
-	margin-top: 0.7rem;
+	margin-top: 0.8rem;
 	display: flex;
 	gap: 0.45rem;
 	flex-wrap: wrap;
@@ -104,7 +181,7 @@
 }
 
 .statusBeta {
-	background: #f8f9fa;
+	background: rgba(255, 255, 255, 0.92);
 	color: var(--text-primary);
 	border-color: #d3d6dc;
 }
@@ -120,47 +197,54 @@
 	border-radius: 999px;
 	font-size: 0.74rem;
 	font-weight: 700;
-	background: var(--platform-accent-soft);
-	color: var(--platform-accent-dark);
+	background: rgba(255, 255, 255, 0.16);
+	color: #ffffff;
+	border: 1px solid rgba(255, 255, 255, 0.28);
 }
 
 .installButton {
-	margin-top: 1.1rem;
+	margin-top: 1.2rem;
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 0.4rem;
+	min-width: 15rem;
 	border-radius: 999px;
-	background: var(--platform-accent);
-	color: #ffffff;
+	background: #ffffff;
+	color: var(--platform-accent-dark);
 	font-size: 0.92rem;
 	font-weight: 800;
 	padding: 0.78rem 1.5rem;
-	transition: background-color 200ms ease, transform 220ms ease, box-shadow 220ms ease;
+	box-shadow: 0 12px 24px rgba(0, 0, 0, 0.22);
+	transition: transform 220ms ease, box-shadow 220ms ease;
 }
 
 .installButton:hover,
 .installButton:focus-visible {
-	background: var(--platform-accent-dark);
 	transform: translateY(-2px);
-	box-shadow: 0 14px 26px rgba(0, 0, 0, 0.18);
+	box-shadow: 0 16px 30px rgba(0, 0, 0, 0.28);
 }
 
 .installButtonDisabled {
-	margin-top: 1.1rem;
+	margin-top: 1.2rem;
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
+	min-width: 15rem;
 	border-radius: 999px;
-	background: #f1f3f5;
-	color: #7a8394;
+	background: rgba(255, 255, 255, 0.1);
+	color: rgba(255, 255, 255, 0.75);
 	font-size: 0.9rem;
 	font-weight: 700;
 	padding: 0.78rem 1.5rem;
-	border: 1px dashed #c7cdd6;
+	border: 1px dashed rgba(255, 255, 255, 0.4);
 }
 
 /* ─── Screenshots ─── */
 
 .screenshotSection {
+	position: relative;
+	z-index: 1;
 	width: min(var(--max-content-width), 100%);
 	margin: clamp(1.4rem, 3vw, 2rem) auto 0;
 }
@@ -180,10 +264,23 @@
 	padding-bottom: 0.3rem;
 }
 
-.screenshotItem {
-	margin: 0;
+.screenshotButton {
 	flex: 0 0 auto;
 	scroll-snap-align: start;
+	border: none;
+	background: none;
+	padding: 0;
+	cursor: zoom-in;
+	transition: transform 200ms ease;
+}
+
+.screenshotButton:hover,
+.screenshotButton:focus-visible {
+	transform: translateY(-3px);
+}
+
+.screenshotItem {
+	margin: 0;
 	border-radius: var(--radius-md);
 	overflow: hidden;
 	border: 1px solid var(--border-default);
@@ -194,6 +291,130 @@
 .screenshotImage {
 	display: block;
 	object-fit: cover;
+}
+
+/* ─── Screenshot lightbox ─── */
+
+.lightbox {
+	position: fixed;
+	inset: 0;
+	z-index: 9999;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.8rem;
+	background: rgba(10, 12, 18, 0.92);
+	padding: clamp(1rem, 4vw, 3rem);
+	padding-top: calc(clamp(1rem, 4vw, 3rem) + env(safe-area-inset-top, 0px));
+	padding-bottom: calc(clamp(1rem, 4vw, 3rem) + env(safe-area-inset-bottom, 0px));
+	animation: platformDetailFadeIn 180ms ease both;
+	touch-action: none;
+	overscroll-behavior: contain;
+}
+
+.lightboxImageWrap {
+	position: relative;
+	width: min(96vw, 96rem);
+	height: min(82vh, 64rem);
+	flex: 1 1 auto;
+	touch-action: none;
+}
+
+.lightboxImage {
+	object-fit: contain;
+}
+
+.lightboxClose {
+	position: absolute;
+	top: calc(clamp(0.8rem, 2vw, 1.6rem) + env(safe-area-inset-top, 0px));
+	right: calc(clamp(0.8rem, 2vw, 1.6rem) + env(safe-area-inset-right, 0px));
+	z-index: 2;
+	width: 3rem;
+	height: 3rem;
+	border-radius: 50%;
+	border: none;
+	background: rgba(255, 255, 255, 0.2);
+	color: #ffffff;
+	font-size: 1.7rem;
+	line-height: 1;
+	cursor: pointer;
+	transition: background-color 200ms ease;
+}
+
+.lightboxClose:hover,
+.lightboxClose:focus-visible {
+	background: rgba(255, 255, 255, 0.32);
+}
+
+.lightboxNav {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 2;
+	width: 3rem;
+	height: 3rem;
+	border-radius: 50%;
+	border: none;
+	background: rgba(255, 255, 255, 0.2);
+	color: #ffffff;
+	font-size: 1.8rem;
+	line-height: 1;
+	cursor: pointer;
+	transition: background-color 200ms ease;
+}
+
+.lightboxNav:hover,
+.lightboxNav:focus-visible {
+	background: rgba(255, 255, 255, 0.32);
+}
+
+.lightboxNavPrev {
+	left: clamp(0.6rem, 3vw, 2rem);
+}
+
+.lightboxNavNext {
+	right: clamp(0.6rem, 3vw, 2rem);
+}
+
+.lightboxCaption {
+	position: relative;
+	margin: 0;
+	font-size: 0.82rem;
+	font-weight: 600;
+	color: rgba(255, 255, 255, 0.85);
+	text-align: center;
+	max-width: 88vw;
+}
+
+.lightboxCloseBar {
+	position: relative;
+	display: none;
+	width: min(92vw, 22rem);
+	border-radius: 999px;
+	border: 1px solid rgba(255, 255, 255, 0.3);
+	background: rgba(255, 255, 255, 0.14);
+	color: #ffffff;
+	font-size: 0.92rem;
+	font-weight: 800;
+	padding: 0.85rem 1.2rem;
+	cursor: pointer;
+}
+
+@media (max-width: 719px) {
+	.lightboxCloseBar {
+		display: block;
+	}
+}
+
+@keyframes platformDetailFadeIn {
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
+	}
 }
 
 .screenshotPortrait .screenshotImage {
@@ -209,6 +430,8 @@
 /* ─── About / requirements ─── */
 
 .detailGrid {
+	position: relative;
+	z-index: 1;
 	width: min(var(--max-content-width), 100%);
 	margin: clamp(1.4rem, 3vw, 2rem) auto 0;
 	display: grid;
@@ -243,12 +466,46 @@
 }
 
 .featureList {
-	margin: 0.6rem 0 0;
-	padding-left: 1.1rem;
+	margin: 0.7rem 0 0;
+	padding: 0;
+	list-style: none;
 	display: grid;
-	gap: 0.4rem;
+	gap: 0.55rem;
+}
+
+.featureList li {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
 	font-size: 0.9rem;
-	line-height: 1.42;
+	line-height: 1.35;
+}
+
+.checkIcon {
+	flex: 0 0 auto;
+	color: var(--platform-accent);
+}
+
+.secondaryInstall {
+	margin-top: 1.4rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	min-width: 13rem;
+	border-radius: 999px;
+	background: var(--platform-accent);
+	color: #ffffff;
+	font-size: 0.86rem;
+	font-weight: 800;
+	padding: 0.68rem 1.3rem;
+	transition: background-color 200ms ease, transform 220ms ease;
+}
+
+.secondaryInstall:hover,
+.secondaryInstall:focus-visible {
+	background: var(--platform-accent-dark);
+	transform: translateY(-2px);
 }
 
 .requirementsCard {
@@ -264,26 +521,114 @@
 	color: var(--platform-accent-dark);
 }
 
+.requirementsHint {
+	margin: 0.3rem 0 0;
+	font-size: 0.78rem;
+	color: var(--text-secondary);
+}
+
 .requirementsCard ul {
-	margin: 0.6rem 0 0;
-	padding-left: 1.05rem;
+	margin: 0.85rem 0 0;
+	padding: 0;
+	list-style: none;
 	display: grid;
-	gap: 0.4rem;
-	font-size: 0.86rem;
-	line-height: 1.4;
+	gap: 0.85rem;
+}
+
+.requirementsCard li {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.6rem;
+}
+
+.requirementsCard li > div {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	min-width: 0;
+}
+
+.requirementsCard li strong {
+	font-size: 0.85rem;
+	font-weight: 800;
 	color: var(--text-primary);
+}
+
+.requirementsCard li span {
+	font-size: 0.79rem;
+	line-height: 1.4;
+	color: var(--text-secondary);
+}
+
+.requirementIcon {
+	flex: 0 0 auto;
+	margin-top: 0.15rem;
+	color: var(--platform-accent-dark);
+}
+
+/* ─── Cross-link footer ─── */
+
+.crossLink {
+	position: relative;
+	z-index: 1;
+	width: min(var(--max-content-width), 100%);
+	margin: clamp(1.2rem, 3vw, 1.8rem) auto 0;
+	border-radius: var(--radius-lg);
+	border: 1px dashed var(--border-default);
+	padding: 1rem 1.3rem;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.8rem;
+	flex-wrap: wrap;
+	background: #ffffff;
+}
+
+.crossLink p {
+	margin: 0;
+	font-size: 0.92rem;
+	font-weight: 700;
+	color: var(--text-primary);
+}
+
+.crossLink a {
+	font-size: 0.88rem;
+	font-weight: 800;
+	color: var(--platform-accent-dark);
 }
 
 /* ─── Responsive ─── */
 
+/* Laptop/desktop only — hidden on tablet and phone widths. */
+@media (max-width: 1023px) {
+	.bannerPreview {
+		display: none;
+	}
+}
+
 @media (max-width: 719px) {
-	.listing {
+	.banner {
 		flex-direction: column;
 		align-items: center;
 		text-align: center;
 	}
 
+	.listingMeta {
+		width: 100%;
+	}
+
 	.badgeRow {
+		justify-content: center;
+	}
+
+	.installButton,
+	.installButtonDisabled {
+		width: 100%;
+		justify-content: center;
+	}
+
+	.secondaryInstall {
+		width: 100%;
 		justify-content: center;
 	}
 
@@ -294,7 +639,16 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.installButton,
-	.backLink {
+	.secondaryInstall,
+	.backLink,
+	.screenshotButton,
+	.lightboxClose,
+	.lightboxNav,
+	.appIcon {
 		transition: none !important;
+	}
+
+	.lightbox {
+		animation: none !important;
 	}
 }

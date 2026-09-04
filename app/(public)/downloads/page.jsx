@@ -27,6 +27,11 @@ export default function Page() {
 
   return (
     <main className={styles.page}>
+      <div aria-hidden="true" className={styles.ambientLayer}>
+        <span className={`${styles.orb} ${styles.orbOne} gradus-float`} />
+        <span className={`${styles.orb} ${styles.orbTwo} gradus-float`} />
+      </div>
+
       <section aria-labelledby="downloads-title" className={styles.hero}>
         <p className={`${styles.kicker} gradus-reveal`}>GRADUS Platform Releases</p>
         <h1 className="gradus-reveal" id="downloads-title" style={{ "--gradus-delay": "80ms" }}>
@@ -57,12 +62,15 @@ export default function Page() {
               "--gradus-index": index,
               "--platform-accent": card.theme.accent,
               "--platform-accent-dark": card.theme.accentDark,
+              "--platform-accent-bright": card.theme.accentBright,
               "--platform-accent-soft": card.theme.accentSoft,
               "--platform-icon-bg": card.theme.iconBg,
             }}
           >
+            <div className={styles.appTileGlow} />
+
             <span className={styles.appTileIcon}>
-              <Image alt={card.logoAlt} height={72} src={card.logoSrc} width={72} />
+              <Image alt={card.logoAlt} height={76} src={card.logoSrc} width={76} />
             </span>
 
             <span className={styles.appTileBody}>
@@ -74,14 +82,34 @@ export default function Page() {
               </span>
               <span className={styles.appTileDeveloper}>{card.developer}</span>
               <span className={styles.appTileTagline}>{card.tagline}</span>
+
+              <span className={styles.appTileFeatures}>
+                {card.features.slice(0, 2).map((feature) => (
+                  <span key={feature}>{feature}</span>
+                ))}
+              </span>
+
               <span className={styles.appTileMeta}>
                 {card.version ? <span>{card.version}</span> : null}
                 {card.sizeLabel ? <span>{card.sizeLabel}</span> : null}
               </span>
             </span>
 
-            <span aria-hidden="true" className={styles.appTileArrow}>
-              →
+            <span className={styles.appTilePreview}>
+              <Image
+                alt=""
+                aria-hidden="true"
+                height={168}
+                src={card.screenshots[0].src}
+                width={96}
+              />
+            </span>
+
+            <span className={styles.appTileCta}>
+              View listing
+              <span aria-hidden="true" className={styles.appTileArrow}>
+                →
+              </span>
             </span>
           </Link>
         ))}

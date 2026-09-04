@@ -1,4 +1,5 @@
 .page {
+	position: relative;
 	min-height: 100dvh;
 	padding: clamp(1rem, 2.8vw, 2rem);
 	padding-bottom: clamp(2.5rem, 6vw, 4rem);
@@ -7,11 +8,48 @@
 		radial-gradient(circle at 88% 84%, rgba(128, 0, 0, 0.2), transparent 45%),
 		linear-gradient(165deg, #f8f9fb, #f1f4f8);
 	color: var(--text-primary);
+	overflow: clip;
+}
+
+.ambientLayer {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+	z-index: 0;
+}
+
+.orb {
+	position: absolute;
+	border-radius: 50%;
+	filter: blur(60px);
+	opacity: 0.5;
+}
+
+.orbOne {
+	width: 22rem;
+	height: 22rem;
+	top: -6rem;
+	left: -6rem;
+	background: radial-gradient(circle, rgba(42, 122, 182, 0.35), transparent 70%);
+	animation-duration: 9s;
+}
+
+.orbTwo {
+	width: 26rem;
+	height: 26rem;
+	bottom: -8rem;
+	right: -8rem;
+	background: radial-gradient(circle, rgba(26, 60, 94, 0.3), transparent 70%);
+	animation-duration: 11s;
+	animation-delay: 1.5s;
 }
 
 /* ─── Hero ─── */
 
 .hero {
+	position: relative;
+	z-index: 1;
 	width: min(52rem, 100%);
 	margin: 0 auto;
 	border-radius: var(--radius-lg);
@@ -75,53 +113,77 @@
 /* ─── App tiles (Play Store style listing rows) ─── */
 
 .appGrid {
+	position: relative;
+	z-index: 1;
 	width: min(52rem, 100%);
 	margin: clamp(1.6rem, 4vw, 2.4rem) auto 0;
 	display: grid;
-	gap: 1rem;
+	gap: 1.1rem;
 }
 
 .appTile {
+	position: relative;
 	display: grid;
-	grid-template-columns: auto 1fr auto;
+	grid-template-columns: auto 1fr auto auto;
 	align-items: center;
-	gap: 1.1rem;
+	gap: 1.2rem;
 	border: 1px solid var(--border-default);
 	border-radius: var(--radius-lg);
-	background: #ffffff;
+	background:
+		linear-gradient(135deg, var(--platform-accent-soft), transparent 55%),
+		#ffffff;
 	box-shadow: var(--shadow-card);
-	padding: 1.1rem 1.3rem;
+	padding: 1.3rem 1.5rem;
 	color: var(--text-primary);
+	overflow: hidden;
 	transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.appTileGlow {
+	position: absolute;
+	top: 50%;
+	left: 4rem;
+	width: 14rem;
+	height: 14rem;
+	transform: translateY(-50%);
+	border-radius: 50%;
+	background: radial-gradient(circle, var(--platform-accent-bright, var(--platform-accent)), transparent 68%);
+	opacity: 0;
+	filter: blur(30px);
+	transition: opacity 260ms ease;
+	pointer-events: none;
 }
 
 .appTile:hover,
 .appTile:focus-visible {
-	transform: translateY(-3px);
+	transform: translateY(-4px);
 	border-color: var(--platform-accent);
-	box-shadow: 0 18px 34px rgba(20, 22, 30, 0.14);
+	box-shadow: 0 20px 40px rgba(20, 22, 30, 0.16);
+}
+
+.appTile:hover .appTileGlow,
+.appTile:focus-visible .appTileGlow {
+	opacity: 0.16;
 }
 
 .appTileIcon {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 1.35rem;
+	border-radius: 1.4rem;
 	overflow: hidden;
 	background: var(--platform-icon-bg);
-	box-shadow: 0 6px 16px rgba(20, 22, 30, 0.16);
+	box-shadow: 0 10px 22px rgba(20, 22, 30, 0.2);
 	line-height: 0;
-	padding: 0.5rem;
-}
-
-.appTileIcon img {
-	display: block;
+	padding: 0.55rem;
 }
 
 .appTileBody {
 	display: grid;
-	gap: 0.22rem;
+	gap: 0.28rem;
 	min-width: 0;
+	position: relative;
 }
 
 .appTileHeader {
@@ -132,7 +194,7 @@
 }
 
 .appTileHeader strong {
-	font-size: 1.08rem;
+	font-size: 1.15rem;
 	font-family: var(--font-display), Georgia, serif;
 	color: var(--platform-accent-dark);
 }
@@ -144,14 +206,32 @@
 }
 
 .appTileTagline {
-	font-size: 0.88rem;
+	font-size: 0.9rem;
+	color: var(--text-primary);
+	font-weight: 600;
+}
+
+.appTileFeatures {
+	display: flex;
+	gap: 0.4rem;
+	flex-wrap: wrap;
+	margin-top: 0.15rem;
+}
+
+.appTileFeatures span {
+	font-size: 0.72rem;
+	font-weight: 600;
+	padding: 0.16rem 0.55rem;
+	border-radius: 999px;
+	background: #f1f3f5;
 	color: var(--text-secondary);
+	border: 1px solid var(--border-default);
 }
 
 .appTileMeta {
 	display: flex;
 	gap: 0.5rem;
-	margin-top: 0.15rem;
+	margin-top: 0.25rem;
 }
 
 .appTileMeta span {
@@ -163,9 +243,37 @@
 	color: var(--platform-accent-dark);
 }
 
-.appTileArrow {
-	font-size: 1.2rem;
+.appTilePreview {
+	position: relative;
+	flex: 0 0 auto;
+	width: 4.6rem;
+	height: 8.2rem;
+	border-radius: 0.85rem;
+	overflow: hidden;
+	border: 1px solid var(--border-default);
+	box-shadow: var(--shadow-soft);
+	background: var(--platform-accent-soft);
+}
+
+.appTilePreview img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.appTileCta {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 0.3rem;
+	font-size: 0.82rem;
+	font-weight: 800;
 	color: var(--platform-accent);
+	white-space: nowrap;
+}
+
+.appTileArrow {
+	font-size: 1.15rem;
 	transition: transform 220ms ease;
 }
 
@@ -201,12 +309,13 @@
 	border-color: #f3cc64;
 }
 
-@media (max-width: 559px) {
+@media (max-width: 719px) {
 	.appTile {
 		grid-template-columns: auto 1fr;
 	}
 
-	.appTileArrow {
+	.appTilePreview,
+	.appTileCta {
 		display: none;
 	}
 }
@@ -214,7 +323,12 @@
 @media (prefers-reduced-motion: reduce) {
 	.appTile,
 	.appTileArrow,
+	.appTileGlow,
 	.heroActionPrimary {
 		transition: none !important;
+	}
+
+	.orb {
+		animation: none !important;
 	}
 }

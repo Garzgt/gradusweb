@@ -51,6 +51,8 @@ const downloadCards = [
     developer: "GRADUS Capstone Team",
     category: "Education · Windows App",
     screenshotOrientation: "landscape",
+    // Shown only in the hero banner on laptop/desktop widths (hidden on mobile).
+    bannerPreview: { src: "/PlatformImage/desktop/screenshot-7.png", alt: "Teacher login screen" },
     tagline: "Grading and encoding, built for teachers.",
     description:
       "Install on your Windows PC for the full grading workflow: gradebook computation, attendance, and classlist import in one desktop app.",
@@ -61,16 +63,18 @@ const downloadCards = [
       "Signs in with your GRADUS teacher account",
     ],
     requirements: [
-      "Windows 10 or later (64-bit)",
-      "~200 MB free disk space",
-      "Internet connection for login & sync",
+      { label: "Operating System", detail: "Windows 10 or later, 64-bit" },
+      { label: "Storage", detail: "~400 MB free disk space" },
+      { label: "Memory", detail: "4 GB RAM recommended" },
+      { label: "Network", detail: "Internet connection required for login and grade sync" },
     ],
-    heroImageSrc: "/PlatformImage/DesktopTemporary.png",
-    heroImageAlt: "Desktop app grading and encoding preview",
     screenshots: [
-      { src: "/PlatformImage/DesktopTemporary.png", alt: "Desktop app — gradebook" },
-      { src: "/PlatformImage/DesktopTemporary.png", alt: "Desktop app — attendance" },
-      { src: "/PlatformImage/DesktopTemporary.png", alt: "Desktop app — class roster" },
+      { src: "/PlatformImage/desktop/screenshot-1.png", alt: "Teacher dashboard — class overview and term summary" },
+      { src: "/PlatformImage/desktop/screenshot-2.png", alt: "Official class roster" },
+      { src: "/PlatformImage/desktop/screenshot-3.png", alt: "Gradebook — component weight settings" },
+      { src: "/PlatformImage/desktop/screenshot-4.png", alt: "Attendance encoder, per meeting" },
+      { src: "/PlatformImage/desktop/screenshot-5.png", alt: "Gradebook — quiz, activity, and exam scores" },
+      { src: "/PlatformImage/desktop/screenshot-6.png", alt: "Submission Center — grade sheet export" },
     ],
     // iconBg backs the transparent icon.png with Mobile's real navy (#1a3c5e)
     // so both platform icons read as a matched set instead of one navy tile
@@ -93,6 +97,8 @@ const downloadCards = [
     developer: "GRADUS Capstone Team",
     category: "Education · Android App",
     screenshotOrientation: "portrait",
+    // Shown only in the hero banner on laptop/desktop widths (hidden on mobile).
+    bannerPreview: { src: "/PlatformImage/mobile/screenshot-7.png", alt: "Sign-in screen" },
     tagline: "Grades, advising, and recognition in your pocket.",
     description:
       "Track grades and GWA in real time, build your advising plan, check enrollment status, and follow recognition rankings — all from your phone.",
@@ -103,16 +109,18 @@ const downloadCards = [
       "Push notifications for posted grades",
     ],
     requirements: [
-      "Android smartphone (recent OS version)",
-      "~100 MB free storage",
-      "Internet connection for login & sync",
+      { label: "Operating System", detail: "Android 7 to 16" },
+      { label: "Storage", detail: "~100 MB free storage" },
+      { label: "Permissions", detail: "Notifications" },
+      { label: "Network", detail: "Internet connection required for login and to load grades" },
     ],
-    heroImageSrc: "/PlatformImage/MobileTemporary.png",
-    heroImageAlt: "Mobile app grades and recognition preview",
     screenshots: [
-      { src: "/PlatformImage/MobileTemporary.png", alt: "Mobile app — grades" },
-      { src: "/PlatformImage/MobileTemporary.png", alt: "Mobile app — advising plan" },
-      { src: "/PlatformImage/MobileTemporary.png", alt: "Mobile app — recognition" },
+      { src: "/PlatformImage/mobile/screenshot-1.png", alt: "Student home — GWA and active term overview" },
+      { src: "/PlatformImage/mobile/screenshot-2.png", alt: "My Schedule — weekly class timetable" },
+      { src: "/PlatformImage/mobile/screenshot-3.png", alt: "My Grades — GWA and subject grade cards" },
+      { src: "/PlatformImage/mobile/screenshot-4.png", alt: "Build Plan — advising subject selection" },
+      { src: "/PlatformImage/mobile/screenshot-5.png", alt: "Student profile" },
+      { src: "/PlatformImage/mobile/screenshot-6.png", alt: "Subject grade detail breakdown" },
     ],
     // iconBg is moot here — Mobile's icon.png already has this navy baked in
     // (opaque, no transparency) — kept identical to Desktop's for a shared data model.
