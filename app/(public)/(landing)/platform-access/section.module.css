@@ -47,8 +47,15 @@
 	box-shadow: var(--shadow-card);
 	display: flex;
 	flex-direction: column;
-	transition: none;
+	transition: transform 240ms ease, box-shadow 240ms ease, border-color 240ms ease;
 	min-height: 100%;
+}
+
+.card:hover,
+.card:focus-within {
+	transform: translateY(-5px);
+	border-color: rgba(128, 0, 0, 0.28);
+	box-shadow: 0 20px 38px rgba(20, 22, 30, 0.14);
 }
 
 .cardMedia {
@@ -60,7 +67,17 @@
 
 .cardMediaImage {
 	object-fit: cover;
-	transition: none;
+	object-position: center;
+	transition: transform 420ms ease;
+}
+
+.cardMediaImageContain {
+	object-fit: contain;
+}
+
+.card:hover .cardMediaImage,
+.card:focus-within .cardMediaImage {
+	transform: scale(1.05);
 }
 
 .card header {
@@ -94,9 +111,9 @@
 }
 
 .statusAvailable {
-	background: #fff0cc;
-	color: var(--brand-primary);
-	border-color: rgba(128, 0, 0, 0.25);
+	background: #d4f5ed;
+	color: #106b52;
+	border-color: rgba(16, 107, 82, 0.25);
 }
 
 .statusBeta {

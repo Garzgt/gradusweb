@@ -34,10 +34,10 @@ export default function PlatformAccessSection() {
         <div className={`${styles.grid} gradus-stagger-swing`} style={{ "--gradus-stagger-step": "110ms" }}>
           {cards.map((card, index) => (
             <article className={styles.card} key={card.id} style={{ "--gradus-index": index }}>
-              <div className={styles.cardMedia}>
+              <div className={styles.cardMedia} style={card.imageBg ? { background: card.imageBg } : undefined}>
                 <Image
                   alt={card.imageAlt}
-                  className={styles.cardMediaImage}
+                  className={`${styles.cardMediaImage} ${card.imageFit === "contain" ? styles.cardMediaImageContain : ""}`}
                   fill
                   sizes="(max-width: 780px) 100vw, 32vw"
                   src={card.imageSrc}
