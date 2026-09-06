@@ -35,7 +35,7 @@ export default function StudentAccountList({ initialStudents, programs = [] }) {
   const [students, setStudents] = useState(initialStudents);
   const [toast, setToast] = useState(null);
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState({ program: "", year_level: "", account: "all" });
+  const [filters, setFilters] = useState({ program: "", year_level: "", status: "" });
   const [page, setPage] = useState(1);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [pending, setPending] = useState(null);
@@ -55,10 +55,11 @@ export default function StudentAccountList({ initialStudents, programs = [] }) {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return students.filter((s) => {
+      if (!s.user_id) return false; // only registered accounts appear on this page
       if (filters.program && s.program_code !== filters.program) return false;
       if (filters.year_level && s.current_year_level !== Number(filters.year_level)) return false;
-      if (filters.account === "linked" && !s.user_id) return false;
-      if (filters.account === "no_account" && s.user_id) return false;
+      if (filters.status === "active" && !s.is_active) return false;
+      if (filters.status === "inactive" && s.is_active) return false;
       if (q) {
         const fullName = `${s.first_name} ${s.middle_name ?? ""} ${s.last_name}`.toLowerCase();
         const studNo = (s.student_number ?? "").toLowerCase();
@@ -130,7 +131,7 @@ export default function StudentAccountList({ initialStudents, programs = [] }) {
         <div className={styles.pageHeaderLeft}>
           <span className={styles.pageEyebrow}>User Management</span>
           <h1 className={styles.pageTitle}>Student Accounts</h1>
-          <p className={styles.pageSubtitle}>View all student records. Students register by signing in with their PSU Google account.</p>
+          <p className={styles.pageSubtitle}>Shows only students who have registered by signing in with their PSU Google account.</p>
           <div className={styles.metaRow}>
             <span className={styles.metaPill}>{students.length} total</span>
             <span className={styles.metaPill}>{linkedCount} registered</span>
@@ -148,11 +149,11 @@ export default function StudentAccountList({ initialStudents, programs = [] }) {
             {search && <button className={styles.filterSearchClear} onClick={() => setSearch("")} aria-label="Clear search"><ClearIcon /></button>}
           </div>
 
-          <div className={`${styles.filterSelectWrap} ${filters.account !== "all" ? styles.filterSelectActive : ""}`}>
-            <select className={styles.filterSelect} value={filters.account} onChange={(e) => { setFilters((f) => ({ ...f, account: e.target.value })); setPage(1); }} aria-label="Filter by account status">
-              <option value="all">Account</option>
-              <option value="linked">Registered</option>
-              <option value="no_account">Not Yet</option>
+          <div className={`${styles.filterSelectWrap} ${filters.status !== "" ? styles.filterSelectActive : ""}`}>
+            <select className={styles.filterSelect} value={filters.status} onChange={(e) => { setFilters((f) => ({ ...f, status: e.target.value })); setPage(1); }} aria-label="Filter by status">
+              <option value="">Status</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
             </select>
             <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
           </div>
@@ -184,8 +185,8 @@ export default function StudentAccountList({ initialStudents, programs = [] }) {
       {filtered.length === 0 ? (
         <div className={styles.emptyState}>
           <span className={styles.emptyIcon}><UserIcon /></span>
-          <h2 className={styles.emptyTitle}>{students.length === 0 ? "No students yet" : "No students match your filters"}</h2>
-          <p className={styles.emptyBody}>{students.length === 0 ? "Students will appear here once they sign in or are imported via classlist." : "Try adjusting your filters."}</p>
+          <h2 className={styles.emptyTitle}>{linkedCount === 0 ? "No registered students yet" : "No students match your filters"}</h2>
+          <p className={styles.emptyBody}>{linkedCount === 0 ? "Students will appear here once they sign in with their PSU Google account." : "Try adjusting your filters."}</p>
         </div>
       ) : (
         <div className={styles.tableCard}>
