@@ -71,6 +71,8 @@ export default function StudentAccountList({ initialStudents, programs = [] }) {
   }, [students, filters, search]);
 
   const linkedCount = students.filter((s) => s.user_id).length;
+  const activeCount = students.filter((s) => s.user_id && s.is_active).length;
+  const inactiveCount = students.filter((s) => s.user_id && !s.is_active).length;
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const effectivePage = Math.min(page, totalPages);
   const paged = filtered.slice((effectivePage - 1) * PAGE_SIZE, effectivePage * PAGE_SIZE);
@@ -133,9 +135,9 @@ export default function StudentAccountList({ initialStudents, programs = [] }) {
           <h1 className={styles.pageTitle}>Student Accounts</h1>
           <p className={styles.pageSubtitle}>Shows only students who have registered by signing in with their PSU Google account.</p>
           <div className={styles.metaRow}>
-            <span className={styles.metaPill}>{students.length} total</span>
-            <span className={styles.metaPill}>{linkedCount} registered</span>
-            <span className={styles.metaPill}>{students.length - linkedCount} not yet registered</span>
+            <span className={styles.metaPill}>{linkedCount} total</span>
+            <span className={styles.metaPill}>{activeCount} active</span>
+            <span className={styles.metaPill}>{inactiveCount} inactive</span>
           </div>
         </div>
       </section>
