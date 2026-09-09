@@ -73,6 +73,113 @@ How to use it:
 
 (Move finished items here with a one-line note. Newest on top.)
 
+- Preferred rooms now honored at placement time, not fought for afterwards
+  (2026-09-09). Reported as "SOCSCI 313's preferred room is SCI LAB but one of
+  its two split sessions is in RM 103". Investigation found NO engine bug in
+  the two individual misses — both were genuine capacity walls, each confirmed
+  by exhaustively enumerating the blocker's legal alternatives against the live
+  DB: (a) the first blocker, MULTI 213/BSIT 2-A, is `split_lec_lab` whose only
+  qualified teacher is Faith Sitchon (the staffing gap already noted below),
+  who sits at exactly `max_teaching_days` 5 — its lab row's sole in-hours
+  in-cap slot is where it already was, which forced the lecture row onto the
+  same day, illegal for a split pattern; (b) the second blocker, IPT 313/BSIT
+  3-A, had exactly ONE legal in-hours slot once the section's Weekly Class Days
+  cap (BSIT Yr3 = 5, section already at 5 days), the split different-days rule
+  and the teacher's configured availability were all applied — again precisely
+  where it already sat. `runRoomPreferenceRescue` declined correctly both times.
+  The real gap was architectural, and is what got fixed: three changes, all
+  config-driven off `teacher_subject_assignments.preferred_venue_id`, nothing
+  named in code. (1) venueMapper.js `reservedLast()` inside `findFirstFreeVenue`
+  — a venue that is anyone's preferred room sorts to the BACK of every candidate
+  pool for subjects that don't prefer it (same shape as the existing
+  `splitLibraryLast`); the flag rides on the venue object as
+  `is_reserved_by_preference`, set in engine.js's `loadContext`, so all 9
+  `findAvailableVenue*` call sites stayed untouched. (2) patternResolver.js
+  `prioritizeSlotsByPreferredVenue()`, applied inside `prioritizeSlotsBySectionGap`
+  (the one function all 11 slot-ordering paths funnel through) with the venue ids
+  threaded in via `buildSubjectSlotOptions` — the day/time slot used to be chosen
+  blind and the preference only consulted afterwards by
+  `findAvailableVenueWithPreference`, so the room was usually already gone; now
+  slots where the preferred room is genuinely free are tried first. This is the
+  change that did the heavy lifting. (3) `runRoomPreferenceRescue` no longer
+  bails when the preferred room has no blocker — tiers that run after it can
+  relocate a preferring entry to a slot where its room is free, so it now just
+  moves in (verified against the full projected set, not blueprints alone).
+  Both (1) and (2) are pure reorderings of already-valid candidates — nothing is
+  ever filtered out, so neither can make a session unplaceable. Also added a
+  PREFERRED ROOM SATISFACTION section to the diagnostic report (honored/total
+  plus, for each miss, which class was holding the room) — previously an unmet
+  preference was invisible unless you eyeballed the schedule, which is how this
+  was found in the first place. Measured across three live runs, sem1: preferred
+  rooms 3/4 -> 3/4 (miss moved) -> **4/4**; SCI LAB occupants 25 -> 21 and
+  non-preferring occupants that had an alternative room available 7 -> 4;
+  runtime 18.3s -> 16.2s. Final run independently verified against the live DB
+  (not the report's own numbers): 374 entries, 0 conflicts across
+  teacher/venue/section, 36/36 sections, 0 `max_sections` violations across all
+  31 caps, 0 `max_teaching_days` violations across all 55 active teachers.
+  Known trade-off, accepted: honoring a room can push a class later in the day —
+  BSIT 3-B's second SOCSCI 313 session moved 11:30 -> 16:00, the only slot all
+  week where the room, teacher and section were simultaneously free.
+  Second semester also regenerated and independently verified clean on this
+  code (329 entries, 0 conflicts, 40/40 sections, 0 violations across all 44
+  `max_sections` caps and all 55 teachers' `max_teaching_days`). Sem2 has zero
+  preferred rooms configured, which doubled as proof the three changes go fully
+  dormant when none is set: the PREFERRED ROOM SATISFACTION section correctly
+  does not render at all, and both reorderings early-return.
+
+- Stress test of the scheduling engine (2026-09-09), run against live data on
+  both semesters to find where it actually breaks. Method: tighten one Weekly
+  Class Days cap at a time, regenerate, then verify against the live DB rather
+  than trusting the report — entries, conflicts across teacher/venue/section,
+  section coverage, every `max_sections` cap, every teacher's
+  `max_teaching_days`, every section's weekly day cap, and blocked-days
+  compliance. Results:
+  * Sem1 BSIT Yr4 4 -> 3 days: PASSED, but strained — runtime 20.3s -> 53.0s,
+    strategy auto-switched from flex_rescue to bottleneck_rescue, 11 attempts,
+    and the full-term neighbor rescue had to rearrange 6 unrelated sections to
+    make room. All three Yr4 sections landed on 3 days with non-overlapping
+    day combinations.
+  * Sem1 BSHM Yr3 6 -> 5 days: FAILED with 1 unscheduled — and the failure
+    surfaced in BSHM **Yr1**, not Yr3 (ripple). PPC 113 / BSHM 1-B had exactly
+    one usable day (Tue) but is a split pattern needing two. Wednesday was one
+    room short: section free, teacher free, all 14 lecture rooms full.
+  * Fixed by an INPUT change, not code: removed Friday from BSHM 1-B's
+    `blocked_days`. That alone restored 0 unscheduled — and notably the section
+    still used only 4 days, it just needed Friday to be an *option*, so the
+    Weekly Class Days cap did not have to be raised. Once BSHM Yr3 went back to
+    6, the section stopped using Friday entirely, confirming the unblock was a
+    safety valve rather than a permanent need; the block was restored.
+  * Sem1 with a preferred room configured while still tightened: preferred
+    rooms held at **4/4** under maximum pressure, but 1 unscheduled appeared
+    (CAP 413 / BSIT 4-A, single_day needing a 3h block, teacher Faith Sitchon).
+    Verified genuinely impossible: 0 legal 3h blocks anywhere once her 5/5
+    `max_teaching_days` and the section's 3/3 day cap were both applied. Honest
+    caveat recorded at the time: the engine also picked a different strategy on
+    that run, so the reservation cannot be proven to be the sole cause — but
+    under 100% room utilisation, protecting a room for one teacher plausibly
+    costs another class its slot.
+  * Sem2 BSIT Yr3 6 -> 5 days: PASSED clean, runtime 33.1s -> 52.0s. The three
+    sections each dropped a different day (not just Saturday), but Friday load
+    rose to 7.5h / 9.5h / 8.0h — legal inside the 10.5h window, rough on
+    students. The `max_teaching_days` rescue caught two over-cap teachers this
+    time (Jeffrey Gomez, Mylene Canta) versus one in sem1.
+  In every failure the root cause was STAFFING, never the algorithm. Supporting
+  numbers from a full input audit: **92 scheduled subjects have only one
+  qualified teacher**, and 18 of 55 active teachers are already at their
+  `max_teaching_days` cap; at normal caps every one of the 16 program/year
+  groups sits exactly at its weekly day cap, i.e. zero slack anywhere in the
+  system. Faith Sitchon alone was the binding constraint in three separate
+  failures (MULTI 213, CAP 413, and the earlier ITELEC 2 case) — she is the sole
+  qualified teacher for IT 113, MULTI 213, CAP 413 and ITELEC 2 with no backup.
+  Also worth knowing: sem2's Year 4 sections are pure OJT with NO venue at all,
+  so 12 of the 40 sections never compete for rooms (they do still consume
+  teacher days). Data trap hit three times while verifying and worth
+  remembering: section codes AND subject codes repeat across
+  semesters/programs (two `PPC 113` rows, two `BSHM 1-B` rows), so any ad-hoc
+  query must filter by semester/term or it silently reads the wrong row.
+  Baseline after restoring every cap: sem1 374 entries / 15.0s, all checks
+  clean.
+
 - Quota-violation safety-net bug fixed (2026-08-27), found via deliberate
   stress-testing (tightened Weekly Class Days caps on BSIT Yr4 and BSHM Yr3
   to probe edge cases) and confirmed via live-DB checks beyond the report's

@@ -1,0 +1,49 @@
+{
+  "assignmentRows": [
+    {
+      "teacher": "Jefferson Valdez",
+      "subject": "SOCSCI 313",
+      "subject_name": "Science, Technology and Society",
+      "program": "BSIT",
+      "term": "2026-2027 S1 (ACTIVE)",
+      "pref_venue": "SCI LAB",
+      "pref_venue_type": "lecture/General",
+      "pref_venue_active": true,
+      "subj_required": "lecture/General",
+      "subj_type": "lecture_only",
+      "delivery": "split_lec_lab",
+      "lec_lab": "3/0",
+      "typeMatch": true,
+      "subtypeMatch": true,
+      "entries": 4,
+      "hits": 3,
+      "miss": 1,
+      "max_sections": null
+    }
+  ],
+  "misses": [
+    {
+      "teacher": "Jefferson Valdez",
+      "subject": "SOCSCI 313",
+      "term": "2026-2027 S1 (ACTIVE)",
+      "section": "BSIT 3-A",
+      "program": "BSIT",
+      "day": 4,
+      "time": "10:00-11:30",
+      "session_type": "lecture",
+      "got_venue": "RM 103",
+      "got_venue_type": "lecture/General",
+      "pref_venue": "SCI LAB",
+      "pref_type": "lecture/General",
+      "subj_required": "lecture/General",
+      "typeMatch": true,
+      "subtypeMatch": true,
+      "pref_FREE": false,
+      "occupied_by": [
+        "MULTI 213 / BSIT 2-A / Faith Sitchon / 08:30-10:30 / lecture"
+      ],
+      "is_manual": false,
+      "status": "draft"
+    }
+  ]
+}

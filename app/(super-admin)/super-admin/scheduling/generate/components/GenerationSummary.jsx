@@ -1,4 +1,5 @@
 "use client";
+import { useState, useCallback } from "react";
 import styles from "../page.module.css";
 
 function IconCheck() {
@@ -524,7 +525,28 @@ function buildAIDiagnosticReport(job) {
       s(`- Applied: ${roomRescue.applied}`);
       if (roomRescue.applied && Array.isArray(roomRescue.swaps)) {
         roomRescue.swaps.forEach((swap) => {
-          s(`- Moved ${swap.subject} (${swap.section}, ${swap.teacher}) into their preferred room by displacing ${swap.displaced_subject} (${swap.displaced_section})`);
+          s(
+            swap.displaced_subject
+              ? `- Moved ${swap.subject} (${swap.section}, ${swap.teacher}) into their preferred room by displacing ${swap.displaced_subject} (${swap.displaced_section})`
+              : `- Moved ${swap.subject} (${swap.section}, ${swap.teacher}) into their preferred room (it was already free — nothing displaced)`
+          );
+        });
+      }
+      s('');
+    }
+
+    const prefRooms = stratMeta.preferred_room_satisfaction;
+    if (prefRooms) {
+      h('### PREFERRED ROOM SATISFACTION');
+      s(`- Honored: ${prefRooms.honored} / ${prefRooms.honored + prefRooms.missed} sessions`);
+      if (prefRooms.missed > 0) {
+        s('- Not honored:');
+        prefRooms.misses.forEach((m) => {
+          s(
+            `  - ${m.subject} (${m.section}, ${m.teacher}) day${m.day} ${m.start_time}-${m.end_time}: ` +
+            `wanted ${m.preferred_venue}, got ${m.placed_in_venue}` +
+            (m.blocked_by ? ` — ${m.preferred_venue} was held by ${m.blocked_by}` : ` — ${m.preferred_venue} was free at that slot`)
+          );
         });
       }
       s('');
@@ -631,6 +653,15 @@ function buildAIDiagnosticReport(job) {
 export default function GenerationSummary({ job }) {
   const { status, summary = {}, started_at, finished_at } = job;
   const isFailed = status === "failed";
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyDiag = useCallback(() => {
+    const report = buildAIDiagnosticReport(job);
+    navigator.clipboard.writeText(report).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    }).catch(() => {});
+  }, [job]);
 
   const durationMs = summary.duration_ms ?? (
     started_at && finished_at
@@ -749,6 +780,13 @@ export default function GenerationSummary({ job }) {
                 Full run diagnostics for unscheduled subjects, conflicts, and recommended adjustments.
               </p>
             </div>
+            <button
+              type="button"
+              className={copied ? styles.btnCopyDiagDone : styles.btnCopyDiag}
+              onClick={handleCopyDiag}
+            >
+              {copied ? "Copied!" : "Copy for Claude"}
+            </button>
           </div>
 
           {strategyMeta?.enabled ? (
