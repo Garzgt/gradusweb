@@ -1,57 +1,68 @@
-﻿.section {
+/* Backdrop: an awards-hall stage light, not a pattern.
+   The earlier version failed because it was *legible* — small radial tints
+   plus a hard 22px red grid, all of it visible as texture behind a dense
+   white table. The fix is scale, not subtlety alone: two washes far wider
+   than the viewport, at very low alpha, with long transparent falloffs so
+   they have no perceptible edge anywhere. You feel the warmth; you cannot
+   point at where it starts.
+
+   Both layers are inset zero horizontally and only ever translate on the Y
+   axis, so nothing can overflow sideways. That is what lets this section keep
+   NO `overflow` value at all — an `overflow` here would make it a scroll
+   container (`hidden`) or need `clip` support, and either way the sticky
+   table header downstream is what pays for it. */
+.section {
 	position: relative;
-	isolation: isolate;
-	overflow: hidden;
 	padding: clamp(2.1rem, 4vw, 3rem) 0;
-	background:
-		radial-gradient(circle at 8% 12%, rgba(255, 180, 0, 0.2), transparent 36%),
-		radial-gradient(circle at 94% 82%, rgba(128, 0, 0, 0.16), transparent 40%),
-		linear-gradient(180deg, #fffef9 0%, #f8fafd 52%, #ffffff 100%);
+	background: #f7f9fc;
 }
 
+/* The light itself, thrown from above the fold down over the podium rows. */
 .section::before {
 	content: "";
 	position: absolute;
-	inset: -8rem -12% auto;
-	height: 18rem;
+	inset: -14% 0 auto;
+	height: 78%;
 	z-index: 0;
 	pointer-events: none;
 	background:
-		radial-gradient(circle at 50% 22%, rgba(128, 0, 0, 0.12), transparent 70%),
-		radial-gradient(circle at 52% 16%, rgba(255, 180, 0, 0.15), transparent 64%);
-	animation: achieverGlowDrift 12s ease-in-out infinite;
+		radial-gradient(132% 80% at 50% -4%, rgba(255, 180, 0, 0.22), transparent 70%),
+		radial-gradient(92% 64% at 88% 2%, rgba(128, 0, 0, 0.1), transparent 72%);
+	animation: achieverStageLight 26s ease-in-out infinite;
 }
 
+/* Warm tide along the bottom, drifting against the light so the two never
+   crest together and the whole thing never reads as one pulsing blob. */
 .section::after {
 	content: "";
 	position: absolute;
-	inset: 0;
+	inset: auto 0 -14%;
+	height: 66%;
 	z-index: 0;
 	pointer-events: none;
-	opacity: 0.24;
-	background-image:
-		linear-gradient(to right, rgba(128, 0, 0, 0.08) 1px, transparent 1px),
-		linear-gradient(to bottom, rgba(128, 0, 0, 0.08) 1px, transparent 1px);
-	background-size: 22px 22px;
-	mask-image: radial-gradient(circle at 50% 22%, #000 0%, #000 36%, transparent 84%);
+	background:
+		radial-gradient(104% 70% at 12% 104%, rgba(128, 0, 0, 0.12), transparent 74%),
+		radial-gradient(92% 62% at 78% 108%, rgba(255, 180, 0, 0.16), transparent 76%);
+	animation: achieverTide 34s ease-in-out infinite;
 }
 
 .container {
 	position: relative;
+	/* Without this the section's ::after paints over the content: it is a
+	   positioned sibling later in paint order, so DOM order would win. */
 	z-index: 1;
-	width: min(var(--max-content-width), calc(100% - 2rem));
+	/* Wider than the site-wide --max-content-width (1160px) on purpose: this
+	   page is one six-column table, and the extra 160px goes straight into the
+	   Student column rather than into margins. Local override, so nothing else
+	   on the site shifts. */
+	width: min(1320px, calc(100% - 2rem));
 	margin: 0 auto;
 	display: grid;
 	gap: 0.9rem;
 }
 
-.heading {
-	max-width: 74ch;
-	display: grid;
-	gap: 0.5rem;
-}
-
 .kicker {
+	position: relative;
 	margin: 0;
 	justify-self: start;
 	display: inline-flex;
@@ -74,34 +85,292 @@
 	block-size: 0.42rem;
 	border-radius: 999px;
 	background: var(--brand-primary);
-	box-shadow: 0 0 0 0 rgba(128, 0, 0, 0.42);
+}
+
+/* The pulse ring used to be an infinitely animated box-shadow on the dot
+   itself, which repaints on the main thread every single frame, forever, for
+   as long as the page is open. This draws the ring as its own absolutely
+   positioned layer over the dot and animates transform + opacity only, so the
+   whole loop stays on the compositor. */
+.kicker::after {
+	content: "";
+	position: absolute;
+	left: 0.75rem;
+	top: 50%;
+	inline-size: 0.42rem;
+	block-size: 0.42rem;
+	border-radius: 999px;
+	border: 1px solid rgba(128, 0, 0, 0.5);
+	transform: translateY(-50%) scale(1);
+	transform-origin: center;
+	pointer-events: none;
 	animation: achieverPulse 2.4s ease-out infinite;
 }
 
-.heading h2 {
+/* ─── Page header card ─── */
+
+.headerCard {
+	margin-bottom: 0.1rem;
+	border: 1px solid rgba(128, 0, 0, 0.18);
+	border-radius: var(--radius-lg);
+	/* Not flat white. A gold glow sits over the podium corner (top right) and a
+	   whisper of maroon in the opposite one, over an off-white diagonal — the
+	   same two brand colours the page backdrop uses, just tighter and a little
+	   stronger because this is a card rather than a whole section. Kept low
+	   enough that the white plinth text and the tier pills still read cleanly. */
+	background:
+		radial-gradient(115% 125% at 90% 4%, rgba(255, 180, 0, 0.15), transparent 56%),
+		radial-gradient(85% 105% at 2% 98%, rgba(128, 0, 0, 0.055), transparent 60%),
+		linear-gradient(135deg, #fffefa 0%, #ffffff 52%, #fbfcff 100%);
+	box-shadow: 0 14px 30px rgba(35, 38, 48, 0.1);
+	padding: clamp(1.1rem, 2.4vw, 1.6rem);
+	display: grid;
+	gap: 0.6rem;
+	backdrop-filter: blur(1.5px);
+	animation: achieverTableIn 620ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.headerTop {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.termBadge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.32rem 0.75rem;
+	border-radius: 999px;
+	font-size: 0.76rem;
+	font-weight: 800;
+	letter-spacing: 0.02em;
+	color: #5a3240;
+	background: #fff6e2;
+	border: 1px solid rgba(128, 0, 0, 0.2);
+	white-space: nowrap;
+}
+
+/* Text left, podium right on wide screens. Single column otherwise, which is
+   also what happens when there is no podium to place (an empty term). */
+.headerBody {
+	display: grid;
+	gap: 0.7rem;
+	align-items: center;
+}
+
+@media (min-width: 900px) {
+	.headerBody {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 1.6rem;
+		align-items: end;
+	}
+}
+
+.headerText {
+	display: grid;
+	gap: 0.45rem;
+	/* `start`, not `center`. Centred, the whole block floated with dead space
+	   above and below it whenever the podium made the row taller than the text.
+	   Anchoring it to the top lets the legend close off the column instead. */
+	align-content: start;
+	min-width: 0;
+}
+
+.headerCard h1 {
 	margin: 0;
 	font-family: var(--font-display), Georgia, serif;
-	font-size: clamp(1.5rem, 2.2vw, 2.08rem);
-	line-height: 1.16;
+	font-size: clamp(1.6rem, 2.6vw, 2.3rem);
+	line-height: 1.12;
 	color: #2b2e36;
 }
 
-.headingMeta {
+.headerLede {
+	margin: 0;
+	max-width: 62ch;
+	color: #5a616f;
+	font-size: 0.88rem;
+	line-height: 1.5;
+}
+
+/* Podium. Flex rather than three fixed columns because the number of plinths
+   is genuinely variable: a tie at rank 2 means there is no rank 3 at all, so
+   only two render and they need to re-centre themselves. DOM order is rank
+   order (1, 2, 3) — correct reading order for assistive tech — and `order`
+   below moves 1st to the middle visually. */
+.podium {
+	margin: 0;
+	padding: 0;
+	list-style: none;
 	display: flex;
 	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: center;
+	gap: 0.5rem;
+}
+
+.plinth {
+	flex: 0 1 auto;
+	min-width: 0;
+	display: grid;
+	gap: 0.5rem;
+	justify-items: center;
+}
+
+.plinth[data-rank="1"] {
+	order: 2;
+}
+
+.plinth[data-rank="2"] {
+	order: 1;
+}
+
+.plinth[data-rank="3"] {
+	order: 3;
+}
+
+/* Members of a tied rank share one plinth, side by side. */
+.plinthMembers {
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	gap: 0.9rem;
+}
+
+.podiumPerson {
+	display: grid;
+	justify-items: center;
+	gap: 0.2rem;
+	text-align: center;
+	min-width: 0;
+}
+
+.podiumPerson .avatarFrame {
+	inline-size: 3.5rem;
+	block-size: 3.5rem;
+	margin-bottom: 0.15rem;
+}
+
+.plinth[data-rank="1"] .avatarFrame {
+	inline-size: 4.4rem;
+	block-size: 4.4rem;
+	box-shadow: 0 0 0 2px #f0b400, 0 8px 18px rgba(224, 164, 0, 0.36);
+}
+
+.plinth[data-rank="2"] .avatarFrame {
+	box-shadow: 0 0 0 2px #b3bbca, 0 6px 14px rgba(120, 132, 155, 0.3);
+}
+
+.plinth[data-rank="3"] .avatarFrame {
+	box-shadow: 0 0 0 2px #c07c43, 0 6px 14px rgba(190, 120, 66, 0.3);
+}
+
+/* Two or more people on one plinth, or an unusually large podium: shrink so a
+   tie never blows the card's height or width out. */
+.plinthMembers:has(> * + *) .avatarFrame,
+.podium[data-crowded="true"] .avatarFrame,
+.podium[data-crowded="true"] .plinth[data-rank="1"] .avatarFrame {
+	inline-size: 3rem;
+	block-size: 3rem;
+}
+
+.podiumName {
+	margin: 0;
+	max-width: 11rem;
+	font-weight: 700;
+	font-size: 0.86rem;
+	line-height: 1.25;
+	color: #2b2f37;
+	overflow-wrap: anywhere;
+}
+
+.plinth[data-rank="1"] .podiumName {
+	font-size: 0.98rem;
+}
+
+.podiumMeta {
+	margin: 0;
+	font-size: 0.74rem;
+	font-variant-numeric: tabular-nums;
+	color: #6b7080;
+}
+
+/* The step itself. Height carries the ranking, so 1st reads as 1st even with
+   the medal colours stripped out. */
+.plinthBase {
+	width: 100%;
+	min-width: 6.5rem;
+	display: grid;
+	justify-items: center;
+	align-content: start;
+	gap: 0.05rem;
+	padding: 0.4rem 0.9rem 0.5rem;
+	border-radius: var(--radius-sm) var(--radius-sm) 0.3rem 0.3rem;
+	border: 1px solid transparent;
+}
+
+.plinthBase span {
+	font-family: var(--font-display), Georgia, serif;
+	font-size: 1.15rem;
+	line-height: 1;
+	font-weight: 800;
+}
+
+.plinthBase small {
+	font-size: 0.6rem;
+	font-weight: 800;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	opacity: 0.72;
+}
+
+.plinth[data-rank="1"] .plinthBase {
+	min-block-size: 3.4rem;
+	background: linear-gradient(180deg, #ffe08a, #f0b400);
+	border-color: #dda600;
+	color: #43331a;
+}
+
+.plinth[data-rank="2"] .plinthBase {
+	min-block-size: 2.6rem;
+	background: linear-gradient(180deg, #f2f4f8, #c7cedb);
+	border-color: #b3bbca;
+	color: #333a47;
+}
+
+.plinth[data-rank="3"] .plinthBase {
+	min-block-size: 2.05rem;
+	background: linear-gradient(180deg, #f5c79b, #d08a52);
+	border-color: #c07c43;
+	color: #472a12;
+}
+
+/* Sits under the lede in the left column now, not across the card's foot. */
+.tierLegend {
+	margin: 0.35rem 0 0;
+	padding: 0.6rem 0 0;
+	border-top: 1px dashed rgba(128, 0, 0, 0.16);
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.45rem 1.1rem;
+}
+
+.tierLegend li {
+	display: inline-flex;
+	align-items: center;
 	gap: 0.45rem;
 }
 
-.headingMeta span {
-	padding: 0.26rem 0.62rem;
-	border-radius: 999px;
-	font-size: 0.72rem;
+.tierRange {
+	font-size: 0.76rem;
 	font-weight: 700;
-	color: #5a3240;
-	background: rgba(255, 255, 255, 0.9);
-	border: 1px solid rgba(128, 0, 0, 0.18);
-	box-shadow: 0 6px 14px rgba(128, 0, 0, 0.08);
+	font-variant-numeric: tabular-nums;
+	color: #6b7080;
 }
+
+/* ─── Empty state ─── */
 
 .emptyState {
 	margin-top: 1.05rem;
@@ -113,6 +382,16 @@
 	gap: 0.4rem;
 	justify-items: start;
 	text-align: left;
+}
+
+.emptyIcon {
+	inline-size: 2.6rem;
+	block-size: 2.6rem;
+	margin-bottom: 0.35rem;
+	border-radius: 999px;
+	border: 2px dashed rgba(128, 0, 0, 0.35);
+	background: radial-gradient(circle at 50% 38%, rgba(255, 180, 0, 0.28), transparent 68%);
+	animation: achieverEmptyFloat 5.4s ease-in-out infinite;
 }
 
 .emptyState strong {
@@ -129,6 +408,8 @@
 	line-height: 1.55;
 }
 
+/* ─── Filter bar ─── */
+
 .controls {
 	margin-top: 0.95rem;
 	border: 1px solid rgba(128, 0, 0, 0.18);
@@ -138,14 +419,26 @@
 	padding: 0.9rem;
 	display: flex;
 	flex-wrap: wrap;
+	align-items: end;
 	gap: 0.65rem;
 	backdrop-filter: blur(1.5px);
+	transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.controls[data-pending="true"] {
+	border-color: rgba(128, 0, 0, 0.34);
+	box-shadow: 0 14px 30px rgba(128, 0, 0, 0.14);
 }
 
 .controls label {
 	display: grid;
 	gap: 0.3rem;
 	flex: 1 1 12rem;
+	/* Flex and grid items default to min-width:auto, which for a <select>
+	   resolves to the width of its widest option — and the Program list holds
+	   full degree names. Without this the control pushed straight through the
+	   right edge of its own card on narrow screens. */
+	min-width: 0;
 	font-size: 0.76rem;
 	font-weight: 800;
 	letter-spacing: 0.04em;
@@ -154,6 +447,9 @@
 }
 
 .controls select {
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
 	min-height: 2.45rem;
 	border: 1px solid #d6dbe5;
 	border-radius: var(--radius-sm);
@@ -161,7 +457,16 @@
 	font-size: 0.88rem;
 	background: #ffffff;
 	color: #2f3340;
-	transition: border-color 180ms ease, box-shadow 180ms ease;
+	transition: border-color 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
+}
+
+.controls select:hover:not(:disabled) {
+	border-color: rgba(128, 0, 0, 0.35);
+}
+
+.controls select:disabled {
+	opacity: 0.55;
+	cursor: progress;
 }
 
 .controls select:focus-visible {
@@ -170,23 +475,192 @@
 	box-shadow: 0 0 0 3px rgba(128, 0, 0, 0.12);
 }
 
-.rankList {
-	margin: 1.05rem 0 0;
+/* One child now (the pending note), so a plain centred flex replaces the
+   three-track grid that used to hold the count centred against a Reset
+   button. */
+.controlsStatus {
+	flex: 1 1 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	padding-top: 0.45rem;
+	border-top: 1px dashed rgba(128, 0, 0, 0.14);
+	margin-top: 0.15rem;
+}
+
+/* Only ever rendered while a filter change is in flight. */
+.pendingNote {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: 0.74rem;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+	color: #6b7080;
+}
+
+/* Keeps a node in the accessibility tree while taking it out of the visual
+   layout. clip-path rather than display:none, which would remove it from the
+   accessibility tree too and defeat the point. */
+.srOnly {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
 	padding: 0;
-	list-style: none;
-	border-radius: var(--radius-lg);
 	overflow: hidden;
+	white-space: nowrap;
+	border: 0;
+	clip-path: inset(50%);
+}
+
+.spinner {
+	inline-size: 0.78rem;
+	block-size: 0.78rem;
+	border-radius: 999px;
+	border: 2px solid rgba(128, 0, 0, 0.2);
+	border-top-color: var(--brand-primary);
+	animation: achieverSpin 640ms linear infinite;
+}
+
+/* ─── Results pane (pending state for in-flight filter changes) ─── */
+
+.results {
+	position: relative;
+	display: grid;
+	gap: 0.55rem;
+}
+
+.resultsProgress {
+	position: absolute;
+	inset-inline: 0;
+	top: 0.45rem;
+	block-size: 2px;
+	border-radius: 999px;
+	overflow: hidden;
+	opacity: 0;
+	pointer-events: none;
+	z-index: 2;
+	background: rgba(128, 0, 0, 0.1);
+	transition: opacity 200ms ease;
+}
+
+.resultsProgress::after {
+	content: "";
+	position: absolute;
+	inset-block: 0;
+	inline-size: 38%;
+	border-radius: 999px;
+	background: linear-gradient(90deg, transparent, var(--brand-primary), var(--accent-primary), transparent);
+	transform: translateX(-100%);
+}
+
+.results[data-pending="true"] .resultsProgress {
+	opacity: 1;
+}
+
+.results[data-pending="true"] .resultsProgress::after {
+	animation: achieverProgressSweep 900ms ease-in-out infinite;
+}
+
+/* The stale list stays on screen but is visibly inert while the new one is
+   being fetched — previously it looked fully live and clickable during the
+   whole round-trip, so a slow filter change read as the page having frozen. */
+.results[data-pending="true"] .rankTable,
+.results[data-pending="true"] .emptyState,
+.results[data-pending="true"] .tieNote {
+	opacity: 0.42;
+	filter: saturate(0.55);
+	transform: scale(0.995);
+	pointer-events: none;
+	user-select: none;
+}
+
+.rankTable,
+.emptyState,
+.tieNote {
+	transition: opacity 240ms ease, filter 240ms ease, transform 240ms ease;
+}
+
+/* ─── Ranking table ─── */
+
+.rankTable {
+	/* One source of truth for the column track sizes so the sticky header row
+	   and every data row cannot drift apart. */
+	/* Program and GWA are proportional tracks, not fixed widths. As fixed
+	   5.5rem/7rem columns they got shoved to the right by whatever the Student
+	   track did not use — measured at 1440px that was 454px of dead space,
+	   landing their text at x=763 and x=881 against a row centre of 659. Giving
+	   them real fr shares spreads the row out and lets the centred text in each
+	   actually read as centred. The minmax floors keep them from collapsing
+	   below their content on narrow screens. */
+	--rank-grid: 3.2rem 2.7rem minmax(8rem, 1.2fr) minmax(6rem, 0.9fr) minmax(7rem, 0.9fr) minmax(9rem, 1fr);
+	--rank-pad: 0.72rem 1rem;
+
+	margin-top: 1.05rem;
+	/* Deliberately a plain time-based animation rather than a gradus-reveal /
+	   gradus-stagger target. Those are built for a handful of large landing
+	   cards; pointed at 25 table rows they put 25 will-change layers on screen
+	   and Chrome queues that many composited animations, so rows trickle in
+	   over tens of seconds. One container, one layer, done in 620ms. */
+	/* `backwards`, never `forwards`/`both`. A forwards fill keeps the final
+	   keyframe as a running animation value for the life of the page, and an
+	   animation value outranks both declared style and transitions — it
+	   silently swallowed the pending-state dim below, which set opacity on
+	   this same element. `backwards` still hides the table before the first
+	   frame paints, then releases the property once the run ends. */
+	animation: achieverTableIn 620ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+	border-radius: var(--radius-lg);
 	border: 1px solid rgba(128, 0, 0, 0.16);
 	box-shadow: 0 12px 24px rgba(35, 38, 48, 0.08);
 	background: #ffffff;
+	/* Same reasoning as .section above: `hidden` as the floor, `clip` where
+	   supported so the header row inside can actually stick. */
+	overflow: hidden;
+	overflow: clip;
+}
+
+.listHeader {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: grid;
+	grid-template-columns: var(--rank-grid);
+	align-items: center;
+	column-gap: 1.1rem;
+	padding: 0.58rem 1rem;
+	font-size: 0.66rem;
+	font-weight: 800;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+	color: #74798a;
+	background: linear-gradient(180deg, #ffffff 0%, #f7f9fd 100%);
+	border-bottom: 1px solid rgba(128, 0, 0, 0.14);
+}
+
+.headerCenter {
+	text-align: center;
+}
+
+.headerEnd {
+	text-align: right;
+}
+
+.rankList {
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 
 .rankList li {
 	position: relative;
 	display: grid;
-	grid-template-columns: 2.6rem 2.5rem minmax(0, 1fr);
-	gap: 0.34rem 0.7rem;
-	padding: 0.72rem 0.86rem;
+	grid-template-columns: var(--rank-grid);
+	column-gap: 1.1rem;
+	row-gap: 0.34rem;
+	padding: var(--rank-pad);
 	border-bottom: 1px solid #edf0f4;
 	align-items: center;
 	transition: background-color 180ms ease;
@@ -196,92 +670,316 @@
 	background: #fcfdff;
 }
 
-.rankList li:hover {
-	background: #fff9ef;
-}
-
 .rankList li:last-child {
 	border-bottom: 0;
 }
 
-/* Name / program / GWA / recognition label — fixed-width grid columns so
-   these line up across every row like a real table. A flex layout here
-   used to size each field to its own content, so "BEED" vs "President's
-   Lister" shifted every later column left/right row to row instead of
-   forming a straight column. */
+.rankList li:hover {
+	background: #fff9ef;
+}
+
+/* ─── Podium: the top three ─── */
+
+/* A leaderboard where rank 1 and rank 25 render identically is just a table.
+   Each medal tier gets its own rank chip, avatar ring and row wash, plus a
+   slightly taller row, so the podium reads at a glance. No leading-edge bar
+   anywhere in this list, podium or not. Driven off displayRank, so a tie at
+   rank 3 correctly decorates both rows. */
+.rankList li[data-podium] {
+	padding-block: 0.9rem;
+}
+
+.rankList li[data-podium="1"] {
+	background: linear-gradient(90deg, rgba(255, 209, 92, 0.17), rgba(255, 255, 255, 0) 46%);
+}
+
+.rankList li[data-podium="2"] {
+	background: linear-gradient(90deg, rgba(167, 176, 194, 0.16), rgba(255, 255, 255, 0) 46%);
+}
+
+.rankList li[data-podium="3"] {
+	background: linear-gradient(90deg, rgba(189, 116, 64, 0.14), rgba(255, 255, 255, 0) 46%);
+}
+
+.rankList li[data-podium="1"]:hover {
+	background: linear-gradient(90deg, rgba(255, 209, 92, 0.26), rgba(255, 252, 243, 0) 52%);
+}
+
+.rankList li[data-podium="2"]:hover {
+	background: linear-gradient(90deg, rgba(167, 176, 194, 0.24), rgba(252, 253, 255, 0) 52%);
+}
+
+.rankList li[data-podium="3"]:hover {
+	background: linear-gradient(90deg, rgba(189, 116, 64, 0.22), rgba(255, 252, 248, 0) 52%);
+}
+
+/* ─── Row cells ─── */
+
+/* `display: contents` dissolves this wrapper so name / program / GWA /
+   recognition become direct grid items of the row itself. That is what lets
+   the sticky header line up with them: one shared grid, one set of tracks,
+   instead of the old nested grid that had to be hand-nudged with margins to
+   fake alignment. It goes back to a real grid on narrow screens, where the
+   fields stack. */
 .listDetails {
-	display: grid;
-	/* This grid only covers name→label — the rank number + avatar sit to its
-	   left, outside it (see .rankList li's own 2.6rem + 2.5rem columns
-	   below), so centering BEED/GWA within .listDetails' own width still
-	   lands right of the row's true visual center. Giving name slightly
-	   less flex-share than label pulls the block left to compensate. */
-	grid-template-columns: minmax(7rem, 0.9fr) 4.2rem 5.6rem minmax(7rem, 1.1fr);
-	align-items: center;
-	column-gap: 1.1rem;
-	min-width: 0;
+	display: contents;
 }
 
 .listName {
 	font-weight: 700;
 	color: #2b2f37;
 	overflow-wrap: anywhere;
+	min-width: 0;
 }
 
-.listMeta {
+.rankList li[data-podium] .listName {
+	font-size: 1.02rem;
+}
+
+.listProgram {
 	font-size: 0.78rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
 	color: #5a606e;
-	overflow-wrap: anywhere;
-}
-
-/* Department and GWA — centered within their own fixed-width column.
-   text-align only, no margin — margin here previously ate into the fixed
-   column's own width and forced GWA to wrap. */
-.listMeta:nth-child(2),
-.listMeta:nth-child(3) {
 	text-align: center;
+	min-width: 0;
 }
 
-.listMeta:nth-child(3) {
-	margin-right: 0.4rem;
+.listGwa {
+	display: inline-flex;
+	align-items: baseline;
+	justify-content: center;
+	gap: 0.3rem;
+	font-size: 0.84rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	color: #3b404d;
+	min-width: 0;
 }
 
-/* President's/Dean's Lister — the last column, right-aligned to close off
-   the row instead of hugging the gap after GWA. */
-.listMeta:last-child {
-	margin-left: 1.3rem;
-	text-align: right;
+/* Redundant on desktop, where the sticky column header already says GWA —
+   and it dragged the centring off, since the track was centring the
+   "GWA 1.0165" pair rather than the number anyone is actually reading. Comes
+   back on narrow screens, where the header row is dropped. */
+.gwaLabel {
+	display: none;
+	font-size: 0.64rem;
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: #8b90a0;
 }
 
+.listRecognition {
+	display: flex;
+	justify-content: flex-end;
+	min-width: 0;
+}
+
+.recognitionPill {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	padding: 0.22rem 0.6rem;
+	border-radius: 999px;
+	font-size: 0.72rem;
+	font-weight: 800;
+	letter-spacing: 0.01em;
+	white-space: nowrap;
+	border: 1px solid transparent;
+}
+
+.recognitionPill::before {
+	content: "";
+	inline-size: 0.34rem;
+	block-size: 0.34rem;
+	border-radius: 999px;
+	background: currentColor;
+	flex-shrink: 0;
+}
+
+.recognitionPill[data-tier="presidents"] {
+	color: #8a5a00;
+	background: #fff4d6;
+	border-color: rgba(224, 164, 0, 0.42);
+}
+
+/* Navy rather than the old rose. Red here was doing two jobs at once: it read
+   as the brand maroon, and against the gold President's pill on the next row
+   it read as a warning state rather than as the second honour tier. Navy is
+   the standard academic partner to gold, and nothing else on the page uses
+   it. */
+.recognitionPill[data-tier="deans"] {
+	color: #1d4b7c;
+	background: #e9f1fb;
+	border-color: rgba(29, 75, 124, 0.3);
+}
+
+/* Pushed to a plain neutral so it cannot be mistaken for the navy tier above
+   — it used to be a blue-leaning grey. */
+.recognitionPill[data-tier="other"] {
+	color: #5b6270;
+	background: #f2f3f6;
+	border-color: rgba(91, 98, 112, 0.26);
+}
 
 .listRank {
+	position: relative;
+	overflow: hidden;
 	display: grid;
 	place-items: center;
 	border-radius: 999px;
 	background: linear-gradient(135deg, #f0f3f8, #e4e9f3);
 	font-size: 0.8rem;
 	font-weight: 800;
+	font-variant-numeric: tabular-nums;
 	color: #3f4654;
 	min-block-size: 1.82rem;
 	border: 1px solid #d6dce6;
 }
 
-.avatar {
-	width: 2.5rem;
-	height: 2.5rem;
+.listRank[data-tied="true"] {
+	cursor: help;
+}
+
+.rankList li[data-podium] .listRank {
+	min-block-size: 2.1rem;
+	font-size: 0.88rem;
+	color: #43331a;
+}
+
+.rankList li[data-podium="1"] .listRank {
+	background: linear-gradient(135deg, #ffe08a, #f0b400);
+	border-color: #dda600;
+	box-shadow: 0 4px 12px rgba(224, 164, 0, 0.34);
+}
+
+.rankList li[data-podium="2"] .listRank {
+	background: linear-gradient(135deg, #f2f4f8, #c7cedb);
+	border-color: #b3bbca;
+	box-shadow: 0 4px 12px rgba(120, 132, 155, 0.26);
+	color: #333a47;
+}
+
+.rankList li[data-podium="3"] .listRank {
+	background: linear-gradient(135deg, #f5c79b, #d08a52);
+	border-color: #c07c43;
+	box-shadow: 0 4px 12px rgba(190, 120, 66, 0.28);
+	color: #472a12;
+}
+
+/* A slow shine sweep, rank 1 only. Transform-only, so it rides the
+   compositor, and it is one element rather than a whole-row effect. */
+.rankList li[data-podium="1"] .listRank::after {
+	content: "";
+	position: absolute;
+	inset-block: 0;
+	inline-size: 45%;
+	background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+	transform: translateX(-160%);
+	animation: achieverRankShine 4.6s ease-in-out infinite;
+}
+
+/* ─── Avatar ─── */
+
+/* Fixed-size frame with both states stacked inside, so the row never reflows
+   when a photo resolves and the initials cross-fade out instead of popping. */
+.avatarFrame {
+	position: relative;
+	inline-size: 2.5rem;
+	block-size: 2.5rem;
 	border-radius: 50%;
-	object-fit: cover;
+	flex-shrink: 0;
+	border: 2px solid #ffffff;
+	box-shadow: 0 4px 10px rgba(35, 38, 48, 0.16);
+	background: linear-gradient(135deg, var(--brand-primary), #b3552e);
+	transition: box-shadow 200ms ease, transform 200ms ease;
+}
+
+.rankList li:hover .avatarFrame {
+	transform: scale(1.06);
+}
+
+.rankList li[data-podium] .avatarFrame {
+	inline-size: 2.8rem;
+	block-size: 2.8rem;
+}
+
+.rankList li[data-podium="1"] .avatarFrame {
+	box-shadow: 0 0 0 2px #f0b400, 0 6px 14px rgba(224, 164, 0, 0.34);
+}
+
+.rankList li[data-podium="2"] .avatarFrame {
+	box-shadow: 0 0 0 2px #b3bbca, 0 6px 14px rgba(120, 132, 155, 0.3);
+}
+
+.rankList li[data-podium="3"] .avatarFrame {
+	box-shadow: 0 0 0 2px #c07c43, 0 6px 14px rgba(190, 120, 66, 0.3);
+}
+
+.avatarFallback,
+.avatarImage {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+	border-radius: 50%;
+	transition: opacity 320ms ease;
+}
+
+.avatarFallback {
 	display: grid;
 	place-items: center;
-	background: linear-gradient(135deg, var(--brand-primary), #b3552e);
 	color: #fff7ef;
 	font-weight: 800;
 	font-size: 0.82rem;
 	letter-spacing: 0.02em;
-	border: 2px solid #ffffff;
-	box-shadow: 0 4px 10px rgba(35, 38, 48, 0.16);
-	flex-shrink: 0;
 }
+
+.avatarImage {
+	object-fit: cover;
+	opacity: 0;
+	animation: achieverAvatarIn 320ms ease forwards;
+}
+
+.avatarFrame[data-status="loaded"] .avatarFallback {
+	opacity: 0;
+}
+
+/* ─── Tie note ─── */
+
+/* The `.1` / `.2` rank suffixes were previously unexplained on screen, which
+   made a shared rank look like a half-place ranking. */
+.tieNote {
+	margin: 0;
+	display: flex;
+	align-items: flex-start;
+	gap: 0.5rem;
+	padding: 0.62rem 0.8rem;
+	border-radius: var(--radius-md);
+	border: 1px solid rgba(128, 0, 0, 0.14);
+	background: rgba(255, 246, 226, 0.65);
+	color: #6b5230;
+	font-size: 0.76rem;
+	line-height: 1.5;
+}
+
+.tieNoteMark {
+	flex-shrink: 0;
+	display: grid;
+	place-items: center;
+	inline-size: 1.1rem;
+	block-size: 1.1rem;
+	margin-top: 0.1rem;
+	border-radius: 999px;
+	background: var(--brand-primary);
+	color: #fff;
+	font-size: 0.66rem;
+	font-weight: 800;
+	font-style: italic;
+}
+
+/* ─── Meta row ─── */
 
 .metaRow {
 	margin-top: 0.88rem;
@@ -311,8 +1009,8 @@
 }
 
 .metaRow a::after {
-	content: ">";
-	font-size: 0.7rem;
+	content: "\2192";
+	font-size: 0.85rem;
 	line-height: 1;
 	transform: translateX(0);
 	transition: transform 180ms ease;
@@ -326,7 +1024,7 @@
 
 .metaRow a:hover::after,
 .metaRow a:focus-visible::after {
-	transform: translateX(2px);
+	transform: translateX(3px);
 }
 
 .metaRow p {
@@ -336,32 +1034,197 @@
 	line-height: 1.38;
 }
 
+/* ─── Keyframes ─── */
+
 @keyframes achieverPulse {
-	0%,
-	100% {
-		box-shadow: 0 0 0 0 rgba(128, 0, 0, 0.42);
+	0% {
+		transform: translateY(-50%) scale(1);
+		opacity: 0.7;
 	}
 
-	70% {
-		box-shadow: 0 0 0 8px rgba(128, 0, 0, 0);
+	70%,
+	100% {
+		transform: translateY(-50%) scale(3.4);
+		opacity: 0;
 	}
 }
 
-@keyframes achieverGlowDrift {
+/* Y-axis translation and opacity only — no scale, which would push these
+   full-bleed layers out sideways and force a clipping context back onto the
+   section. */
+@keyframes achieverStageLight {
 	0%,
 	100% {
-		transform: translateY(0) scale(1);
+		transform: translate3d(0, 0, 0);
+		opacity: 0.82;
 	}
 
 	50% {
-		transform: translateY(8px) scale(1.02);
+		transform: translate3d(0, 3.5%, 0);
+		opacity: 1;
+	}
+}
+
+@keyframes achieverTide {
+	0%,
+	100% {
+		transform: translate3d(0, 0, 0);
+		opacity: 1;
+	}
+
+	50% {
+		transform: translate3d(0, -4%, 0);
+		opacity: 0.78;
+	}
+}
+
+@keyframes achieverSpin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@keyframes achieverProgressSweep {
+	0% {
+		transform: translateX(-100%);
+	}
+
+	100% {
+		transform: translateX(320%);
+	}
+}
+
+@keyframes achieverRankShine {
+	0%,
+	62% {
+		transform: translateX(-160%);
+	}
+
+	88%,
+	100% {
+		transform: translateX(320%);
+	}
+}
+
+@keyframes achieverAvatarIn {
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes achieverTableIn {
+	from {
+		opacity: 0;
+		transform: translate3d(0, 14px, 0);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes achieverEmptyFloat {
+	0%,
+	100% {
+		transform: translateY(0);
+	}
+
+	50% {
+		transform: translateY(-6px);
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.section::before,
-	.kicker::before {
+	.rankTable,
+	.headerCard {
 		animation: none;
+	}
+
+	/* The washes stay, they just stop moving. */
+	.section::before,
+	.section::after {
+		animation: none;
+	}
+
+	.kicker::after,
+	.emptyIcon,
+	.rankList li[data-podium="1"] .listRank::after,
+	.results[data-pending="true"] .resultsProgress::after {
+		animation: none;
+	}
+
+	.kicker::after {
+		opacity: 0;
+	}
+
+	.rankList li:hover .avatarFrame {
+		transform: none;
+	}
+
+	.avatarImage {
+		opacity: 1;
+		animation: none;
+	}
+}
+
+/* The six-column table has a min-content width of roughly 694px once its
+   tracks and gaps are added up, so it cannot fit a 640-767px viewport —
+   below that it overflowed and the whole page scrolled sideways. These
+   stacking rules used to sit in the 639px phone block, which left that
+   band broken; they get their own, wider breakpoint. The 639px block below
+   keeps only what is genuinely phone-specific (the 26rem card caps, the
+   trimmed header). */
+@media (max-width: 767px) {
+	/* No room for six tracks on a phone, so the row collapses to
+	   rank / avatar / stacked-detail and the column header is dropped with
+	   it — a header for tracks that no longer exist would only mislead. */
+	.listHeader {
+		display: none;
+	}
+	.rankList li {
+		grid-template-columns: 2.2rem 2.2rem minmax(0, 1fr);
+		column-gap: 0.5rem;
+		row-gap: 0.24rem;
+	}
+
+	.rankList li[data-podium] .avatarFrame,
+	.avatarFrame {
+		inline-size: 2.2rem;
+		block-size: 2.2rem;
+	}
+	/* Back to a real grid: the four detail fields stack in the third track.
+	   Every one of them is reset to left alignment here — the desktop
+	   centre/right rules used to leak through into the stacked layout, so a
+	   phone showed the name left-aligned, the program and GWA centred and the
+	   recognition pill right-aligned, all within one ragged little block. */
+	.listDetails {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: 0.12rem;
+		min-width: 0;
+	}
+
+	.listProgram,
+	.listGwa,
+	.listRecognition {
+		justify-content: flex-start;
+		text-align: left;
+	}
+
+	.listGwa {
+		display: flex;
+	}
+
+	.gwaLabel {
+		display: inline;
+	}
+	.listRecognition {
+		margin-top: 0.12rem;
 	}
 }
 
@@ -378,12 +1241,26 @@
 		font-size: 0.68rem;
 	}
 
-	.rankList {
+	.rankTable {
 		max-width: 26rem;
 		margin-inline: auto;
 		width: 100%;
 	}
 
+	/* Phones get the header card's identity only: kicker, term, title, lede.
+	   The podium cost roughly 700px of scroll before the actual rankings, and
+	   its three people are the first three rows of the table anyway. The legend
+	   goes with it — the pills it explains carry their own text labels, so no
+	   meaning is carried by colour alone and nothing is lost by dropping the
+	   key. Both are `display: none`, which takes them out of the accessibility
+	   tree too; that is correct here, since neither holds information the page
+	   does not already state. */
+	.podium,
+	.tierLegend {
+		display: none;
+	}
+
+	.headerCard,
 	.controls {
 		max-width: min(26rem, calc(100vw - 2rem));
 		width: 100%;
@@ -405,25 +1282,11 @@
 		padding-inline: 0.62rem;
 	}
 
-	.rankList li {
-		grid-template-columns: 2.2rem 2.2rem minmax(0, 1fr);
-		gap: 0.24rem 0.5rem;
+	.tieNote {
+		max-width: 26rem;
+		margin-inline: auto;
+		width: 100%;
 	}
 
-	.listDetails {
-		grid-template-columns: 1fr;
-		row-gap: 0.05rem;
-	}
-}
-
-@media (min-width: 960px) {
-	.heading {
-		max-width: none;
-	}
-
-	.heading h2 {
-		white-space: nowrap;
-		font-size: clamp(1.35rem, 1.62vw, 1.92rem);
-	}
 }
 

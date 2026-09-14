@@ -1,4 +1,3 @@
-import Link from "next/link";
 import PublicAchieversSection from "../(landing)/public-achievers/section";
 import styles from "./page.module.css";
 
@@ -13,24 +12,13 @@ export default async function Page({ searchParams }) {
 
   return (
     <main className={styles.page}>
-      <section className={styles.hero}>
-        <p className={styles.kicker}>Public Rankings</p>
-        <h1>Academic Achievers</h1>
-        <p>
-          Browse policy-safe published rankings and recognition highlights across supported
-          departments.
-        </p>
-        <div className={styles.actions}>
-          <a className={styles.primaryAction} href="#achievers">
-            Jump to Rankings
-          </a>
-          <Link className={styles.secondaryAction} href="/">
-            Back to Landing
-          </Link>
-        </div>
-      </section>
-
-      <PublicAchieversSection filters={{ term: params?.term, year: params?.year, program: params?.program }} />
+      {/* No hero of its own: the section's header card carries the <h1> along
+          with the term, the live counts and the tier legend, all derived from
+          the one fetch it already makes. A hero here would either duplicate
+          that or need a second query to say anything useful. */}
+      <PublicAchieversSection
+        filters={{ term: params?.term, year: params?.year, program: params?.program }}
+      />
     </main>
   );
 }

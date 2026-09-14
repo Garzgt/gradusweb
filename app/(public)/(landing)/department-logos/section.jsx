@@ -52,7 +52,16 @@ export default async function DepartmentLogosSection() {
         )}
 
         <div className={styles.rankingsCtaRow}>
-          <a className={styles.rankingsButton} href="/achievers">
+          {/* Opens in its own tab so the landing page stays put behind it.
+              `rel` is not optional alongside target="_blank": without noopener
+              the new tab gets a window.opener handle back to this one. */}
+          <a
+            aria-label="View Rankings (opens in a new tab)"
+            className={styles.rankingsButton}
+            href="/achievers"
+            rel="noopener noreferrer"
+            target="_blank"
+          >
             View Rankings
           </a>
         </div>

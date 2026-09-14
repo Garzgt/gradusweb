@@ -73,6 +73,143 @@ How to use it:
 
 (Move finished items here with a one-line note. Newest on top.)
 
+- Public Achievers page (`/achievers`) UI/UX + motion overhaul (2026-09-14),
+  verified against the running dev server with a headless-Chrome CDP probe
+  (real computed styles and rects, not eyeballed screenshots). Structural:
+  the row layout was a nested grid hand-nudged with margins to fake
+  alignment, so `.listDetails` is now `display: contents` and every cell is a
+  direct grid item of the row, sharing one `--rank-grid` track list with a
+  new sticky column-header row. Top 3 get gold/silver/bronze rank chips,
+  avatar rings, a row wash and taller rows (driven off `displayRank`, so a
+  tie at 3 decorates both). No leading-edge accent bar anywhere in the list,
+  hover or podium — tried, then removed on request as too busy next to the
+  coloured rank chips. Recognition is a colour-coded pill per tier — gold President's, navy Dean's, neutral grey for anything else. Dean's was rose/red first and got changed: red read as the brand maroon AND as a warning state next to the gold pill a row above, rather than as the second honour tier (navy measured 7.85:1 contrast). Note the live top 25 are all inside the President's band, so no Dean's pill actually renders against current data — it was checked by setting data-tier in a headless browser, nothing written anywhere. GWA
+  is tabular-nums with its own label. The unexplained `5.1`/`5.2` tie
+  suffixes now carry a note saying they share the rank. The filter bar got
+  `useTransition` via a new `AchieverFilterContext` provider, so a filter
+  change disables the selects, shows a spinner + result count, and dims the
+  stale list behind a progress sweep instead of looking frozen for the whole
+  server round-trip; plus a Reset filters button. Section heading is now
+  optional (`showHeading`) since /achievers rendered two stacked headers —
+  and the page hero it was consolidated into was then removed outright on
+  request, so /achievers now opens straight onto the filters and the table.
+  Casualty worth knowing about: the hero's Back to Landing link went with it,
+  so a visitor landing on /achievers cold has no in-page route back.
+  A header CARD then replaced it above the filter bar, and it carries the
+  `<h1>` (the interim `.srOnly` one in page.jsx is gone): kicker, active-term
+  badge, one-line lede, a top-three podium and a tier legend that doubles as
+  the key for the Recognition column's pills. It shipped first with four live
+  stat tiles (achievers listed, President's, Dean's, departments) and they
+  were replaced — with only President's Listers in the data, "0 Dean's
+  Listers" read as a broken widget and "25 achievers listed" just restated the
+  table. The podium is driven by `displayRank <= 3`, the SAME rule the table's
+  medal styling uses, so the two can never decorate different people, and ties
+  fall out of it without special-casing: two tied at 1 gives two golds and no
+  silver; a tie at 2 gives two silvers and no rank 3 plinth at all (standard
+  competition ranking skips to 4); a tie at 3 puts two people on one wider
+  bronze plinth labelled TIED. Verified against live data — `?program=BSBA`
+  really does tie at rank 3. DOM order is rank order for screen readers; CSS
+  `order` moves 1st to the visual centre, and that flips back to plain rank
+  order under 640px where the plinths stack. Everything in the card derives
+  from the list the section already fetched, so there is no second query and
+  the header cannot disagree with the table under it. Card layout is two
+  columns above 900px — text left, podium right, bottom-aligned — with the
+  tier legend moved INTO the text column rather than spanning the card's foot,
+  which is what stopped the left side reading as a hole once the podium made
+  the row tall. Text column anchors to `start`, not `center`; centred, it
+  floated with dead space above and below it. Card height went 447 -> 337 ->
+  291px across those two passes. The card is also not flat white: a gold glow
+  over the podium corner and a whisper of maroon opposite, over an off-white
+  diagonal — same two brand colours as the page backdrop, just tighter.
+  Under 640px the card shows its identity only (kicker, term, title, lede):
+  podium and legend are `display: none` there, since the podium cost ~700px of
+  scroll before the rankings and its three people ARE the first three table
+  rows, while the legend's pills carry text labels so nothing is conveyed by
+  colour alone. Card height on a phone went 755 -> 202px.
+  FIFTH real bug, found by sweeping widths rather than eyeballing two of them:
+  the page scrolled sideways at 640-767px (scrollWidth 712 on a 640 viewport).
+  The six-column table's min-content width is ~694px once tracks, gaps and
+  padding are summed, but the rules that collapse a row into the stacked
+  layout lived in the 639px phone block — so there was a whole tablet band
+  where the desktop grid applied and simply could not fit. Split into two
+  breakpoints: table stacking now has its own `max-width: 767px`, and the
+  639px block keeps only what is genuinely phone-specific. Pre-existing (the
+  old fixed 5.5rem/7rem tracks overflowed at ~686px too), just never caught.
+  Verified 0 overflow at 360/390/639/640/700/767/768/900/1440. The GWA bands moved into a `HONOR_BANDS`
+  constant in publicAchieversService.js and `honorTierForGwa` now reads from
+  it, so legend and tier logic are one source — matched on `max` only, which
+  preserves the old behaviour of no lower bound on the President's band.
+  Container also widened from the site-wide `--max-content-width` (1160px) to
+  a local `min(1320px, 100% - 2rem)`; the extra width goes into the Student
+  column and the override is local, so nothing else on the site moves.
+  Program and GWA then had to become proportional tracks rather than fixed
+  5.5rem/7rem ones: fixed, they absorbed none of the slack and got shoved
+  right by whatever the Student track did not use — measured at 1440px that
+  was 454px of dead space, putting their text at x=763/881 against a row
+  centre of 659. Their text had been `text-align: center` the whole time; it
+  was the TRACKS that were off, which is the sort of thing that only shows up
+  if you measure rather than eyeball. The filter bar's visible result count and
+  its Reset filters button were both removed later on request; what remains is
+  the in-flight "Updating rankings" spinner plus a permanently-mounted,
+  visually hidden live region — a live region that mounts and unmounts along
+  with the pending row would be missed by most screen readers. `resetFilters`
+  and the `isFiltered` prop were deleted with the button rather than left
+  dangling. Also dropped the inline "GWA" prefix on
+  desktop (the sticky header already says it, and it was centring the
+  "GWA 1.0165" pair rather than the number) while keeping it under 640px,
+  where the header row is hidden. Text now centres exactly on its track
+  centre in both columns.
+  Four real bugs found and fixed along the way, all pre-existing except the
+  last two: (1) mobile stacked the row fields but never reset the desktop
+  centre/right text-align, so a phone showed one ragged block; (2)
+  `.controls label`/`select` had no `min-width: 0`, so the Program select's
+  widest option pushed it through the card edge below ~430px; (3)
+  `.section { overflow: hidden }` made it a scroll container, which kills
+  `position: sticky` anywhere inside — now `overflow: hidden; overflow: clip`
+  so old browsers keep the floor and modern ones get working sticky;
+  (4) `animation-fill-mode: both` on the table entrance pinned opacity as a
+  running animation value, which outranks declared style and silently ate
+  the pending-state dim — `backwards` instead. Motion notes worth keeping:
+  the shared `gradus-stagger` system does NOT scale to a 25-row table —
+  measured, it puts 25 `will-change` layers up, Chrome queues that many
+  composited animations, and rows trickled in over ~40s (row 21 scheduled to
+  start 37s after load). Replaced with one container-level 620ms animation.
+  Same lesson for `gradus-reveal` on any element taller than the viewport.
+  Also: the kicker pulse ring was an infinitely animated `box-shadow`
+  (main-thread repaint every frame, forever) and is now a transform+opacity
+  layer; avatars cross-fade in a fixed frame instead of popping from initials
+  to photo; the result count sits on the filter card's true centre line via a
+  three-track grid, so it stays centred whether or not the Reset button is
+  rendered. Backdrop is now flat `#f8fafd` on both the section and the page:
+  the section's two radial tints, its animated ::before glow and its 22px red
+  ::after grid pattern are all gone (asked for plain), and the page's
+  cream-to-tan gradient went with them since on a flat section it showed as a
+  hard seam above and a stray tan stripe below. Side benefit: nothing
+  overflows the section any more, so it no longer needs an `overflow` value at
+  all and the `hidden`/`clip` pair that was propping up the sticky header
+  could go too. Deleted four dead `return null`
+  stubs (AchieverCard, AchieverLeaderboard, AchieverFilters,
+  RankingCriteriaLink) with zero importers. Verified: 0 horizontal overflow
+  at 360/390/1440, 0 hidden rows at 3/8/15/25/35s both normal and
+  `prefers-reduced-motion`, filter round-trip lands 18 rows for BSIT with
+  aria-busy toggling correctly, empty state renders, lint clean, production
+  build passes. Landing page's View Rankings CTA
+  (`department-logos/section.jsx`) opens /achievers in a new tab with
+  `rel="noopener noreferrer"` — without `noopener` the new tab holds a
+  `window.opener` handle back to the landing page. The footer's own Achievers
+  link was deliberately left same-tab since it sits among in-page anchors.
+  Backdrop, final state: the flat `#f8fafd` was a staging post, not the
+  destination. It is now an awards-hall stage light — a gold wash thrown from
+  above the fold plus a counter-drifting warm tide along the bottom, both
+  inset zero horizontally and translating on Y only, so nothing can overflow
+  sideways and the section still needs no `overflow` value (which is what
+  keeps the sticky header cheap). The reason the FIRST backdrop failed is
+  worth remembering: it was legible. Small radial tints plus a hard 22px red
+  grid read as texture behind a dense white table. The fix was scale, not
+  subtlety alone — washes far wider than the viewport with long transparent
+  falloffs have no perceptible edge. Measured over a 7s window: average RGB
+  delta 1.57/px, max 18 — present, never distracting.
+
 - Preferred rooms now honored at placement time, not fought for afterwards
   (2026-09-09). Reported as "SOCSCI 313's preferred room is SCI LAB but one of
   its two split sessions is in RM 103". Investigation found NO engine bug in

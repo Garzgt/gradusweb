@@ -29,12 +29,20 @@ const HONOR_LABELS = {
 // A GWA genuinely outside both bands returns null — that entry doesn't
 // qualify for a real honor and is excluded from the rankings entirely
 // (see the achievers filter below), not shown with a fake fallback label.
+// Single source for the bands, so the legend rendered in the page header can
+// never drift from the logic that actually assigns a tier. Ordered ascending
+// and matched on `max` alone, which reproduces the previous behaviour exactly:
+// there is deliberately no lower bound on the first band, so a GWA below 1.00
+// still reads as President's rather than falling through to null.
+const HONOR_BANDS = [
+  { tier: "presidents", label: HONOR_LABELS.presidents_list, max: 1.25, range: "GWA 1.00 to 1.25" },
+  { tier: "deans", label: HONOR_LABELS.deans_list, max: 1.75, range: "GWA 1.26 to 1.75" },
+];
+
 function honorTierForGwa(gwa) {
   const n = Number(gwa);
   if (!Number.isFinite(n)) return null;
-  if (n <= 1.25) return HONOR_LABELS.presidents_list;
-  if (n <= 1.75) return HONOR_LABELS.deans_list;
-  return null;
+  return HONOR_BANDS.find((band) => n <= band.max)?.label ?? null;
 }
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
@@ -198,6 +206,7 @@ export async function getPublicAchieversData(filters = {}) {
       ? `${SEMESTER_LABEL[selectedTerm.semester] ?? `Semester ${selectedTerm.semester}`}, A.Y. ${selectedTerm.school_year}`
       : null,
     isFiltered,
+    honorBands: HONOR_BANDS.map(({ tier, label, range }) => ({ tier, label, range })),
     criteriaUrl: "/legal/terms#recognition-criteria",
     disclaimer:
       "Public rankings are evaluated automatically from finalized grades — no manual review step. Draft records and sensitive identifiers are never shown.",
