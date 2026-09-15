@@ -153,7 +153,7 @@ export default function PlatformDetailPage({ cardId }) {
             card.screenshotOrientation === "portrait" ? styles.bannerPreviewPortrait : styles.bannerPreviewLandscape
           }`}
         >
-          <Image alt={card.bannerPreview.alt} fill sizes="320px" src={card.bannerPreview.src} />
+          <Image alt={card.bannerPreview.alt} fill priority sizes="320px" src={card.bannerPreview.src} />
         </div>
       </section>
 

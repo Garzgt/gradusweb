@@ -20,20 +20,20 @@ export const DOWNLOAD_RELEASES = {
   desktop: {
     status: "Available",
     available: true,
-    version: "v1.0.0",
+    version: "v1.0.1",
     sizeLabel: "88.3 MB",
     actionLabel: "Download for Windows",
     actionHref:
-      "https://murnovdfkbgmxynw.public.blob.vercel-storage.com/desktop/GRADUS-Teacher-Setup-1.0.0-Oh5jqYfSzCPOpnPJ1Ho6rTj7IGWOoz.exe",
+      "https://murnovdfkbgmxynw.public.blob.vercel-storage.com/desktop/Gradus_Teacher_v1.0.1.exe",
   },
   mobile: {
     status: "Available",
     available: true,
-    version: "v1.0.0",
-    sizeLabel: "92.9 MB",
+    version: "v1.0.1",
+    sizeLabel: "93.0 MB",
     actionLabel: "Download for Android",
     actionHref:
-      "https://murnovdfkbgmxynw.public.blob.vercel-storage.com/mobile/GRADUS-Student-1.0.0.apk",
+      "https://murnovdfkbgmxynw.public.blob.vercel-storage.com/mobile/Gradus_Student_V1.0.1.apk",
   },
 };
 
@@ -52,7 +52,7 @@ const downloadCards = [
     category: "Education · Windows App",
     screenshotOrientation: "landscape",
     // Shown only in the hero banner on laptop/desktop widths (hidden on mobile).
-    bannerPreview: { src: "/PlatformImage/desktop/screenshot-7.png", alt: "Teacher login screen" },
+    bannerPreview: { src: "/PlatformImage/loginDesktop.png", alt: "Teacher login screen" },
     tagline: "Grading and encoding, built for teachers.",
     description:
       "Install on your Windows PC for the full grading workflow: gradebook computation, attendance, and classlist import in one desktop app.",
@@ -69,12 +69,14 @@ const downloadCards = [
       { label: "Network", detail: "Internet connection required for login and grade sync" },
     ],
     screenshots: [
+      { src: "/PlatformImage/loginDesktop.png", alt: "Teacher login screen" },
       { src: "/PlatformImage/desktop/screenshot-1.png", alt: "Teacher dashboard — class overview and term summary" },
-      { src: "/PlatformImage/desktop/screenshot-2.png", alt: "Official class roster" },
-      { src: "/PlatformImage/desktop/screenshot-3.png", alt: "Gradebook — component weight settings" },
-      { src: "/PlatformImage/desktop/screenshot-4.png", alt: "Attendance encoder, per meeting" },
-      { src: "/PlatformImage/desktop/screenshot-5.png", alt: "Gradebook — quiz, activity, and exam scores" },
-      { src: "/PlatformImage/desktop/screenshot-6.png", alt: "Submission Center — grade sheet export" },
+      { src: "/PlatformImage/desktop/screenshot-2.png", alt: "My Classes — section selector" },
+      { src: "/PlatformImage/desktop/screenshot-3.png", alt: "Official class roster" },
+      { src: "/PlatformImage/desktop/screenshot-4.png", alt: "Gradebook — component weight settings" },
+      { src: "/PlatformImage/desktop/screenshot-5.png", alt: "Gradebook — quiz and activity scores" },
+      { src: "/PlatformImage/desktop/screenshot-6.png", alt: "Scores — midterm meeting entry" },
+      { src: "/PlatformImage/desktop/screenshot-7.png", alt: "Submission Center — grade sheet export" },
     ],
     // iconBg backs the transparent icon.png with Mobile's real navy (#1a3c5e)
     // so both platform icons read as a matched set instead of one navy tile
@@ -98,7 +100,7 @@ const downloadCards = [
     category: "Education · Android App",
     screenshotOrientation: "portrait",
     // Shown only in the hero banner on laptop/desktop widths (hidden on mobile).
-    bannerPreview: { src: "/PlatformImage/mobile/screenshot-7.png", alt: "Sign-in screen" },
+    bannerPreview: { src: "/PlatformImage/loginMobile.png", alt: "Sign-in screen" },
     tagline: "Grades, advising, and recognition in your pocket.",
     description:
       "Track grades and GWA in real time, build your advising plan, check enrollment status, and follow recognition rankings — all from your phone.",
@@ -115,12 +117,17 @@ const downloadCards = [
       { label: "Network", detail: "Internet connection required for login and to load grades" },
     ],
     screenshots: [
+      { src: "/PlatformImage/loginMobile.png", alt: "Sign-in screen" },
       { src: "/PlatformImage/mobile/screenshot-1.png", alt: "Student home — GWA and active term overview" },
       { src: "/PlatformImage/mobile/screenshot-2.png", alt: "My Schedule — weekly class timetable" },
       { src: "/PlatformImage/mobile/screenshot-3.png", alt: "My Grades — GWA and subject grade cards" },
-      { src: "/PlatformImage/mobile/screenshot-4.png", alt: "Build Plan — advising subject selection" },
-      { src: "/PlatformImage/mobile/screenshot-5.png", alt: "Student profile" },
-      { src: "/PlatformImage/mobile/screenshot-6.png", alt: "Subject grade detail breakdown" },
+      { src: "/PlatformImage/mobile/screenshot-4.png", alt: "Subject grade detail breakdown" },
+      { src: "/PlatformImage/mobile/screenshot-5.png", alt: "My Recognition — live ranking and earned honors" },
+      { src: "/PlatformImage/mobile/screenshot-6.png", alt: "Honor Criteria — President's List and Dean's List requirements" },
+      { src: "/PlatformImage/mobile/screenshot-7.png", alt: "Evaluation Viewer — scan your PSU evaluation" },
+      { src: "/PlatformImage/mobile/screenshot-8.png", alt: "Build Plan — pick a teacher for your subject" },
+      { src: "/PlatformImage/mobile/screenshot-9.png", alt: "Advising Form Preview — schedule and total units" },
+      { src: "/PlatformImage/mobile/screenshot-10.png", alt: "Student profile" },
     ],
     // iconBg is moot here — Mobile's icon.png already has this navy baked in
     // (opaque, no transparency) — kept identical to Desktop's for a shared data model.

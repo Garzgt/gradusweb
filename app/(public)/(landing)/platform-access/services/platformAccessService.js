@@ -19,7 +19,7 @@ const platformAccessCards = [
     id: "mobile",
     title: "Mobile App",
     status: DOWNLOAD_RELEASES.mobile.status,
-    imageSrc: "/PlatformImage/mobile/screenshot-7.png",
+    imageSrc: "/PlatformImage/loginMobile.png",
     imageAlt: "Mobile student sign-in screen",
     // Screenshot is portrait; show it uncropped instead of cover-cropping it
     // to fit the shared 16:9 box. Lighter than the screenshot's own navy
@@ -40,7 +40,7 @@ const platformAccessCards = [
     id: "desktop",
     title: "Desktop App",
     status: DOWNLOAD_RELEASES.desktop.status,
-    imageSrc: "/PlatformImage/desktop/screenshot-7.png",
+    imageSrc: "/PlatformImage/loginDesktop.png",
     imageAlt: "Desktop teacher login screen",
     note: "Teacher-focused grading and encoding experience.",
     metadata: [
