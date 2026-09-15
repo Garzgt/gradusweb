@@ -1,5 +1,4 @@
 "use client";
-import { useState, useCallback } from "react";
 import styles from "../page.module.css";
 
 function IconCheck() {
@@ -653,15 +652,6 @@ function buildAIDiagnosticReport(job) {
 export default function GenerationSummary({ job }) {
   const { status, summary = {}, started_at, finished_at } = job;
   const isFailed = status === "failed";
-  const [copied, setCopied] = useState(false);
-
-  const handleCopyDiag = useCallback(() => {
-    const report = buildAIDiagnosticReport(job);
-    navigator.clipboard.writeText(report).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
-    }).catch(() => {});
-  }, [job]);
 
   const durationMs = summary.duration_ms ?? (
     started_at && finished_at
@@ -780,13 +770,6 @@ export default function GenerationSummary({ job }) {
                 Full run diagnostics for unscheduled subjects, conflicts, and recommended adjustments.
               </p>
             </div>
-            <button
-              type="button"
-              className={copied ? styles.btnCopyDiagDone : styles.btnCopyDiag}
-              onClick={handleCopyDiag}
-            >
-              {copied ? "Copied!" : "Copy for Claude"}
-            </button>
           </div>
 
           {strategyMeta?.enabled ? (

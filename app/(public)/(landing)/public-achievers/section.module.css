@@ -26,9 +26,9 @@
 	z-index: 0;
 	pointer-events: none;
 	background:
-		radial-gradient(132% 80% at 50% -4%, rgba(255, 180, 0, 0.22), transparent 70%),
-		radial-gradient(92% 64% at 88% 2%, rgba(128, 0, 0, 0.1), transparent 72%);
-	animation: achieverStageLight 26s ease-in-out infinite;
+		radial-gradient(132% 80% at 50% -4%, rgba(255, 180, 0, 0.3), transparent 70%),
+		radial-gradient(92% 64% at 88% 2%, rgba(128, 0, 0, 0.14), transparent 72%);
+	animation: achieverStageLight 15s ease-in-out infinite;
 }
 
 /* Warm tide along the bottom, drifting against the light so the two never
@@ -41,9 +41,9 @@
 	z-index: 0;
 	pointer-events: none;
 	background:
-		radial-gradient(104% 70% at 12% 104%, rgba(128, 0, 0, 0.12), transparent 74%),
-		radial-gradient(92% 62% at 78% 108%, rgba(255, 180, 0, 0.16), transparent 76%);
-	animation: achieverTide 34s ease-in-out infinite;
+		radial-gradient(104% 70% at 12% 104%, rgba(128, 0, 0, 0.16), transparent 74%),
+		radial-gradient(92% 62% at 78% 108%, rgba(255, 180, 0, 0.22), transparent 76%);
+	animation: achieverTide 19s ease-in-out infinite;
 }
 
 .container {
@@ -73,9 +73,54 @@
    to define it, so spacing is the only thing separating it from the controls
    above and the table below. */
 .podiumBlock {
+	position: relative;
 	margin: 0.5rem 0 0.2rem;
 	display: grid;
 	justify-items: center;
+}
+
+/* Stage floor glow behind the whole podium, separate from the tighter halo
+   on the rank 1 avatar below. Wide and low, like a bank of floor lights
+   under the plinths rather than an overhead spot, and it drifts sideways
+   a little as it breathes so it reads as a light source, not a sticker.
+   z-index puts it behind every plinth without touching their own stacking -
+   the plinths are positioned descendants and paint after a lower sibling
+   layer by default.
+
+   inline-size caps at 100%, not more: .podiumBlock is confirmed (measured)
+   to stretch to the exact same width as the filter bar and table beside it
+   at every viewport, so 100% already reaches their shared edges - going
+   wider than that (150% was tried first) pushed this past the real page
+   edge on anything narrower than ~682px and caused genuine horizontal
+   scroll, invisible to a plain "does anything overflow" element sweep since
+   a ::before is not a real DOM node that sweep can see. Caught by comparing
+   document.scrollWidth against the viewport width instead. */
+.podiumBlock::before {
+	content: "";
+	position: absolute;
+	z-index: 0;
+	left: 50%;
+	bottom: -1.5rem;
+	inline-size: min(64rem, 100%);
+	block-size: 18rem;
+	pointer-events: none;
+	background:
+		radial-gradient(60% 100% at 32% 100%, rgba(179, 187, 202, 0.32), transparent 68%),
+		radial-gradient(46% 100% at 50% 100%, rgba(240, 180, 0, 0.4), transparent 70%),
+		radial-gradient(60% 100% at 68% 100%, rgba(192, 124, 67, 0.3), transparent 68%);
+	filter: blur(2px);
+	/* Centring is baked into every keyframe below (translateX(-50%) first,
+	   the breathing motion after) rather than split across a separate
+	   margin-left. A margin-left computed with its own min() cannot stay in
+	   sync with inline-size's own min() at every container width - the two
+	   resolve independently, so the offset drifts off-centre and, at some
+	   widths, pushes this past the left edge into real horizontal scroll.
+	   translateX(-50%) is always exactly half of this element's own resolved
+	   width, however that width was computed, so it can't drift. This static
+	   transform is also the resting value reduced motion falls back to once
+	   the animation below is turned off. */
+	transform: translateX(-50%);
+	animation: podiumStageGlow 9s ease-in-out infinite;
 }
 
 /* Keeps the <h1> in the accessibility tree and the document outline while
@@ -106,6 +151,8 @@
    animation values, which outrank declared style, and the pending-state dim
    on .podiumBlock sets opacity on this same subtree. */
 .podium {
+	position: relative;
+	z-index: 1;
 	margin: 0;
 	width: 100%;
 	padding: 0;
@@ -564,10 +611,18 @@
 	   silently swallowed the pending-state dim below, which set opacity on
 	   this same element. `backwards` still hides the table before the first
 	   frame paints, then releases the property once the run ends. */
-	animation: achieverTableIn 620ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+	/* Two animations on one property list, run together: the one-shot entrance
+	   above, and a slow breathing glow that keeps running after it. box-shadow
+	   isn't clipped by this element's own overflow:hidden below - overflow only
+	   clips content and children that spill past the border box, not the box's
+	   own shadow, which paints outside that edge regardless - so the glow can
+	   bleed into the page backdrop around the table without needing a separate
+	   wrapper element. */
+	animation:
+		achieverTableIn 620ms cubic-bezier(0.16, 1, 0.3, 1) backwards,
+		rankTableGlow 10s ease-in-out 620ms infinite;
 	border-radius: var(--radius-lg);
 	border: 1px solid rgba(128, 0, 0, 0.16);
-	box-shadow: 0 12px 24px rgba(35, 38, 48, 0.08);
 	background: #ffffff;
 	/* Same reasoning as .section above: `hidden` as the floor, `clip` where
 	   supported so the header row inside can actually stick. */
@@ -1001,11 +1056,11 @@
 	0%,
 	100% {
 		transform: translate3d(0, 0, 0);
-		opacity: 0.82;
+		opacity: 0.7;
 	}
 
 	50% {
-		transform: translate3d(0, 3.5%, 0);
+		transform: translate3d(0, 7%, 0);
 		opacity: 1;
 	}
 }
@@ -1018,8 +1073,8 @@
 	}
 
 	50% {
-		transform: translate3d(0, -4%, 0);
-		opacity: 0.78;
+		transform: translate3d(0, -8%, 0);
+		opacity: 0.62;
 	}
 }
 
@@ -1110,6 +1165,44 @@
 	}
 }
 
+/* Ambient recognition glow behind the ranking list - the "top 4 to 25"
+   background. Breathes between the original neutral card shadow and a
+   soft warm halo, slow enough to read as ambient light rather than a
+   loading state, and never touches row content since box-shadow paints
+   outside the table's own overflow:hidden box. */
+@keyframes rankTableGlow {
+	0%,
+	100% {
+		box-shadow: 0 12px 24px rgba(35, 38, 48, 0.08), 0 0 0 rgba(240, 180, 0, 0);
+	}
+
+	50% {
+		box-shadow: 0 16px 38px rgba(35, 38, 48, 0.1), 0 0 46px 6px rgba(240, 180, 0, 0.16);
+	}
+}
+
+/* Wide floor-light glow behind the podium, drifting sideways as it breathes
+   so it reads as a moving light source. Y/X translation and opacity only -
+   same rule as .section::before/::after above and for the same reason: this
+   box is already sized to exactly 100% of .podiumBlock (see the width note
+   above), so a scale() here would grow it PAST that width at the top of
+   every cycle and reopen the same horizontal-scroll bug the width cap just
+   closed - confirmed by measurement, a scale(1.06) version measured a few
+   extra px of scrollWidth at some viewports depending on which animation
+   frame the measurement happened to land on. */
+@keyframes podiumStageGlow {
+	0%,
+	100% {
+		transform: translateX(-50%) translate3d(0, 0, 0);
+		opacity: 0.7;
+	}
+
+	50% {
+		transform: translateX(-50%) translate3d(1.2%, -6%, 0);
+		opacity: 1;
+	}
+}
+
 @keyframes achieverEmptyFloat {
 	0%,
 	100% {
@@ -1122,7 +1215,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+	/* Still needs the entrance to end in its resolved (opaque) state, so this
+	   keeps the one-shot fill and only drops the looping glow next to it. */
 	.rankTable {
+		animation: achieverTableIn 1ms backwards;
+		box-shadow: 0 12px 24px rgba(35, 38, 48, 0.08);
+	}
+
+	.podiumBlock::before {
 		animation: none;
 	}
 
