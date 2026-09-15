@@ -135,7 +135,78 @@ How to use it:
   breakpoints: table stacking now has its own `max-width: 767px`, and the
   639px block keeps only what is genuinely phone-specific. Pre-existing (the
   old fixed 5.5rem/7rem tracks overflowed at ~686px too), just never caught.
-  Verified 0 overflow at 360/390/639/640/700/767/768/900/1440. The GWA bands moved into a `HONOR_BANDS`
+  Verified 0 overflow at 360/390/639/640/700/767/768/900/1440.
+  FINAL shape of the top of the page, replacing everything above: the header
+  card is gone entirely (no border, background or shadow), and what sits above
+  the filter bar is just the top-three podium, scaled up — 6.4rem/5rem avatars,
+  taller plinths, and each person now carries their own recognition pill. The
+  table below is the exact COMPLEMENT of the podium predicate
+  (`displayRank > 3`), so ranks 1-3 no longer appear twice: the list starts at
+  4, or at 5 when a tie at 3 puts two people on the bronze plinth (verified on
+  live BSBA data — podium 1/2/3+3, table starts 5, no gap and no duplicate).
+  The `<h1>` is back to a `.srOnly` clip-path element since nothing visible
+  carries it any more. Consequences worth knowing: the kicker, term badge,
+  lede and tier legend all went with the card — the term is still readable off
+  the filter bar's own selects, and the pills carry text labels so the legend
+  was not load-bearing. `hasTies` is now computed from the REMAINING rows, not
+  the full set, since a tie inside the podium shows as "3 TIED" on the plinth
+  rather than as a `.N` suffix. Deleted with the card: `.headerCard`,
+  `.headerTop/Body/Text`, `.termBadge`, `.headerLede`, `.tierLegend`,
+  `.tierRange`, `.kicker` and its pulse ring, plus every `li[data-podium]`
+  table-row rule and the `achieverRankShine` keyframe, all of which had become
+  unreachable. Final position: the podium sits UNDER the filter bar, not above
+  it, and it lives inside `<AchieverResults>` rather than beside it — the top
+  three change with the filter exactly as the table does, so it has to dim and
+  go inert during an in-flight change too; left outside the results pane it
+  would have stayed bright and live while showing a stale top three. Verified
+  mid-transition: podium and table both at opacity 0.42. Then scaled up hard
+  and given a proper stage treatment: rank 1 avatar 144px / ranks 2-3 112px
+  (was 102/80), display-serif names, chunky glossed steps, and per-plinth
+  entrance that deliberately runs OUT of rank order — 2nd lands at 0ms, 3rd at
+  95ms, the winner at 190ms — so the eye finishes in the middle. The step grows
+  up from its own base (`transform-origin: bottom` + scaleY) and the person
+  rises in 200ms behind it. Rank 1 also gets a breathing gold halo behind the
+  avatar and a single slow glint across its step (idle for the first 78% of a
+  6s cycle, so it reads as a glint, not a loop). Every one of these is
+  transform + opacity only and every one uses `backwards` fill, for the reason
+  learned earlier on .rankTable: a forwards fill pins the property as a running
+  animation value, which outranks declared style — and the pending dim sets
+  opacity on this exact subtree. Verified running: base delays 0/0.095/0.19s,
+  halo scale sampled at 0.94 -> 1.01 -> 1.06, all finished and released by
+  1.6s. Sizes are `clamp()`-based so they shrink with the viewport; the halo
+  gets its own smaller size under 640px, where a desktop-sized one would spill
+  past a full-width stacked plinth. Scaled once more after that, to its final
+  size: rank 1 avatar 200px, ranks 2-3 152px, steps 230px wide at 115/84/72px
+  tall. The podium hover lift was removed at the same time (verified: the
+  avatar transform stays `none` with the cursor parked on it) — the table's
+  own row hover is a different selector and is untouched. 0 overflow at
+  360/390/640/700/900/1100/1440. Last width pass: the filter bar and the rank
+  table are capped at 1200px via a `--panel-width` custom property on
+  .container, while .container itself stays 1320px — so the two panels pull in
+  but the podium keeps the full width. The cap goes on `.results` rather than
+  on `.rankTable` directly, which keeps the progress sweep aligned to the same
+  edges; `.podiumBlock` is inside that pane too but is unaffected, its content
+  being centred and narrower than the cap.
+  OPEN SLOTS (2026-09-15, after the live data dropped to a single published
+  achiever and the page rendered as one lonely gold plinth): the ranking is
+  now drawn as a fixed frame of 25 places. The podium always shows its three
+  plinths and the table always shows 22 rows; places nobody holds yet render
+  as muted `??` placeholders — dashed rings, no fill, `Open slot` pill — and
+  turn into real entries the moment grades are finalized. The subtle part is
+  telling an OPEN place apart from one that does not exist: nobody at rank 3
+  can mean "not enough achievers yet" (placeholder is right) or "two people
+  tied at 2, so standard competition ranking skips to 4" (a placeholder there
+  would be a lie). `rankedAchievers.length < rank` separates them. Verified by
+  simulating the shapes the live DB cannot currently produce: 1 achiever gives
+  1 filled + 2 open; 2 tied at 1 gives one shared gold plinth, NO rank 2, and
+  rank 3 open; 4 with a tie at 2 gives gold + a shared silver and correctly no
+  rank 3 at all. Zero achievers still falls through to the existing empty
+  state rather than a wall of `??`, since that copy explains WHY nothing is
+  published. Every placeholder cell is `aria-hidden` with one `.srOnly` line
+  carrying the meaning — a screen reader reading "question mark" 22 times
+  would be worse than useless. Medal colour stays on an open plinth's step
+  (the place exists; the person does not yet) and only the figure above it is
+  muted. The GWA bands moved into a `HONOR_BANDS`
   constant in publicAchieversService.js and `honorTierForGwa` now reads from
   it, so legend and tier logic are one source — matched on `max` only, which
   preserves the old behaviour of no lower bound on the President's band.

@@ -47,6 +47,20 @@ function honorTierForGwa(gwa) {
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
+// Google Sign-In profile photos come back from the URL as a small 96x96
+// crop (the URL ends in something like "=s96-c"). That was fine for the
+// old 40px table avatar, but the podium now shows the rank 1 photo at up
+// to 200px, so a 96px source gets stretched more than 2x and looks
+// blurry. Google's photo CDN can serve any size from the same URL, so we
+// just ask for a bigger crop here instead of scaling the small one up in
+// the browser. Only touches real Google photo URLs (matched by the
+// trailing "=sNNN-c" pattern) - any other avatar source, including a
+// future Supabase Storage URL, passes through unchanged.
+function upgradeGoogleAvatarSize(url, size = 400) {
+  if (!url) return url;
+  return url.replace(/=s\d+(-c)?$/, `=s${size}$1`);
+}
+
 // Student records are stored with whatever casing they were entered in —
 // some "Ana Dizon", some "PATRICK CEPRES" — which reads as an inconsistent
 // mess once names sit side by side in an aligned table. Normalize to Title
@@ -138,7 +152,7 @@ export async function getPublicAchieversData(filters = {}) {
       userIds.map(async (userId) => {
         const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
         const meta = data?.user?.user_metadata;
-        avatarByUserId[userId] = meta?.avatar_url ?? meta?.picture ?? null;
+        avatarByUserId[userId] = upgradeGoogleAvatarSize(meta?.avatar_url ?? meta?.picture ?? null);
       })
     );
 
