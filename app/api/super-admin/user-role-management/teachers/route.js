@@ -101,13 +101,16 @@ async function issueSetPasswordLink(userId, teacherId, email, name, baseUrl) {
   return emailSent;
 }
 
-// "Delete Account" (see DELETE handler below) never hard-deletes — it bans
-// the auth account and unlinks it, because a whole web of tables carry
-// non-cascading FKs onto profiles.user_id / auth.users.id once an account
-// has any real history. Left alone, every delete-then-relink-with-a-
-// different-email cycle would leave that old banned account sitting around
-// forever, orphaned. This purges it for real once a teacher gets a new
-// account.
+// "Delete Account" (see DELETE handler below) can't hard-delete directly —
+// a whole web of tables carry non-cascading FKs onto profiles.user_id /
+// auth.users.id once an account has any real history, so a raw DELETE on
+// profiles/auth.users fails with a Postgres FK violation. This function
+// clears those FKs first, then hard-deletes for real — DELETE calls it
+// immediately so the email is free for ANY teacher to reuse right away,
+// not just this same teacher on some future re-link. It's also called
+// again from the "link" action below as a fallback safety net, in case a
+// past purge failed partway and left an orphaned deactivated+banned row
+// behind.
 //
 // Every FK column onto profiles.user_id / auth.users.id in the schema,
 // split by nullability (checked directly against GradusTableStructure.sql,
@@ -405,10 +408,11 @@ export async function PATCH(request) {
       metadata: { teacher_id, email: normalizedEmail, email_sent: emailSent },
     });
 
-    // This teacher just got a brand-new account — if they were previously
-    // "deleted" (banned + unlinked, never hard-deleted), that old account
-    // would otherwise sit around orphaned forever. Find it via the delete
-    // event's own audit log and purge it for real now that it's safe to.
+    // Fallback safety net: DELETE already purges a teacher's old account
+    // immediately, but if that purge failed partway, a deactivated+banned
+    // orphan can still be sitting around. This teacher just got a brand-new
+    // account, so find the old one via the delete event's own audit log and
+    // retry the purge now that it's safe to.
     const { data: deleteEvents } = await supabaseAdmin
       .from("admin_audit_logs")
       .select("metadata")
@@ -605,14 +609,12 @@ export async function PATCH(request) {
 }
 
 // ── DELETE — revoke login account, keep teacher record ──────────────────────
-// NOTE: this cannot hard-delete the profiles/auth.users rows. Grades,
-// attendance entries, notifications, classlist import logs, and admin audit
-// logs all carry non-cascading foreign keys onto profiles.user_id / auth.users
-// once an account has any history, so a real DELETE always fails with a
-// Postgres FK violation (surfaced by Supabase as "Database error deleting
-// user"). Deactivating + banning the account achieves the same outcome the UI
-// promises — login revoked, teacher record intact — without touching that
-// history.
+// Deactivates + bans first (so access is revoked even if the purge below
+// fails partway), then immediately hard-deletes the account for real via
+// purgeOrphanedAccount — which clears every non-cascading FK first, so it
+// doesn't hit the Postgres FK violation a raw delete would. Doing this at
+// delete time, not deferred to some future re-link, is what makes the
+// teacher's old email immediately reusable by ANY other teacher.
 export async function DELETE(request) {
   let body;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
@@ -664,6 +666,13 @@ export async function DELETE(request) {
     event: "teacher_account_deleted",
     metadata: { teacher_id, user_id: userId },
   });
+
+  // Purge for real right now, so the email is free for any other teacher to
+  // use immediately (link or change-email) instead of staying locked to this
+  // dead row until some future re-link. If it fails partway, it's logged as
+  // orphaned_teacher_account_purge_failed and the deactivate+ban above still
+  // blocks the account as a fallback.
+  await purgeOrphanedAccount(userId, teacher_id);
 
   return NextResponse.json({ ok: true });
 }
