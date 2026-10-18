@@ -31,7 +31,7 @@ export const DOWNLOAD_RELEASES = {
     available: true,
     version: "v1.0.1",
     sizeLabel: "93.0 MB",
-    actionLabel: "Download for Android",
+    actionLabel: "Download for Mobile",
     actionHref:
       "https://murnovdfkbgmxynw.public.blob.vercel-storage.com/mobile/Gradus_Student_V1.0.1.apk",
   },
@@ -92,12 +92,12 @@ const downloadCards = [
   },
   {
     id: "mobile",
-    platformLabel: "Mobile App · Android",
+    platformLabel: "Mobile App · Mobile OS",
     logoSrc: "/PlatformImage/mobile-app-icon.png",
     logoAlt: "GRADUS Student Mobile app icon",
     title: "GRADUS Student Mobile",
     developer: "GRADUS Capstone Team",
-    category: "Education · Android App",
+    category: "Education · Mobile App",
     screenshotOrientation: "portrait",
     // Shown only in the hero banner on laptop/desktop widths (hidden on mobile).
     bannerPreview: { src: "/PlatformImage/loginMobile.png", alt: "Sign-in screen" },
@@ -111,7 +111,7 @@ const downloadCards = [
       "Push notifications for posted grades",
     ],
     requirements: [
-      { label: "Operating System", detail: "Android 7 to 16" },
+      { label: "Operating System", detail: "Android OS 7 to 16" },
       { label: "Storage", detail: "~100 MB free storage" },
       { label: "Permissions", detail: "Notifications" },
       { label: "Network", detail: "Internet connection required for login and to load grades" },

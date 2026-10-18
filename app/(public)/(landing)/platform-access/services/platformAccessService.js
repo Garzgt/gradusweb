@@ -29,7 +29,7 @@ const platformAccessCards = [
     imageBg: "#2a567f",
     note: "Student access for grades, schedules, and recognition updates.",
     metadata: [
-      "Android support",
+      "Mobile support",
       `Latest package: ${DOWNLOAD_RELEASES.mobile.version}`,
       `Install size: ${DOWNLOAD_RELEASES.mobile.sizeLabel}`,
     ],
