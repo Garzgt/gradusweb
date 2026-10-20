@@ -167,7 +167,7 @@ export default function DraggableScheduleTable({
   onDrop,
   onVenueEdit,
   onTeacherEdit,
-  availabilityMap,   // { "day-startRow": { status, currentVenueFree } } | null
+  availabilityMap,   // { slots: { "day-startRow": { status, currentVenueFree } }, breakCells: ["day-startRow", ...] } | null
   onDragStarted,     // (entry) => void
   onDragEnded,       // () => void
   pooledSubjects,    // [{ poolItemId, subject, pattern, parts: [...] }]
@@ -264,20 +264,39 @@ export default function DraggableScheduleTable({
     if (!activeEntry || !availabilityMap) return map;
     const durMins = activeEntry.duration_minutes ?? 30;
     const rowSpan = Math.max(1, Math.round(durMins / 30));
+    const breakCellSet = new Set(availabilityMap.breakCells ?? []);
 
+    // A single physical cell can be covered by several different candidate
+    // start rows for the dragged block (a 3h block starting at 11:00 and
+    // one starting at 12:30 both touch 12:30-1:00), each already carrying
+    // its own resolved status from getEntryAvailabilityMap. This picks
+    // which one to actually paint. Every "conflict-*" used to tie at the
+    // same score, so whichever happened to be the first candidate in
+    // iteration order won — not necessarily the break one, even on a slot
+    // that genuinely is a break. Giving break its own tier (still below the
+    // two non-conflict outcomes, which are genuinely better placements)
+    // makes this match the same "break wins" priority already set per-slot
+    // in getEntryAvailabilityMap, instead of only applying there.
     function statusScore(s) {
-      if (s === "available")                                return 3;
-      if (s === "venue-conflict")                           return 2;
-      if (s === "conflict" || s?.startsWith("conflict-"))  return 1;
+      if (s === "available")             return 4;
+      if (s === "venue-conflict")        return 3;
+      if (s === "conflict-teacher-break") return 2;
+      if (s === "conflict" || s?.startsWith("conflict-")) return 1;
       return 0; // overflow / unknown
     }
 
-    for (const [key, info] of Object.entries(availabilityMap)) {
+    for (const [key, info] of Object.entries(availabilityMap.slots)) {
       if (info.status === "overflow") continue;
       const [dayStr, rowStr] = key.split("-");
       const day      = Number(dayStr);
       const startRow = Number(rowStr);
       for (let r = startRow; r < startRow + rowSpan && r <= lastRow; r++) {
+        // A candidate's OWN verdict can be "break" just because its full
+        // span touches the break somewhere — don't let that smear "break"
+        // across its whole footprint. Only paint break on a row that's
+        // genuinely inside the real break window; other rows fall back to
+        // whatever other candidate (if any) actually covers them.
+        if (info.status === "conflict-teacher-break" && !breakCellSet.has(`${day}-${r}`)) continue;
         const cellId   = `cell-${day}-${r}`;
         const existing = map.get(cellId);
         if (!existing || statusScore(info.status) > statusScore(existing.status)) {
@@ -285,6 +304,21 @@ export default function DraggableScheduleTable({
         }
       }
     }
+
+    // Belt and suspenders: a row genuinely inside the break might not get
+    // claimed by any candidate above (e.g. a candidate whose teacher is
+    // ALSO double-booked there has its break check skipped entirely
+    // upstream — see getEntryAvailabilityMap). The break is still a plain
+    // fact about the teacher at that exact time regardless of placement, so
+    // make sure it always shows unless something strictly better covers it.
+    for (const cellKey of breakCellSet) {
+      const cellId   = `cell-${cellKey}`;
+      const existing = map.get(cellId);
+      if (!existing || statusScore("conflict-teacher-break") > statusScore(existing.status)) {
+        map.set(cellId, { status: "conflict-teacher-break", currentVenueFree: existing?.currentVenueFree ?? true });
+      }
+    }
+
     return map;
   }, [activeEntry, availabilityMap, lastRow]);
 
@@ -294,7 +328,7 @@ export default function DraggableScheduleTable({
     if (!effectiveOverId || !availabilityMap) return null;
     const parts = effectiveOverId.split("-");
     if (parts.length < 3) return null;
-    return availabilityMap[`${Number(parts[1])}-${Number(parts[2])}`] ?? null;
+    return availabilityMap.slots[`${Number(parts[1])}-${Number(parts[2])}`] ?? null;
   }, [effectiveOverId, availabilityMap]);
 
   // ── Hover drop zone map (client-side instant visual) ─────────────────────
@@ -376,7 +410,7 @@ export default function DraggableScheduleTable({
     const end      = addMinsToTime(start, durMins);
     if (toMins(end) > toMins(dayEndTime)) return null;
 
-    const slotInfo         = availabilityMap?.[`${overDay}-${overRow}`] ?? null;
+    const slotInfo         = availabilityMap?.slots?.[`${overDay}-${overRow}`] ?? null;
     const status           = slotInfo?.status ?? "available";
     const currentVenueFree = slotInfo?.currentVenueFree ?? true;
     const venueName        = activeEntry.venues?.name ?? null;
@@ -436,7 +470,7 @@ export default function DraggableScheduleTable({
     const newStart = rowToTime(overRow);
     const newEnd   = addMinsToTime(newStart, durMins);
     if (toMins(newEnd) > toMins(dayEndTime)) return null;
-    const slotStatus = availabilityMap?.[`${overDay}-${overRow}`]?.status ?? "available";
+    const slotStatus = availabilityMap?.slots?.[`${overDay}-${overRow}`]?.status ?? "available";
     if (slotStatus === "overflow") return null;
 
     const isBreak          = slotStatus === "conflict-teacher-break";
@@ -449,13 +483,13 @@ export default function DraggableScheduleTable({
     return {
       gridRow:      `${overRow} / span ${rowSpan}`,
       gridColumn:   overDay + 1,
-      color:        isBreak         ? "rgba(74,135,208,0.52)"
+      color:        isBreak         ? "rgba(75,85,99,0.52)"
                   : isTeacherRoomOk ? "rgba(139,92,246,0.52)"
                   : isRoomUnavail   ? "rgba(8,145,178,0.52)"
                   : isHardBlock     ? "rgba(220,38,38,0.52)"
                   : isRoomSwitch    ? "rgba(217,119,6,0.55)"
                   : colorForSubject(activeEntry.subjects).bg,
-      borderColor:  isBreak         ? "#4a87d0"
+      borderColor:  isBreak         ? "#4b5563"
                   : isTeacherRoomOk ? "#8b5cf6"
                   : isRoomUnavail   ? "#0891b2"
                   : isHardBlock     ? "#dc2626"
@@ -841,7 +875,7 @@ export default function DraggableScheduleTable({
             </div>
 
             <div className={styles.dragLegendItem}>
-              <span className={styles.dragLegendSwatch} style={{ background: "rgba(74,135,208,0.55)", border: "2px solid #4a87d0" }} />
+              <span className={styles.dragLegendSwatch} style={{ background: "rgba(75,85,99,0.55)", border: "2px solid #4b5563" }} />
               <div className={styles.dragLegendItemBody}>
                 <span className={styles.dragLegendItemLabel}>On break</span>
                 <span className={styles.dragLegendItemSub}>Teacher is on a break at this time</span>

@@ -786,7 +786,8 @@ export async function batchSaveEntryMoves({ termId, moves }) {
 }
 
 // ── Pre-drag availability map ─────────────────────────────────────────────────
-// Returns { "day-startRow": { status, currentVenueFree } } for all 6 days ×
+// Returns { slots, breakCells }.
+// slots: { "day-startRow": { status, currentVenueFree } } for all 6 days ×
 // however many 30-min rows currently fit between 07:00 and the admin-
 // configurable day end time (see lib/schedulingHours.js) — no longer a
 // fixed 126 (6 × 21) now that the grid can be extended past 17:30.
@@ -797,6 +798,10 @@ export async function batchSaveEntryMoves({ termId, moves }) {
 // possible (see the status cascade below) rather than collapsing into one
 // generic conflict — "conflict-blocked" is reserved for when NEITHER the
 // teacher nor a room works.
+// breakCells: ["day-startRow", ...] — every exact 30-min row genuinely
+// inside the teacher's configured break, independent of whatever's being
+// dragged (see the comment on breakCells below for why this is separate
+// from the per-slot status above).
 // (max teaching days is intentionally not checked here — see the note above
 // the teacher-availability block below)
 export async function getEntryAvailabilityMap({
@@ -887,20 +892,38 @@ export async function getEntryAvailabilityMap({
   const availSlots = (teacherAvailRes.data ?? []).map(r => ({ ...r, breaks: r.teacher_availability_breaks ?? [] }));
   const hasAvail    = availSlots.length > 0;
 
-  const slots = {};
+  const slots      = {};
+  // Separate from the duration-dependent teacherOnBreak check below, which
+  // is tied to whatever's being dragged — a 3h block touching a 1h break
+  // anywhere in its span gets its WHOLE span flagged "break" there, and the
+  // client paints that whole span, which spreads the break color across a
+  // much wider range than the break itself. breakCells instead asks, for
+  // every exact 30-min row independent of block size, "is the teacher's
+  // real configured break happening right here" — the client uses this to
+  // keep the background break color pinned to the real window (see
+  // bgAvailMap in DraggableScheduleTable.jsx).
+  const breakCells = new Set();
 
   for (let day = 1; day <= 6; day++) {
     for (let startRow = GRID_ROW_START; startRow <= lastRow; startRow++) {
       const startMins = 7 * 60 + (startRow - GRID_ROW_START) * 30;
-      const endMins   = startMins + durMins;
+      const startTime = minsToTimeStr(startMins);
+
+      if (teacherId && hasAvail) {
+        const rowEndMins = startMins + 30;
+        if (rowEndMins <= MAX_MINS && getOverlappingTeacherBreak(teacherId, day, startTime, minsToTimeStr(rowEndMins), availSlots)) {
+          breakCells.add(`${day}-${startRow}`);
+        }
+      }
+
+      const endMins = startMins + durMins;
 
       if (endMins > MAX_MINS) {
         slots[`${day}-${startRow}`] = { status: "overflow", currentVenueFree: false };
         continue;
       }
 
-      const startTime = minsToTimeStr(startMins);
-      const endTime   = minsToTimeStr(endMins);
+      const endTime = minsToTimeStr(endMins);
 
       let teacherBusy = false;
       let sectionBusy = false;
@@ -954,11 +977,21 @@ export async function getEntryAvailabilityMap({
       const roomAvailable  = isOjt || (venueId ? (!venueBusy || canSwitchRoom) : canSwitchRoom);
       const teacherBlocked = teacherBusy || teacherUnavail;
 
+      // Break is checked first, ahead of even sectionBusy, by explicit
+      // request — the admin wants the break color to win outright. Known,
+      // accepted trade-off: on the rare slot where the section ALSO already
+      // has a different class at the same time as this teacher's break,
+      // the cell shows blue (break) instead of red (section conflict) —
+      // that section conflict is real and teacher-independent (swapping
+      // teachers would not fix it), it's just not what this cell's color
+      // communicates anymore. checkDropConflicts/checkNewEntryConflicts
+      // (the actual drop-time check, not this preview) are untouched and
+      // still catch it for real at drop time regardless of this ordering.
       let status;
-      if (sectionBusy) {
-        status = "conflict-section";
-      } else if (teacherOnBreak) {
+      if (teacherOnBreak) {
         status = "conflict-teacher-break";
+      } else if (sectionBusy) {
+        status = "conflict-section";
       } else if (teacherBlocked && roomAvailable) {
         status = teacherBusy ? "conflict-teacher-roomok" : "conflict-teacher-unavail-roomok";
       } else if (teacherBlocked && !roomAvailable) {
@@ -975,7 +1008,7 @@ export async function getEntryAvailabilityMap({
     }
   }
 
-  return slots;
+  return { slots, breakCells: [...breakCells] };
 }
 
 // ── Venue filtering helpers ───────────────────────────────────────────────────
