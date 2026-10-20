@@ -1,5 +1,10 @@
 "use server";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+import {
+  isTeacherAvailableOnDay,
+  isWithinTeacherAvailability,
+  getOverlappingTeacherBreak,
+} from "../../../../../../lib/scheduling/restrictions.js";
 
 function toMins(t) {
   const [h, m] = t.split(":").map(Number);
@@ -352,27 +357,38 @@ async function computeConflictsForCandidate({
       supabaseAdmin.from("teachers").select("max_teaching_days").eq("id", teacherId).single(),
       supabaseAdmin
         .from("teacher_availability")
-        .select("day_of_week, start_time, end_time")
+        .select("teacher_id, day_of_week, start_time, end_time, teacher_availability_breaks(start_time, end_time)")
         .eq("teacher_id", teacherId)
         .eq("term_id", termId),
       teacherDaysQuery,
     ]);
 
     const maxTeachingDays = teacherRes.data?.max_teaching_days ?? 6;
-    const availSlots      = teacherAvailRes.data ?? [];
+    const availSlots      = (teacherAvailRes.data ?? []).map(r => ({ ...r, breaks: r.teacher_availability_breaks ?? [] }));
     const teacherDays     = new Set((teacherDaysRes.data ?? []).map(r => r.day_of_week));
 
-    // Teacher availability window check
+    // Teacher availability window + break check — shared with the generation
+    // engine via lib/scheduling/restrictions.js so this never drifts out of
+    // sync with what the auto-generator itself enforces.
     if (availSlots.length > 0) {
-      const daySlots = availSlots.filter(s => s.day_of_week === newDayOfWeek);
-      const withinWindow = daySlots.length > 0 && daySlots.some(
-        s => toMins(s.start_time) <= toMins(newStartTime) && toMins(s.end_time) >= toMins(newEndTime)
-      );
-      if (!withinWindow) {
+      const dayOpen = isTeacherAvailableOnDay(teacherId, newDayOfWeek, availSlots);
+      const overlappingBreak = dayOpen
+        ? getOverlappingTeacherBreak(teacherId, newDayOfWeek, newStartTime, newEndTime, availSlots)
+        : null;
+      const withinWindow = dayOpen && !overlappingBreak &&
+        isWithinTeacherAvailability(teacherId, newDayOfWeek, newStartTime, newEndTime, availSlots);
+
+      if (overlappingBreak) {
+        conflicts.push({
+          type:        "teacher_break",
+          severity:    1,
+          description: "Class time overlaps the teacher's break period",
+        });
+      } else if (!dayOpen || !withinWindow) {
         conflicts.push({
           type:        "teacher_unavailable",
           severity:    1,
-          description: daySlots.length === 0
+          description: !dayOpen
             ? "Teacher has no availability set for this day"
             : "Class time is outside the teacher's available hours",
         });
@@ -578,7 +594,7 @@ export async function batchSaveEntryMoves({ termId, moves }) {
 // ── Pre-drag availability map ─────────────────────────────────────────────────
 // Returns { "day-startRow": { status, currentVenueFree } } for all 126 slots.
 // status: "available" | "venue-conflict" | "conflict-room" |
-//         "conflict-teacher" | "conflict-section" |
+//         "conflict-teacher" | "conflict-section" | "conflict-teacher-break" |
 //         "conflict-teacher-unavail" | "conflict-teacher-maxday" | "overflow"
 export async function getEntryAvailabilityMap({
   termId, entryId, excludeEntryIds, teacherId, venueId, sectionId,
@@ -624,7 +640,7 @@ export async function getEntryAvailabilityMap({
     teacherId
       ? supabaseAdmin
           .from("teacher_availability")
-          .select("day_of_week, start_time, end_time")
+          .select("teacher_id, day_of_week, start_time, end_time, teacher_availability_breaks(start_time, end_time)")
           .eq("teacher_id", teacherId)
           .eq("term_id", termId)
       : { data: [] },
@@ -667,7 +683,7 @@ export async function getEntryAvailabilityMap({
 
   // Teacher constraints
   const maxTeachingDays = teacherRes.data?.max_teaching_days ?? 6;
-  const availSlots      = teacherAvailRes.data ?? [];
+  const availSlots      = (teacherAvailRes.data ?? []).map(r => ({ ...r, breaks: r.teacher_availability_breaks ?? [] }));
   const hasAvail        = availSlots.length > 0;
 
   // Days the teacher already teaches (excluding the entry being moved)
@@ -678,9 +694,6 @@ export async function getEntryAvailabilityMap({
   const slots = {};
 
   for (let day = 1; day <= 6; day++) {
-    // Pre-compute teacher availability for this day (avoid filtering in inner loop)
-    const dayAvailSlots = hasAvail ? availSlots.filter(s => s.day_of_week === day) : [];
-
     for (let startRow = GRID_START; startRow <= 23; startRow++) {
       const startMins = 7 * 60 + (startRow - GRID_START) * 30;
       const endMins   = startMins + durMins;
@@ -705,16 +718,23 @@ export async function getEntryAvailabilityMap({
         if (venueId   && e.venue_id   === venueId)   venueBusy   = true;
       }
 
-      // Teacher availability: does this time fit within the teacher's available window?
+      // Teacher availability + break check — shared with the generation
+      // engine via lib/scheduling/restrictions.js (see the matching check
+      // in computeConflictsForCandidate above), so this can't drift out of
+      // sync with what the auto-generator itself enforces.
       let teacherUnavail = false;
+      let teacherOnBreak = false;
       if (teacherId && hasAvail && !teacherBusy) {
-        if (dayAvailSlots.length === 0) {
+        const dayOpen = isTeacherAvailableOnDay(teacherId, day, availSlots);
+        if (!dayOpen) {
           teacherUnavail = true; // teacher has no availability on this day
         } else {
-          const fits = dayAvailSlots.some(
-            s => toMins(s.start_time) <= toMins(startTime) && toMins(s.end_time) >= toMins(endTime)
-          );
-          if (!fits) teacherUnavail = true;
+          const overlappingBreak = getOverlappingTeacherBreak(teacherId, day, startTime, endTime, availSlots);
+          if (overlappingBreak) {
+            teacherOnBreak = true;
+          } else if (!isWithinTeacherAvailability(teacherId, day, startTime, endTime, availSlots)) {
+            teacherUnavail = true;
+          }
         }
       }
 
@@ -736,6 +756,8 @@ export async function getEntryAvailabilityMap({
       let status;
       if (teacherBusy || sectionBusy) {
         status = teacherBusy ? "conflict-teacher" : "conflict-section";
+      } else if (teacherOnBreak) {
+        status = "conflict-teacher-break";
       } else if (teacherUnavail) {
         status = "conflict-teacher-unavail";
       } else if (teacherMaxDayViolation) {

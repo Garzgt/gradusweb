@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+import { isTimeOverlap } from "../../../../../../lib/scheduling/timeSlotUtils.js";
 
 export async function getProgramsSimple() {
   const { data, error } = await supabaseAdmin
@@ -80,6 +81,58 @@ export async function clearTeacherTermAvailability(teacherId, termId) {
     .delete()
     .eq("teacher_id", teacherId)
     .eq("term_id", termId);
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}
+
+export async function getAllBreaks() {
+  const { data, error } = await supabaseAdmin
+    .from("teacher_availability_breaks")
+    .select("id, availability_id, start_time, end_time")
+    .order("start_time", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function createAvailabilityBreak({ availability_id, start_time, end_time }) {
+  if (!availability_id) return { success: false, message: "Availability window is required." };
+  if (!start_time || !end_time) return { success: false, message: "Start and end times are required." };
+  if (end_time <= start_time) return { success: false, message: "End time must be after start time." };
+
+  const { data: window, error: winErr } = await supabaseAdmin
+    .from("teacher_availability")
+    .select("id, start_time, end_time")
+    .eq("id", availability_id)
+    .maybeSingle();
+  if (winErr) return { success: false, message: winErr.message };
+  if (!window) return { success: false, message: "Availability window not found." };
+
+  if (start_time < window.start_time || end_time > window.end_time) {
+    return { success: false, message: "Break must fall within the day's availability window." };
+  }
+
+  const { data: existing, error: exErr } = await supabaseAdmin
+    .from("teacher_availability_breaks")
+    .select("start_time, end_time")
+    .eq("availability_id", availability_id);
+  if (exErr) return { success: false, message: exErr.message };
+
+  const overlaps = (existing ?? []).some((b) =>
+    isTimeOverlap(start_time, end_time, b.start_time, b.end_time)
+  );
+  if (overlaps) return { success: false, message: "This break overlaps an existing break on this day." };
+
+  const { error } = await supabaseAdmin.from("teacher_availability_breaks").insert({
+    availability_id,
+    start_time,
+    end_time,
+  });
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}
+
+export async function deleteAvailabilityBreak(id) {
+  const { error } = await supabaseAdmin.from("teacher_availability_breaks").delete().eq("id", id);
   if (error) return { success: false, message: error.message };
   return { success: true };
 }

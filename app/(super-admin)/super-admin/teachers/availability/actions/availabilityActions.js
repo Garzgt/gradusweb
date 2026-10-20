@@ -5,6 +5,8 @@ import {
   createAvailabilitySlot,
   deleteAvailabilitySlot,
   clearTeacherTermAvailability,
+  createAvailabilityBreak,
+  deleteAvailabilityBreak,
 } from "../services/availabilityService";
 
 const PATH = "/super-admin/teachers/availability";
@@ -23,6 +25,18 @@ export async function deleteAvailabilitySlotAction(id) {
 
 export async function clearTeacherTermAvailabilityAction(teacherId, termId) {
   const result = await clearTeacherTermAvailability(teacherId, termId);
+  if (result.success) revalidatePath(PATH);
+  return result;
+}
+
+export async function createAvailabilityBreakAction(payload) {
+  const result = await createAvailabilityBreak(payload);
+  if (result.success) revalidatePath(PATH);
+  return result;
+}
+
+export async function deleteAvailabilityBreakAction(id) {
+  const result = await deleteAvailabilityBreak(id);
   if (result.success) revalidatePath(PATH);
   return result;
 }

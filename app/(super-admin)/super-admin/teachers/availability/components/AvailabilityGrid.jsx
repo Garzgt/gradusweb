@@ -3,6 +3,8 @@
 import { useState, useEffect, useMemo } from "react";
 import AvailabilityForm from "./AvailabilityForm";
 import BulkAvailabilityForm from "./BulkAvailabilityForm";
+import BreaksForm from "./BreaksForm";
+import BulkBreakForm from "./BulkBreakForm";
 import { deleteAvailabilitySlotAction, clearTeacherTermAvailabilityAction } from "../actions/availabilityActions";
 import styles from "../page.module.css";
 
@@ -42,7 +44,7 @@ function countDaysSet(availability, teacherId, termId) {
   ).length;
 }
 
-export default function AvailabilityGrid({ teachers, terms, availability, programs = [] }) {
+export default function AvailabilityGrid({ teachers, terms, availability, breaks = [], programs = [] }) {
   const [search, setSearch]         = useState("");
   const [deptFilter, setDeptFilter] = useState("");
   const [selectedTermId, setSelectedTermId] = useState(
@@ -53,6 +55,8 @@ export default function AvailabilityGrid({ teachers, terms, availability, progra
   const [showAdd, setShowAdd]       = useState(false);
   const [showBulk, setShowBulk]     = useState(false);
   const [addDay, setAddDay]         = useState(null);
+  const [openBreaksDay, setOpenBreaksDay] = useState(null);
+  const [showBulkBreak, setShowBulkBreak] = useState(false);
   const [showConfirmClear, setShowConfirmClear] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [toast, setToast]           = useState(null);
@@ -115,18 +119,44 @@ export default function AvailabilityGrid({ teachers, terms, availability, progra
   const availableDays  = DAYS.filter((d) => !occupiedDays.includes(d.value));
   const allDaysFilled  = availableDays.length === 0;
 
+  // Map availability_id → breaks for that day's window
+  const breaksByAvailabilityId = useMemo(() => {
+    const map = {};
+    for (const b of breaks) {
+      if (!map[b.availability_id]) map[b.availability_id] = [];
+      map[b.availability_id].push(b);
+    }
+    return map;
+  }, [breaks]);
+
+  const openBreaksSlot = openBreaksDay != null ? slotByDay[openBreaksDay] : null;
+  const openBreaksList = openBreaksSlot ? (breaksByAvailabilityId[openBreaksSlot.id] ?? []) : [];
+
+  // Days with hours already set this term — the only valid targets for a bulk break
+  const bulkBreakDays = useMemo(() => {
+    return DAYS.filter((d) => slotByDay[d.value]).map((d) => ({
+      dayValue: d.value,
+      label: d.short,
+      availabilityId: slotByDay[d.value].id,
+    }));
+  }, [slotByDay]);
+
   const hasFilters = search !== "" || deptFilter !== "";
 
   function handleManage(teacherId) {
     setFocusedTeacherId(teacherId);
     setShowAdd(false);
     setShowBulk(false);
+    setOpenBreaksDay(null);
+    setShowBulkBreak(false);
   }
 
   function handleBack() {
     setFocusedTeacherId(null);
     setShowAdd(false);
     setShowBulk(false);
+    setOpenBreaksDay(null);
+    setShowBulkBreak(false);
   }
 
   function openAddForDay(dayValue) {
@@ -412,7 +442,15 @@ export default function AvailabilityGrid({ teachers, terms, availability, progra
                   disabled={allDaysFilled}
                   title={allDaysFilled ? "All days already have slots" : undefined}
                 >
-                  <ListIcon /> Bulk Add
+                  <ListIcon /> Multi-Day Hours
+                </button>
+                <button
+                  className={styles.btnSecondary}
+                  onClick={() => setShowBulkBreak(true)}
+                  disabled={occupiedDays.length === 0}
+                  title={occupiedDays.length === 0 ? "Set hours on at least one day first" : undefined}
+                >
+                  <ClockIcon /> Multi-Day Break
                 </button>
                 <button
                   className={styles.btnPrimary}
@@ -438,6 +476,7 @@ export default function AvailabilityGrid({ teachers, terms, availability, progra
             <div className={styles.gridWrap}>
               {DAYS.map((d) => {
                 const slot = slotByDay[d.value] ?? null;
+                const dayBreaks = slot ? (breaksByAvailabilityId[slot.id] ?? []) : [];
                 return (
                   <div
                     key={d.value}
@@ -455,15 +494,35 @@ export default function AvailabilityGrid({ teachers, terms, availability, progra
                             <span className={styles.slotTimeLarge}>{fmt12(slot.start_time)}</span>
                             <span className={styles.slotTimeSep}>to</span>
                             <span className={styles.slotTimeLarge}>{fmt12(slot.end_time)}</span>
+                            {dayBreaks.length > 0 && (
+                              <span
+                                className={styles.breaksPreview}
+                                title={dayBreaks.map((b) => `${fmt12(b.start_time)} – ${fmt12(b.end_time)}`).join(", ")}
+                              >
+                                <SmallClockIcon />
+                                {dayBreaks.length === 1
+                                  ? `${fmt12(dayBreaks[0].start_time)}–${fmt12(dayBreaks[0].end_time)}`
+                                  : `${dayBreaks.length} breaks`}
+                              </span>
+                            )}
                           </div>
-                          <button
-                            className={styles.slotDeleteBtn}
-                            onClick={() => handleDeleteSlot(slot.id)}
-                            disabled={pendingDelete === slot.id}
-                            title="Remove this slot"
-                          >
-                            <TrashIcon /> Remove
-                          </button>
+                          <div className={styles.daySlotActions}>
+                            <button
+                              className={styles.slotDeleteBtn}
+                              onClick={() => handleDeleteSlot(slot.id)}
+                              disabled={pendingDelete === slot.id}
+                              title="Remove this slot"
+                            >
+                              <TrashIcon /> Remove
+                            </button>
+                            <button
+                              className={styles.breakManageBtn}
+                              onClick={() => setOpenBreaksDay(d.value)}
+                              title="Manage breaks for this day"
+                            >
+                              <ClockIcon /> Breaks
+                            </button>
+                          </div>
                         </div>
                       ) : (
                         <button
@@ -511,6 +570,31 @@ export default function AvailabilityGrid({ teachers, terms, availability, progra
             setToast({ message: "Slots added.", type: "success" });
           }}
           onError={(msg) => setToast({ message: msg || "Failed to add slots.", type: "error" })}
+        />
+      )}
+
+      {/* Breaks form */}
+      {openBreaksDay != null && openBreaksSlot && (
+        <BreaksForm
+          availabilityId={openBreaksSlot.id}
+          dayLabel={DAYS.find((d) => d.value === openBreaksDay)?.short ?? ""}
+          windowStart={openBreaksSlot.start_time}
+          windowEnd={openBreaksSlot.end_time}
+          breaks={openBreaksList}
+          onClose={() => setOpenBreaksDay(null)}
+        />
+      )}
+
+      {/* Bulk break form */}
+      {showBulkBreak && focusedTeacherId && selectedTermId && (
+        <BulkBreakForm
+          days={bulkBreakDays}
+          onCancel={() => setShowBulkBreak(false)}
+          onSuccess={(message) => {
+            setShowBulkBreak(false);
+            setToast({ message, type: "success" });
+          }}
+          onError={(message) => setToast({ message, type: "error" })}
         />
       )}
 
@@ -588,6 +672,24 @@ function ArrowLeftIcon() {
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <line x1="19" y1="12" x2="5" y2="12" />
       <polyline points="12 19 5 12 12 5" />
+    </svg>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 16 14" />
+    </svg>
+  );
+}
+
+function SmallClockIcon() {
+  return (
+    <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 16 14" />
     </svg>
   );
 }

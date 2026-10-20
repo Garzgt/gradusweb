@@ -347,6 +347,10 @@ export default function DraggableScheduleTable({
       return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
                main: "Teacher has a class at this time", sub: timeRange };
     }
+    if (status === "conflict-teacher-break") {
+      return { state: "break",    icon: "☕", iconClass: styles.dragTooltipIconBreak, bgClass: styles.dragTooltipBreak,
+               main: "Teacher is on break at this time", sub: timeRange };
+    }
     if (status === "conflict-teacher-unavail") {
       return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
                main: "Teacher not available at this time", sub: timeRange };
@@ -399,19 +403,22 @@ export default function DraggableScheduleTable({
     const slotStatus = availabilityMap?.[`${overDay}-${overRow}`]?.status ?? "available";
     if (slotStatus === "overflow") return null;
 
-    const isHardBlock  = slotStatus === "conflict" || slotStatus.startsWith("conflict-");
+    const isBreak      = slotStatus === "conflict-teacher-break";
+    const isHardBlock  = !isBreak && (slotStatus === "conflict" || slotStatus.startsWith("conflict-"));
     const isRoomSwitch = slotStatus === "venue-conflict";
 
     return {
       gridRow:      `${overRow} / span ${rowSpan}`,
       gridColumn:   overDay + 1,
-      color:        isHardBlock  ? "rgba(220,38,38,0.52)"
+      color:        isBreak      ? "rgba(74,135,208,0.52)"
+                  : isHardBlock  ? "rgba(220,38,38,0.52)"
                   : isRoomSwitch ? "rgba(217,119,6,0.55)"
                   : colorForSubject(activeEntry.subjects).bg,
-      borderColor:  isHardBlock  ? "#dc2626"
+      borderColor:  isBreak      ? "#4a87d0"
+                  : isHardBlock  ? "#dc2626"
                   : isRoomSwitch ? "#d97706"
                   : "rgba(0,0,0,0.30)",
-      borderStyle:  (isHardBlock || isRoomSwitch) ? "solid" : "dashed",
+      borderStyle:  (isBreak || isHardBlock || isRoomSwitch) ? "solid" : "dashed",
     };
   }, [activeEntry, effectiveOverId, availabilityMap]);
 
@@ -588,16 +595,19 @@ export default function DraggableScheduleTable({
                 // For the hover span, use the START ROW's server status for every cell in the span.
                 // This prevents sub-rows showing red when the valid start row is venue-conflict (orange).
                 const hoverServerStatus = overStartInfo?.status ?? "available";
-                const hoverHardBlocked  = hoverServerStatus === "conflict" || hoverServerStatus?.startsWith("conflict-");
+                const hoverIsBreak      = hoverServerStatus === "conflict-teacher-break";
+                const hoverHardBlocked  = !hoverIsBreak && (hoverServerStatus === "conflict" || hoverServerStatus?.startsWith("conflict-"));
 
                 let activeClass;
                 if (isHovered) {
-                  if (dz === "conflict" || hoverHardBlocked)      activeClass = styles.dropZoneConflict;
+                  if (hoverIsBreak)                                activeClass = styles.dropZoneBreak;
+                  else if (dz === "conflict" || hoverHardBlocked)  activeClass = styles.dropZoneConflict;
                   else if (hoverServerStatus === "venue-conflict") activeClass = styles.dropZoneWarn;
                   else                                             activeClass = styles.dropZoneValid;
                 } else {
                   if (bgStatus === "available")                                          activeClass = styles.bgAvailFree;
                   else if (bgStatus === "venue-conflict")                                activeClass = styles.bgAvailVenueConflict;
+                  else if (bgStatus === "conflict-teacher-break")                        activeClass = styles.bgAvailBreak;
                   else if (bgStatus === "conflict" || bgStatus?.startsWith("conflict-")) activeClass = styles.bgAvailConflict;
                   else                                                                   activeClass = null;
                 }
@@ -725,6 +735,14 @@ export default function DraggableScheduleTable({
               <div className={styles.dragLegendItemBody}>
                 <span className={styles.dragLegendItemLabel}>Room auto-switch</span>
                 <span className={styles.dragLegendItemSub}>Room busy — a free room is assigned</span>
+              </div>
+            </div>
+
+            <div className={styles.dragLegendItem}>
+              <span className={styles.dragLegendSwatch} style={{ background: "rgba(74,135,208,0.55)", border: "2px solid #4a87d0" }} />
+              <div className={styles.dragLegendItemBody}>
+                <span className={styles.dragLegendItemLabel}>On break</span>
+                <span className={styles.dragLegendItemSub}>Teacher is on a break at this time</span>
               </div>
             </div>
 

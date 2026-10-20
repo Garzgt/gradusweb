@@ -65,7 +65,7 @@ export default function BulkAvailabilityForm({ teacherId, termId, occupiedDays =
         <div className={styles.formHeader}>
           <div className={styles.formHeaderLeft}>
             <span className={styles.formEyebrow}>Scheduling</span>
-            <h2 className={styles.formTitle}>Bulk Set Availability</h2>
+            <h2 className={styles.formTitle}>Multi-Day Hours</h2>
             <p className={styles.formSubtitle}>Apply one time range across multiple days at once.</p>
           </div>
           <button className={styles.formCloseBtn} onClick={onCancel} type="button" aria-label="Close">

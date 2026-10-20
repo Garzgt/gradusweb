@@ -870,6 +870,32 @@
   line-height: 1;
 }
 
+.breaksPreview {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 2px 9px;
+  border-radius: 100px;
+  background: transparent;
+  border: 1px solid #d0e4f7;
+  color: #4a87d0;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.daySlotActions {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  align-self: stretch;
+}
+
 .slotDeleteBtn {
   display: inline-flex;
   align-items: center;
@@ -884,12 +910,33 @@
   cursor: pointer;
   transition: background 80ms ease;
   white-space: nowrap;
-  align-self: stretch;
+  flex: 1;
   justify-content: center;
 }
 
 .slotDeleteBtn:hover { background: #fee2e2; }
 .slotDeleteBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.breakManageBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid #d0e4f7;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #2b6fa0;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 80ms ease;
+  white-space: nowrap;
+  flex: 1;
+  justify-content: center;
+}
+
+.breakManageBtn:hover { background: #dbeafe; }
+.breakManageBtn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* ── Empty card body ── */
 .dayEmptyArea {
@@ -1205,6 +1252,91 @@
   padding: 4px 0 0;
   margin: 0;
 }
+
+/* ── Breaks form ── */
+.breaksWindowNote {
+  font-size: 0.78rem;
+  color: #6b7d94;
+  margin: 0 0 12px 0;
+}
+
+.breaksList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.breakRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid #e4eaf2;
+  border-radius: 8px;
+  background: #f9fbfd;
+}
+
+.breakRowTime {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #1e2f45;
+  font-variant-numeric: tabular-nums;
+}
+
+.breakRowRemove {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid #fcd5d5;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 80ms ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.breakRowRemove:hover { background: #fee2e2; }
+.breakRowRemove:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.breaksEmpty {
+  font-size: 0.82rem;
+  color: #9aabbc;
+  text-align: center;
+  padding: 14px 0;
+}
+
+.breakAddRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.breakAddRow .formField { flex: 1; }
+
+.breakAddBtn {
+  height: 38px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #1c3356 0%, #2a4d7f 100%);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 100ms ease;
+  flex-shrink: 0;
+}
+
+.breakAddBtn:hover:not(:disabled) { opacity: 0.92; }
+.breakAddBtn:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .formFooter {
   display: flex;

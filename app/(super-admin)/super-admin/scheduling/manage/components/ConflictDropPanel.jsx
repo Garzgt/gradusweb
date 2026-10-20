@@ -10,6 +10,7 @@ const TYPE_LABELS = {
   venue_mismatch:             "Venue Type Mismatch",
   venue_program_restriction:  "Venue Restriction",
   teacher_unavailable:        "Teacher Not Available",
+  teacher_break:              "Teacher Break",
   teacher_max_days_violation: "Max Teaching Days Exceeded",
 };
 
