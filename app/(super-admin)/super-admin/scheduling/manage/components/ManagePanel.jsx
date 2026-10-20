@@ -8,6 +8,8 @@ import CourseTable             from "./CourseTable";
 import FloatingSaveBar         from "./FloatingSaveBar";
 import ConflictDropPanel       from "./ConflictDropPanel";
 import VenueEditPopover        from "./VenueEditPopover";
+import TeacherEditPopover      from "./TeacherEditPopover";
+import PoolTeacherPopover      from "./PoolTeacherPopover";
 import {
   getEntriesForSection,
   getSubjectsForSection,
@@ -17,7 +19,6 @@ import {
   batchSaveEntryMoves,
   getEntryAvailabilityMap,
   getAvailableVenues,
-  getEligibleTeachersForSubjects,
 } from "../actions/manageActions";
 
 function toMins(t) {
@@ -149,6 +150,14 @@ export default function ManagePanel({
   const [venuePopover, setVenuePopover] = useState(null);
   // { entry, rect }
 
+  // Teacher edit popover
+  const [teacherPopover, setTeacherPopover] = useState(null);
+  // { entry, rect }
+
+  // Pool teacher picker popover (claiming a teacher for an unscheduled subject)
+  const [poolTeacherPopover, setPoolTeacherPopover] = useState(null);
+  // { item, rect }
+
   // Drag availability map (fetched on drag start)
   const [dragAvailability, setDragAvailability] = useState(null);
 
@@ -161,12 +170,6 @@ export default function ManagePanel({
   const [pooledSubjects, setPooledSubjects] = useState([]);
   const [poolToast,      setPoolToast]      = useState(null); // { message }
   const poolToastTimerRef = useRef(null);
-
-  // Eligible teachers for each genuinely-unscheduled subject (manual
-  // scheduling), keyed by subject id — { teacherId, teacher, maxSections,
-  // currentSections, atCapacity }[]. Populated by the gap-subjects effect
-  // below.
-  const [eligibleTeachersBySubject, setEligibleTeachersBySubject] = useState({});
 
   // Cleanup toast timers on unmount
   useEffect(() => () => {
@@ -211,21 +214,11 @@ export default function ManagePanel({
   // block *plus* the 1.5h sibling still sitting elsewhere, not a valid
   // shape either way). Computed fresh each render, not stored, so it
   // updates the instant the sibling is placed back or pulled in too.
-  // eligibleTeachers: attached to ANY pooled item currently missing a
-  // teacher — not just a freshly-derived gap card. handleUnclaimGapSubject
-  // (the "Change" button) clears teacherId on the *existing* pooledSubjects
-  // item rather than replacing it with a derived one, so this has to be
-  // computed here too, or a re-opened-for-editing item would render with no
-  // picker data (item.eligibleTeachers undefined) and dead-end on "No
-  // teacher assigned" even though teachers do exist.
   const manuallyPooledSubjects = pooledSubjects
     .filter(item => item.sectionId === selectedSectionId)
     .map(item => ({
       ...item,
       hasSiblingOnGrid: entries.some(e => e.subject_id === item.subject?.id),
-      eligibleTeachers: item.teacherId == null
-        ? (eligibleTeachersBySubject[item.subject?.id] ?? [])
-        : undefined,
     }));
 
   // Manual scheduling: any required subject with no real schedule row shows
@@ -242,16 +235,6 @@ export default function ManagePanel({
         .filter(s => !manuallyPooledSubjects.some(p => p.subject?.id === s.id))
     : [];
 
-  // Teacher-lookup targets: fresh gap cards AND any already-pooled item
-  // whose teacher was just cleared via "Change" (real dragged-out entries
-  // included — nulling their teacher doesn't touch sourceEntryIds, so the
-  // original row is still correctly queued for deletion on save either way).
-  const unclaimedPooledSubjectIds = manuallyPooledSubjects
-    .filter(item => item.teacherId == null)
-    .map(item => item.subject?.id)
-    .filter(Boolean);
-  const teacherLookupIdsKey = [...new Set([...gapSubjects.map(s => s.id), ...unclaimedPooledSubjectIds])].join(",");
-
   const generationGapItems = gapSubjects.map(s => ({
     poolItemId: `gap-${s.id}`,
     subject: s,
@@ -259,7 +242,6 @@ export default function ManagePanel({
     teacherId: null,
     teacher: null,
     sourceEntryIds: [],
-    eligibleTeachers: eligibleTeachersBySubject[s.id] ?? [],
     parts: [],
   }));
 
@@ -328,25 +310,6 @@ export default function ManagePanel({
         }
       });
   }, [selectedSectionId, activeTerm?.id]);
-
-  // Batch-fetch eligible teachers for whichever subjects currently need a
-  // picker — fresh gap cards and any pooled item mid-"Change" — keyed on
-  // the id set (not a derived array, which is a new object every render —
-  // this only refires when the actual set of ids changes).
-  useEffect(() => {
-    if (!teacherLookupIdsKey || !activeTerm?.id) return;
-    const subjectIds = teacherLookupIdsKey.split(",");
-    const termId     = activeTerm.id;
-    getEligibleTeachersForSubjects({ subjectIds, termId })
-      .then(result => {
-        if (activeTerm.id === termId) {
-          setEligibleTeachersBySubject(prev => ({ ...prev, ...result }));
-        }
-      })
-      .catch(() => {
-        // Silently fail — cards just show "no eligible teachers" until retried.
-      });
-  }, [teacherLookupIdsKey, activeTerm?.id]);
 
   // ── Pre-drag: fetch slot availability map ──────────────────────────────────
   async function handleDragStarted(entry) {
@@ -649,6 +612,10 @@ export default function ManagePanel({
       : { pattern: "single_day", parts: [part("lecture", 180)] };
   }
 
+  function handleOpenTeacherPicker(item, rect) {
+    setPoolTeacherPopover({ item, rect });
+  }
+
   // Picking a teacher — either for a freshly-derived gap card (poolItemId
   // "gap-<subjectId>", not yet real state: compute a default shape and
   // append a real pooledSubjects entry), or re-picking one for an item that
@@ -660,6 +627,7 @@ export default function ManagePanel({
   // entry's own shape, or whatever was computed the first time it was
   // claimed) — only who teaches it is being redone, not what shape it is.
   function handleClaimGapSubject(item, teacher) {
+    setPoolTeacherPopover(null);
     const isExistingPoolItem = pooledSubjects.some(i => i.poolItemId === item.poolItemId);
     if (isExistingPoolItem) {
       setPooledSubjects(prev => prev.map(i =>
@@ -691,11 +659,9 @@ export default function ManagePanel({
   // parts first (a part's synthetic entry id IS its partId — see
   // PoolPart's onArmPart payload and handlePoolPlace's syntheticId — so
   // this removes the optimistic grid entry and its pending "place" change
-  // together), then clear the teacher so the card re-renders as an
-  // unclaimed picker (manuallyPooledSubjects attaches eligibleTeachers to
-  // any item with teacherId == null, not just a freshly-derived gap card,
-  // so the picker has real data here too — not a "no teacher assigned"
-  // dead end).
+  // together), then clear the teacher so the card re-renders as GapPoolItem
+  // (any item with teacherId == null), which fetches its own candidate list
+  // on demand when the picker is opened — not a "no teacher assigned" dead end.
   function handleUnclaimGapSubject(poolItemId) {
     const item = pooledSubjects.find(i => i.poolItemId === poolItemId);
     if (!item) return;
@@ -1098,6 +1064,55 @@ export default function ManagePanel({
     setVenuePopover(null);
   }
 
+  // ── Teacher edit handlers ───────────────────────────────────────────────────
+  function handleTeacherEdit(entry, rect) {
+    setTeacherPopover({ entry, rect });
+  }
+
+  const TEACHER_CONFLICT_TYPES = ["teacher_overlap", "teacher_unavailable", "teacher_break", "teacher_max_days_violation"];
+
+  function handleTeacherSelect(entry, teacher) {
+    // Teacher is always pre-verified eligible here (ineligible rows are
+    // disabled in the popover). Strip any stale teacher-dimension conflict
+    // from the pending change — leave unrelated ones (room/section) intact.
+    const existing     = pendingChanges.find(p => p.entryId === entry.id);
+    const newConflicts = (existing?.conflicts ?? []).filter(c => !TEACHER_CONFLICT_TYPES.includes(c.type));
+    const hasConflict  = newConflicts.length > 0;
+
+    // Optimistic update — also clear conflict_flag if no conflicts remain
+    setEntries(prev => prev.map(e =>
+      e.id === entry.id
+        ? {
+            ...e,
+            teacher_id: teacher.teacherId,
+            teachers:   { id: teacher.teacherId, first_name: teacher.firstName, middle_name: teacher.middleName, last_name: teacher.lastName },
+            conflict_flag: hasConflict,
+          }
+        : e
+    ));
+
+    // Merge into pending changes
+    setPendingChanges(prev => {
+      const ex = prev.find(p => p.entryId === entry.id);
+      if (ex) {
+        return prev.map(p =>
+          p.entryId === entry.id
+            ? { ...p, teacherId: teacher.teacherId, conflicts: newConflicts, hasConflict }
+            : p
+        );
+      }
+      return [...prev, {
+        entryId:       entry.id,
+        originalEntry: entry,
+        dayOfWeek:     entry.day_of_week,
+        startTime:     entry.start_time,
+        endTime:       entry.end_time,
+        teacherId:     teacher.teacherId,
+      }];
+    });
+    setTeacherPopover(null);
+  }
+
   // ── Save / Discard ──────────────────────────────────────────────────────────
   async function handleSaveAll() {
     if (!activeTerm?.id || pendingChanges.length === 0) return;
@@ -1133,7 +1148,8 @@ export default function ManagePanel({
           endTime:     p.endTime,
           hasConflict: p.hasConflict ?? false,
           conflicts:   p.conflicts ?? [],
-          ...(p.venueId !== undefined ? { venueId: p.venueId } : {}),
+          ...(p.venueId !== undefined   ? { venueId: p.venueId }     : {}),
+          ...(p.teacherId !== undefined ? { teacherId: p.teacherId } : {}),
         };
       });
       await batchSaveEntryMoves({ termId: activeTerm.id, moves });
@@ -1548,6 +1564,7 @@ export default function ManagePanel({
                   pendingChanges={pendingChanges}
                   onDrop={handleDrop}
                   onVenueEdit={handleVenueEdit}
+                  onTeacherEdit={handleTeacherEdit}
                   availabilityMap={dragAvailability}
                   onDragStarted={handleDragStarted}
                   onDragEnded={handleDragEnded}
@@ -1556,7 +1573,7 @@ export default function ManagePanel({
                   onInvalidPoolDrop={handleInvalidPoolDrop}
                   onTogglePoolPattern={handleTogglePoolPattern}
                   onPlacePoolPart={handlePoolPlace}
-                  onClaimGapSubject={handleClaimGapSubject}
+                  onOpenTeacherPicker={handleOpenTeacherPicker}
                   onUnclaimGapSubject={handleUnclaimGapSubject}
                 />
               </div>
@@ -1598,6 +1615,23 @@ export default function ManagePanel({
         termId={activeTerm?.id}
         onSelect={handleVenueSelect}
         onClose={() => setVenuePopover(null)}
+      />
+
+      <TeacherEditPopover
+        key={teacherPopover?.entry?.id}
+        state={teacherPopover}
+        termId={activeTerm?.id}
+        sectionId={selectedSectionId}
+        onSelect={handleTeacherSelect}
+        onClose={() => setTeacherPopover(null)}
+      />
+
+      <PoolTeacherPopover
+        key={poolTeacherPopover?.item?.poolItemId}
+        state={poolTeacherPopover}
+        termId={activeTerm?.id}
+        onSelect={handleClaimGapSubject}
+        onClose={() => setPoolTeacherPopover(null)}
       />
 
       {/* ── Room change toast (auto-venue assignment notification) ── */}

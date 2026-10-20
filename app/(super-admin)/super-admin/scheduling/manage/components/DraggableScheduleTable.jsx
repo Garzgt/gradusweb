@@ -113,7 +113,7 @@ function DropCell({ id, baseClass, extraClass, style, onClickDrop, onCellEnter, 
 }
 
 // ── DraggableBlock ────────────────────────────────────────────────────────────
-function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isLocked, isClickSelected, onVenueEdit, onClickMove }) {
+function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isLocked, isClickSelected, onVenueEdit, onTeacherEdit, onClickMove }) {
   const { setNodeRef, attributes, listeners } = useDraggable({
     id:       entry.id,
     disabled: isLocked,
@@ -152,6 +152,7 @@ function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isL
         isPending={isPending}
         isLocked={isLocked}
         onVenueEdit={onVenueEdit}
+        onTeacherEdit={onTeacherEdit}
       />
     </div>
   );
@@ -191,6 +192,7 @@ export default function DraggableScheduleTable({
   pendingChanges,
   onDrop,
   onVenueEdit,
+  onTeacherEdit,
   availabilityMap,   // { "day-startRow": { status, currentVenueFree } } | null
   onDragStarted,     // (entry) => void
   onDragEnded,       // () => void
@@ -199,7 +201,7 @@ export default function DraggableScheduleTable({
   onInvalidPoolDrop, // () => void — wrong subject type dropped on the pool zone
   onTogglePoolPattern, // (poolItemId) => void
   onPlacePoolPart,   // ({ part, newDayOfWeek, newStartTime, newEndTime }) => void
-  onClaimGapSubject, // (subject, teacher) => void — pick a teacher for a from-scratch gap card
+  onOpenTeacherPicker, // (item, rect) => void — open the teacher picker for a from-scratch gap card
   onUnclaimGapSubject, // (poolItemId) => void — undo a still-unplaced claim
 }) {
   // ── State ─────────────────────────────────────────────────────────────────
@@ -324,6 +326,41 @@ export default function DraggableScheduleTable({
     return map;
   }, [activeEntry, effectiveOverId, entries]);
 
+  // ── Rows the Time column (left ruler) should glow while dragging ─────────
+  // Same row-span math as dropZoneMap above, but keyed by row only (not day)
+  // so every day column's hover lines up with one highlighted time label —
+  // lets the admin read the exact target range straight off the ruler
+  // instead of having to scan across the grid.
+  const hoveredTimeRows = useMemo(() => {
+    const set = new Set();
+    if (!activeEntry) return set;
+
+    let overRow;
+    if (effectiveOverId) {
+      const parts = effectiveOverId.split("-");
+      if (parts.length < 3) return set;
+      overRow = Number(parts[2]);
+    } else if (activeEntry.start_time) {
+      // No hover yet — e.g. just double-clicked to arm click-to-move but
+      // haven't moved the mouse over a cell. Default to the entry's own
+      // current position so the admin sees where it already sits instead
+      // of a blank ruler. A freshly-armed pool part has no current
+      // position yet (never placed), so it stays blank until hovered.
+      overRow = timeToGridRow(activeEntry.start_time);
+    } else {
+      return set;
+    }
+
+    const durMins  = activeEntry.duration_minutes ?? 30;
+    const rowSpan  = Math.max(1, Math.round(durMins / 30));
+    const newStart = rowToTime(overRow);
+    const newEnd   = addMinsToTime(newStart, durMins);
+    if (toMins(newEnd) > toMins("17:30")) return set;
+
+    for (let r = overRow; r < overRow + rowSpan; r++) set.add(r);
+    return set;
+  }, [activeEntry, effectiveOverId]);
+
   // ── Tooltip data ──────────────────────────────────────────────────────────
   const tooltipInfo = useMemo(() => {
     if (!activeEntry || !effectiveOverId) return null;
@@ -343,33 +380,29 @@ export default function DraggableScheduleTable({
     const timeRange        = `${fmt12(start)} – ${fmt12(end)}`;
 
     // Each variant returns: { state, icon, iconClass, bgClass, main, sub }
-    if (status === "conflict-teacher") {
-      return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
-               main: "Teacher has a class at this time", sub: timeRange };
-    }
     if (status === "conflict-teacher-break") {
       return { state: "break",    icon: "☕", iconClass: styles.dragTooltipIconBreak, bgClass: styles.dragTooltipBreak,
                main: "Teacher is on break at this time", sub: timeRange };
     }
-    if (status === "conflict-teacher-unavail") {
-      return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
-               main: "Teacher not available at this time", sub: timeRange };
+    if (status === "conflict-teacher-roomok") {
+      return { state: "teacher-roomok", icon: "⚠", iconClass: styles.dragTooltipIconTeacherRoomOk, bgClass: styles.dragTooltipTeacherRoomOk,
+               main: "Teacher has a class here — but a room is free", sub: timeRange };
     }
-    if (status === "conflict-teacher-maxday") {
-      return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
-               main: "Exceeds teacher's max teaching days", sub: timeRange };
+    if (status === "conflict-teacher-unavail-roomok") {
+      return { state: "teacher-roomok", icon: "⚠", iconClass: styles.dragTooltipIconTeacherRoomOk, bgClass: styles.dragTooltipTeacherRoomOk,
+               main: "Teacher not available — but a room is free", sub: timeRange };
     }
     if (status === "conflict-section") {
       return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
                main: "Section already has a class here", sub: timeRange };
     }
     if (status === "conflict-room") {
-      return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
-               main: "No room available at this time", sub: timeRange };
+      return { state: "room-unavailable", icon: "⚠", iconClass: styles.dragTooltipIconRoomUnavailable, bgClass: styles.dragTooltipRoomUnavailable,
+               main: "No room available — teacher is free", sub: timeRange };
     }
-    if (status === "conflict") {
+    if (status === "conflict-blocked" || status === "conflict") {
       return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
-               main: "This slot is blocked", sub: timeRange };
+               main: "Neither the teacher nor a room works here", sub: timeRange };
     }
     if (status === "overflow") {
       return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
@@ -403,22 +436,29 @@ export default function DraggableScheduleTable({
     const slotStatus = availabilityMap?.[`${overDay}-${overRow}`]?.status ?? "available";
     if (slotStatus === "overflow") return null;
 
-    const isBreak      = slotStatus === "conflict-teacher-break";
-    const isHardBlock  = !isBreak && (slotStatus === "conflict" || slotStatus.startsWith("conflict-"));
-    const isRoomSwitch = slotStatus === "venue-conflict";
+    const isBreak          = slotStatus === "conflict-teacher-break";
+    const isTeacherRoomOk  = slotStatus === "conflict-teacher-roomok" || slotStatus === "conflict-teacher-unavail-roomok";
+    const isRoomUnavail    = slotStatus === "conflict-room";
+    const isHardBlock      = !isBreak && !isTeacherRoomOk && !isRoomUnavail &&
+      (slotStatus === "conflict" || slotStatus.startsWith("conflict-"));
+    const isRoomSwitch     = slotStatus === "venue-conflict";
 
     return {
       gridRow:      `${overRow} / span ${rowSpan}`,
       gridColumn:   overDay + 1,
-      color:        isBreak      ? "rgba(74,135,208,0.52)"
-                  : isHardBlock  ? "rgba(220,38,38,0.52)"
-                  : isRoomSwitch ? "rgba(217,119,6,0.55)"
+      color:        isBreak         ? "rgba(74,135,208,0.52)"
+                  : isTeacherRoomOk ? "rgba(139,92,246,0.52)"
+                  : isRoomUnavail   ? "rgba(8,145,178,0.52)"
+                  : isHardBlock     ? "rgba(220,38,38,0.52)"
+                  : isRoomSwitch    ? "rgba(217,119,6,0.55)"
                   : colorForSubject(activeEntry.subjects).bg,
-      borderColor:  isBreak      ? "#4a87d0"
-                  : isHardBlock  ? "#dc2626"
-                  : isRoomSwitch ? "#d97706"
+      borderColor:  isBreak         ? "#4a87d0"
+                  : isTeacherRoomOk ? "#8b5cf6"
+                  : isRoomUnavail   ? "#0891b2"
+                  : isHardBlock     ? "#dc2626"
+                  : isRoomSwitch    ? "#d97706"
                   : "rgba(0,0,0,0.30)",
-      borderStyle:  (isBreak || isHardBlock || isRoomSwitch) ? "solid" : "dashed",
+      borderStyle:  (isBreak || isTeacherRoomOk || isRoomUnavail || isHardBlock || isRoomSwitch) ? "solid" : "dashed",
     };
   }, [activeEntry, effectiveOverId, availabilityMap]);
 
@@ -578,7 +618,7 @@ export default function DraggableScheduleTable({
           {TIME_SLOTS.map((slot) => (
             <div key={`row-${slot.row}`} style={{ display: "contents" }}>
               <div
-                className={`${styles.timeLabel} ${slot.isHour ? styles.timeLabelHour : ""}`}
+                className={`${styles.timeLabel} ${slot.isHour ? styles.timeLabelHour : ""} ${hoveredTimeRows.has(slot.row) ? styles.timeLabelActive : ""}`}
                 style={{ gridRow: slot.row, gridColumn: 1 }}
               >
                 <span className={styles.timeLabelText}>{slot.label}</span>
@@ -595,12 +635,17 @@ export default function DraggableScheduleTable({
                 // For the hover span, use the START ROW's server status for every cell in the span.
                 // This prevents sub-rows showing red when the valid start row is venue-conflict (orange).
                 const hoverServerStatus = overStartInfo?.status ?? "available";
-                const hoverIsBreak      = hoverServerStatus === "conflict-teacher-break";
-                const hoverHardBlocked  = !hoverIsBreak && (hoverServerStatus === "conflict" || hoverServerStatus?.startsWith("conflict-"));
+                const hoverIsBreak         = hoverServerStatus === "conflict-teacher-break";
+                const hoverIsTeacherRoomOk = hoverServerStatus === "conflict-teacher-roomok" || hoverServerStatus === "conflict-teacher-unavail-roomok";
+                const hoverIsRoomUnavail   = hoverServerStatus === "conflict-room";
+                const hoverHardBlocked     = !hoverIsBreak && !hoverIsTeacherRoomOk && !hoverIsRoomUnavail &&
+                  (hoverServerStatus === "conflict" || hoverServerStatus?.startsWith("conflict-"));
 
                 let activeClass;
                 if (isHovered) {
                   if (hoverIsBreak)                                activeClass = styles.dropZoneBreak;
+                  else if (hoverIsTeacherRoomOk)                   activeClass = styles.dropZoneTeacherRoomOk;
+                  else if (hoverIsRoomUnavail)                     activeClass = styles.dropZoneRoomUnavailable;
                   else if (dz === "conflict" || hoverHardBlocked)  activeClass = styles.dropZoneConflict;
                   else if (hoverServerStatus === "venue-conflict") activeClass = styles.dropZoneWarn;
                   else                                             activeClass = styles.dropZoneValid;
@@ -608,6 +653,9 @@ export default function DraggableScheduleTable({
                   if (bgStatus === "available")                                          activeClass = styles.bgAvailFree;
                   else if (bgStatus === "venue-conflict")                                activeClass = styles.bgAvailVenueConflict;
                   else if (bgStatus === "conflict-teacher-break")                        activeClass = styles.bgAvailBreak;
+                  else if (bgStatus === "conflict-teacher-roomok" || bgStatus === "conflict-teacher-unavail-roomok")
+                                                                                          activeClass = styles.bgAvailTeacherRoomOk;
+                  else if (bgStatus === "conflict-room")                                 activeClass = styles.bgAvailRoomUnavailable;
                   else if (bgStatus === "conflict" || bgStatus?.startsWith("conflict-")) activeClass = styles.bgAvailConflict;
                   else                                                                   activeClass = null;
                 }
@@ -667,6 +715,7 @@ export default function DraggableScheduleTable({
                 isPending={isPending}
                 isClickSelected={isClickSelected}
                 onVenueEdit={onVenueEdit}
+                onTeacherEdit={onTeacherEdit}
                 onClickMove={startClickMove}
               />
             );
@@ -680,7 +729,7 @@ export default function DraggableScheduleTable({
         items={pooledSubjects}
         onTogglePattern={onTogglePoolPattern}
         onArmPart={startClickMove}
-        onClaimGapSubject={onClaimGapSubject}
+        onOpenTeacherPicker={onOpenTeacherPicker}
         onUnclaimGapSubject={onUnclaimGapSubject}
         armedPartId={clickMoveEntry?._isPoolPart ? clickMoveEntry.id : null}
         isDragActive={Boolean(activeId)}
@@ -747,10 +796,26 @@ export default function DraggableScheduleTable({
             </div>
 
             <div className={styles.dragLegendItem}>
+              <span className={styles.dragLegendSwatch} style={{ background: "rgba(139,92,246,0.55)", border: "2px solid #8b5cf6" }} />
+              <div className={styles.dragLegendItemBody}>
+                <span className={styles.dragLegendItemLabel}>Teacher busy, room OK</span>
+                <span className={styles.dragLegendItemSub}>Teacher can&apos;t make it, but a room is free</span>
+              </div>
+            </div>
+
+            <div className={styles.dragLegendItem}>
+              <span className={styles.dragLegendSwatch} style={{ background: "rgba(8,145,178,0.55)", border: "2px solid #0891b2" }} />
+              <div className={styles.dragLegendItemBody}>
+                <span className={styles.dragLegendItemLabel}>No room available</span>
+                <span className={styles.dragLegendItemSub}>Teacher is free, but no room fits</span>
+              </div>
+            </div>
+
+            <div className={styles.dragLegendItem}>
               <span className={styles.dragLegendSwatch} style={{ background: "rgba(220,38,38,0.55)", border: "2px solid #dc2626" }} />
               <div className={styles.dragLegendItemBody}>
                 <span className={styles.dragLegendItemLabel}>Blocked</span>
-                <span className={styles.dragLegendItemSub}>Teacher or section has a class here</span>
+                <span className={styles.dragLegendItemSub}>Neither teacher nor room works, or section conflict</span>
               </div>
             </div>
 

@@ -56,18 +56,15 @@ function PoolPart({ item, part, onArmPart, armedPartId }) {
 // left behind, or a subject on a section that was never generated) — has no
 // teacher attached, so it can't be placed until one's picked. Unlike venue,
 // there's no way to fix this up after the fact (no "edit teacher" UI exists
-// anywhere in Manage), so it's a hard prerequisite here.
-function GapPoolItem({ item, onClaimGapSubject }) {
+// anywhere in Manage), so it's a hard prerequisite here. The actual
+// candidate list (department-filtered, with a general open-time pre-screen)
+// is fetched on demand when the picker opens — see PoolTeacherPopover.jsx.
+function GapPoolItem({ item, onOpenTeacherPicker }) {
   const color = colorForSubject(item.subject);
-  const teachers = item.eligibleTeachers ?? [];
-  const allAtCapacity = teachers.length > 0 && teachers.every((t) => t.atCapacity);
 
-  function handleChange(e) {
-    const teacherId = e.target.value;
-    if (!teacherId) return;
-    const teacher = teachers.find((t) => t.teacherId === teacherId);
-    if (!teacher || teacher.atCapacity) return;
-    onClaimGapSubject?.(item, teacher);
+  function handleClick(e) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    onOpenTeacherPicker?.(item, rect);
   }
 
   return (
@@ -81,32 +78,16 @@ function GapPoolItem({ item, onClaimGapSubject }) {
         </div>
       </div>
 
-      {teachers.length === 0 ? (
-        <p className={styles.poolItemGapHint}>No teacher assigned to this subject yet — add one in Subject Assignments first.</p>
-      ) : (
-        <>
-          <select className={styles.poolTeacherSelect} defaultValue="" onChange={handleChange}>
-            <option value="" disabled>Pick a teacher to configure…</option>
-            {teachers.map((t) => (
-              <option key={t.teacherId} value={t.teacherId} disabled={t.atCapacity}>
-                {t.teacher.last_name}, {t.teacher.first_name}
-                {t.maxSections != null ? ` (${t.currentSections}/${t.maxSections})` : ""}
-                {t.atCapacity ? " — At capacity" : ""}
-              </option>
-            ))}
-          </select>
-          {allAtCapacity && (
-            <p className={styles.poolItemGapHint}>All qualified teachers are at capacity for this subject.</p>
-          )}
-        </>
-      )}
+      <button type="button" className={styles.poolClaimBtn} onClick={handleClick}>
+        + Claim Teacher
+      </button>
     </div>
   );
 }
 
-function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onClaimGapSubject, onUnclaimGapSubject }) {
+function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onOpenTeacherPicker, onUnclaimGapSubject }) {
   if (item.teacherId == null) {
-    return <GapPoolItem item={item} onClaimGapSubject={onClaimGapSubject} />;
+    return <GapPoolItem item={item} onOpenTeacherPicker={onOpenTeacherPicker} />;
   }
 
   const color        = colorForSubject(item.subject);
@@ -193,7 +174,7 @@ export default function ManualSubjectPool({
   items,
   onTogglePattern,
   onArmPart,
-  onClaimGapSubject,
+  onOpenTeacherPicker,
   onUnclaimGapSubject,
   armedPartId,
   isDragActive,
@@ -238,7 +219,7 @@ export default function ManualSubjectPool({
               onTogglePattern={onTogglePattern}
               onArmPart={onArmPart}
               armedPartId={armedPartId}
-              onClaimGapSubject={onClaimGapSubject}
+              onOpenTeacherPicker={onOpenTeacherPicker}
               onUnclaimGapSubject={onUnclaimGapSubject}
             />
           ))}

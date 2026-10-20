@@ -559,6 +559,19 @@
 .timeLabelHour { border-bottom: 1px solid #4f4f4f; }
 .timeLabelText { font-size: 0.7rem; font-weight: 600; color: #1c1c1c; white-space: nowrap; }
 
+/* Glows for the exact rows a dragged subject would occupy — lets the admin
+   read the target time range off the ruler instead of scanning the grid.
+   Matches the sidebar's own active-item navy (components/layout/
+   SuperAdminSidebar.module.css .itemRowActive), the same shade this app's
+   page headers already use for brand consistency. */
+.timeLabelActive {
+  background: #1c3356 !important;
+  box-shadow: inset 0 0 0 1px #0f1d33, 0 0 10px rgba(28,51,86,0.70);
+  position: relative;
+  z-index: 2;
+}
+.timeLabelActive .timeLabelText { color: #ffffff; font-weight: 800; }
+
 .bgCell {
   border-right: 1px solid #5a5a5a;
   border-bottom: 1px solid #5a5a5a;
@@ -801,6 +814,31 @@
   opacity: 1 !important;
 }
 
+/* ── Teacher edit pencil button (appears on hover) ── */
+.blockTeacherEditBtn {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  border: 1px solid rgba(0,0,0,0.18);
+  background: rgba(255,255,255,0.32);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 80ms ease, background 80ms ease;
+  padding: 0;
+  z-index: 10;
+  color: inherit;
+}
+.block:hover .blockTeacherEditBtn { opacity: 1; }
+.blockTeacherEditBtn:hover {
+  background: rgba(255,255,255,0.65) !important;
+  opacity: 1 !important;
+}
+
 /* ── Background availability cells (shown across entire grid during drag) ── */
 .bgAvailFree {
   background: rgba(21,128,61,0.28) !important;
@@ -820,6 +858,16 @@
 .bgAvailBreak {
   background: rgba(74,135,208,0.22) !important;
   outline: 1px solid rgba(74,135,208,0.35);
+  outline-offset: -1px;
+}
+.bgAvailTeacherRoomOk {
+  background: rgba(139,92,246,0.22) !important;
+  outline: 1px solid rgba(139,92,246,0.35);
+  outline-offset: -1px;
+}
+.bgAvailRoomUnavailable {
+  background: rgba(8,145,178,0.22) !important;
+  outline: 1px solid rgba(8,145,178,0.35);
   outline-offset: -1px;
 }
 
@@ -845,6 +893,18 @@
 .dropZoneBreak {
   background: rgba(74,135,208,0.40) !important;
   outline: 2.5px solid #4a87d0;
+  outline-offset: -1px;
+  z-index: 1;
+}
+.dropZoneTeacherRoomOk {
+  background: rgba(139,92,246,0.40) !important;
+  outline: 2.5px solid #8b5cf6;
+  outline-offset: -1px;
+  z-index: 1;
+}
+.dropZoneRoomUnavailable {
+  background: rgba(8,145,178,0.40) !important;
+  outline: 2.5px solid #0891b2;
   outline-offset: -1px;
   z-index: 1;
 }
@@ -932,6 +992,8 @@
 .dragTooltipAutoState { background: #221a08; border-color: rgba(217,119,6,0.38); }
 .dragTooltipBlocked   { background: #200e0e; border-color: rgba(220,38,38,0.40); }
 .dragTooltipBreak     { background: #0e1a26; border-color: rgba(74,135,208,0.40); }
+.dragTooltipTeacherRoomOk  { background: #1c1430; border-color: rgba(139,92,246,0.40); }
+.dragTooltipRoomUnavailable { background: #0a2127; border-color: rgba(8,145,178,0.40); }
 
 /* Icon badge */
 .dragTooltipIcon {
@@ -949,6 +1011,8 @@
 .dragTooltipIconAuto    { background: rgba(217,119,6,0.22);   color: #fbbf24; }
 .dragTooltipIconBlocked { background: rgba(220,38,38,0.22);   color: #f87171; }
 .dragTooltipIconBreak   { background: rgba(74,135,208,0.22);  color: #7dadea; }
+.dragTooltipIconTeacherRoomOk   { background: rgba(139,92,246,0.22); color: #c4b5fd; }
+.dragTooltipIconRoomUnavailable { background: rgba(8,145,178,0.22); color: #67e8f9; }
 
 /* Text */
 .dragTooltipBody {
@@ -1502,6 +1566,19 @@
 }
 .poolTeacherSelect:hover { border-color: #1c1c1c; }
 .poolTeacherSelect option:disabled { color: #999999; }
+
+.poolClaimBtn {
+  width: 100%;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 7px 9px;
+  border: 1.5px solid #5a5a5a;
+  border-radius: 6px;
+  background: #fff;
+  color: #121212;
+  cursor: pointer;
+}
+.poolClaimBtn:hover { border-color: #1c1c1c; background: #f7f7f7; }
 
 .poolItemToggle { display: flex; gap: 4px; }
 .poolToggleBtn {

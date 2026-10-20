@@ -5,6 +5,8 @@ import {
   isWithinTeacherAvailability,
   getOverlappingTeacherBreak,
 } from "../../../../../../lib/scheduling/restrictions.js";
+import { checkTeacherEligibility } from "../../../../../../lib/scheduling/loadBalancer.js";
+import { findFreeSlots } from "../../../../../../lib/scheduling/timeSlotUtils.js";
 
 function toMins(t) {
   const [h, m] = t.split(":").map(Number);
@@ -72,54 +74,207 @@ export async function getSubjectsForSection(sectionId) {
   return data ?? [];
 }
 
-// Teachers eligible to claim an unscheduled subject (manual scheduling from
-// the pool), plus how many sections of that subject each is already
-// scheduled to teach term-wide, so the picker can hard-block anyone already
-// at their max_sections cap — same convention as the Subject Assignments
-// stepper (an unset max_sections means uncapped).
-export async function getEligibleTeachersForSubjects({ subjectIds, termId }) {
-  if (!subjectIds || subjectIds.length === 0) return {};
+// Smallest contiguous block a subject could ever need, used only as a cheap
+// pre-screen for pool items (see getPoolCandidateTeachers below) — a lower
+// bound, not exact per-pattern modeling. Replicating every pattern's precise
+// minimum would mean reimplementing chunks of patternResolver.js's dispatch
+// logic, which is out of scope for a signal whose whole point is "narrow the
+// list," not "guarantee a fit" (the real check still runs at placement time).
+function minSessionHoursForSubject(subject) {
+  const type = String(subject?.subject_type ?? "").toLowerCase();
+  if (type === "pe")  return 2;
+  if (type === "ojt") return 3; // BSHM's smallest OJT block — a valid lower bound elsewhere too
+  return 1.5; // smallest real session length used anywhere in the pattern system (a split lecture-only half)
+}
 
-  const [assignmentsRes, entriesRes] = await Promise.all([
+// Teachers who can claim an unscheduled subject from the pool. Deliberately
+// NOT gated by teacher_subject_assignments — unlike every other teacher
+// picker in this app (including the placed-block substitute picker,
+// getSubstituteTeachers below), Manage's pool lets an admin claim ANY active
+// teacher in ANY department for an unscheduled subject, not just one
+// formally assigned to teach it. This is scoped to the pool only, by
+// explicit request — nothing else changes. Section quota still applies
+// wherever an assignment row happens to exist (same max_sections
+// convention as the Subject Assignments stepper — unset/absent means
+// uncapped), it's just no longer a prerequisite for showing up at all.
+// A pool item also has no day/time yet, so there's no exact slot to check
+// eligibility against — each teacher gets a GENERAL pre-screen instead:
+// whether they have at least one day this term with a real contiguous free
+// block big enough for the subject's shortest possible session.
+export async function getPoolCandidateTeachers({ termId, subjectId }) {
+  const [subjectRes, teachersRes, assignmentsRes, entriesRes] = await Promise.all([
+    supabaseAdmin.from("subjects").select("id, subject_type").eq("id", subjectId).single(),
+    supabaseAdmin
+      .from("teachers")
+      .select("id, first_name, middle_name, last_name, department_tags")
+      .eq("is_active", true),
     supabaseAdmin
       .from("teacher_subject_assignments")
-      .select("teacher_id, subject_id, max_sections, teachers!teacher_id(id, first_name, middle_name, last_name, employment_type)")
+      .select("teacher_id, max_sections")
       .eq("term_id", termId)
-      .in("subject_id", subjectIds),
+      .eq("subject_id", subjectId),
     supabaseAdmin
       .from("schedule_entries")
-      .select("teacher_id, subject_id, section_id")
+      .select("teacher_id, section_id")
       .eq("term_id", termId)
-      .in("subject_id", subjectIds)
+      .eq("subject_id", subjectId)
       .not("teacher_id", "is", null),
   ]);
-
+  if (subjectRes.error)     throw subjectRes.error;
+  if (teachersRes.error)    throw teachersRes.error;
   if (assignmentsRes.error) throw assignmentsRes.error;
-  if (entriesRes.error) throw entriesRes.error;
+  if (entriesRes.error)     throw entriesRes.error;
 
-  const sectionSetByKey = new Map();
-  for (const e of entriesRes.data ?? []) {
-    const key = `${e.teacher_id}_${e.subject_id}`;
-    if (!sectionSetByKey.has(key)) sectionSetByKey.set(key, new Set());
-    sectionSetByKey.get(key).add(e.section_id);
+  const minHours = minSessionHoursForSubject(subjectRes.data);
+
+  const sectionSetByTeacher = new Map();
+  for (const e of (entriesRes.data ?? [])) {
+    if (!sectionSetByTeacher.has(e.teacher_id)) sectionSetByTeacher.set(e.teacher_id, new Set());
+    sectionSetByTeacher.get(e.teacher_id).add(e.section_id);
+  }
+  const maxSectionsByTeacher = new Map();
+  for (const a of (assignmentsRes.data ?? [])) {
+    maxSectionsByTeacher.set(a.teacher_id, a.max_sections);
   }
 
-  const result = {};
-  for (const a of assignmentsRes.data ?? []) {
-    if (!a.teachers) continue;
-    const key = `${a.teacher_id}_${a.subject_id}`;
-    const currentSections = sectionSetByKey.get(key)?.size ?? 0;
-    const atCapacity = a.max_sections != null && currentSections >= a.max_sections;
-    if (!result[a.subject_id]) result[a.subject_id] = [];
-    result[a.subject_id].push({
-      teacherId: a.teacher_id,
-      teacher: a.teachers,
-      maxSections: a.max_sections,
-      currentSections,
-      atCapacity,
-    });
+  const candidates = (teachersRes.data ?? []).map(teacher => {
+    const maxSections     = maxSectionsByTeacher.get(teacher.id) ?? null;
+    const currentSections = sectionSetByTeacher.get(teacher.id)?.size ?? 0;
+    return {
+      teacherId:  teacher.id,
+      teacher,
+      atCapacity: maxSections != null && currentSections >= maxSections,
+    };
+  });
+
+  if (candidates.length === 0) return [];
+  const candidateIds = candidates.map(c => c.teacherId);
+
+  const [availRes, bookedRes] = await Promise.all([
+    supabaseAdmin
+      .from("teacher_availability")
+      .select("teacher_id, day_of_week, start_time, end_time, teacher_availability_breaks(start_time, end_time)")
+      .eq("term_id", termId)
+      .in("teacher_id", candidateIds),
+    supabaseAdmin
+      .from("schedule_entries")
+      .select("teacher_id, day_of_week, start_time, end_time")
+      .eq("term_id", termId)
+      .in("teacher_id", candidateIds),
+  ]);
+  if (availRes.error)  throw availRes.error;
+  if (bookedRes.error) throw bookedRes.error;
+
+  const availByTeacher = new Map();
+  for (const row of (availRes.data ?? [])) {
+    const enriched = { ...row, breaks: row.teacher_availability_breaks ?? [] };
+    if (!availByTeacher.has(row.teacher_id)) availByTeacher.set(row.teacher_id, []);
+    availByTeacher.get(row.teacher_id).push(enriched);
   }
-  return result;
+  const bookedByTeacher = new Map();
+  for (const e of (bookedRes.data ?? [])) {
+    if (!bookedByTeacher.has(e.teacher_id)) bookedByTeacher.set(e.teacher_id, []);
+    bookedByTeacher.get(e.teacher_id).push(e);
+  }
+
+  return candidates.map(c => {
+    const windows = availByTeacher.get(c.teacherId) ?? [];
+    const booked  = bookedByTeacher.get(c.teacherId) ?? [];
+    let hasOpenTime = false;
+
+    for (const window of windows) {
+      const dayBooked = booked.filter(e => Number(e.day_of_week) === Number(window.day_of_week));
+      const occupied  = [...dayBooked, ...window.breaks];
+      const free = findFreeSlots(minHours, occupied).filter(
+        s => s.start >= window.start_time && s.end <= window.end_time
+      );
+      if (free.length > 0) { hasOpenTime = true; break; }
+    }
+
+    return {
+      teacherId:      c.teacherId,
+      teacher:        c.teacher,
+      departmentTags: c.teacher.department_tags ?? [],
+      atCapacity:     c.atCapacity,
+      hasOpenTime,
+    };
+  });
+}
+
+// Teachers qualified for a subject this term, each annotated with whether
+// they're actually eligible for ONE specific day/time slot — reuses the
+// generator's own eligibility cascade (qualification, availability/breaks,
+// overlap) via checkTeacherEligibility instead of re-deriving any of those
+// checks by hand. max_load is ignored, matching this project's system-wide
+// default (see PATTERN_RESOLVER_OPTIONS.ignoreMaxLoad in
+// lib/scheduling/engine.js). max_teaching_days is also ignored here, same as
+// everywhere else in Manage — only the auto-generator enforces that cap.
+export async function getSubstituteTeachers({
+  termId, subjectId, sectionId, entryId, dayOfWeek, startTime, endTime,
+}) {
+  const [subjectRes, assignmentsRes] = await Promise.all([
+    supabaseAdmin
+      .from("subjects")
+      .select("id, subject_type, credit_units")
+      .eq("id", subjectId)
+      .single(),
+    supabaseAdmin
+      .from("teacher_subject_assignments")
+      .select("teacher_id, subject_id, term_id, teachers!teacher_id(id, first_name, middle_name, last_name, department_tags, max_teaching_days, max_load_units, is_active)")
+      .eq("term_id", termId)
+      .eq("subject_id", subjectId),
+  ]);
+  if (subjectRes.error)     throw subjectRes.error;
+  if (assignmentsRes.error) throw assignmentsRes.error;
+
+  const subject     = subjectRes.data;
+  const assignments = assignmentsRes.data ?? [];
+  const candidates  = assignments
+    .filter(a => a.teachers?.is_active)
+    .map(a => ({ teacherId: a.teacher_id, teacher: a.teachers }));
+
+  if (candidates.length === 0) return [];
+
+  const candidateIds = candidates.map(c => c.teacherId);
+  const excludeIds   = entryId ? [entryId] : [];
+
+  let entriesQuery = supabaseAdmin
+    .from("schedule_entries")
+    .select("teacher_id, day:day_of_week, start_time, end_time")
+    .eq("term_id", termId)
+    .in("teacher_id", candidateIds);
+  entriesQuery = excludeIdsFromQuery(entriesQuery, excludeIds);
+
+  const [availRes, entriesRes] = await Promise.all([
+    supabaseAdmin
+      .from("teacher_availability")
+      .select("teacher_id, day_of_week, start_time, end_time, teacher_availability_breaks(start_time, end_time)")
+      .eq("term_id", termId)
+      .in("teacher_id", candidateIds),
+    entriesQuery,
+  ]);
+  if (availRes.error)    throw availRes.error;
+  if (entriesRes.error)  throw entriesRes.error;
+
+  const availability    = (availRes.data ?? []).map(r => ({ ...r, breaks: r.teacher_availability_breaks ?? [] }));
+  const existingEntries = entriesRes.data ?? [];
+
+  return candidates.map(({ teacherId, teacher }) => {
+    const { eligible, reason } = checkTeacherEligibility(
+      teacher, subject, dayOfWeek, startTime, endTime, termId,
+      assignments, availability, existingEntries,
+      { ignoreMaxLoad: true, ignoreMaxDays: true, sectionId }, null
+    );
+    return {
+      teacherId,
+      firstName:      teacher.first_name,
+      middleName:     teacher.middle_name,
+      lastName:       teacher.last_name,
+      departmentTags: teacher.department_tags ?? [],
+      eligible,
+      reason,
+    };
+  });
 }
 
 function chunk(list, size = 500) {
@@ -344,32 +499,25 @@ async function computeConflictsForCandidate({
     }
   }
 
-  // Teacher availability + max teaching days checks
+  // Teacher availability + break check. Max teaching days is deliberately
+  // NOT checked here — manual placement in Manage is allowed to exceed a
+  // teacher's configured cap; only the auto-generator enforces that limit
+  // (lib/scheduling/engine.js's runMaxTeachingDaysRescue tier and the
+  // checkTeacherMaxDaysViolations ground-truth check), which this page does
+  // not touch.
   if (teacherId) {
-    let teacherDaysQuery = supabaseAdmin
-      .from("schedule_entries")
-      .select("day_of_week")
-      .eq("term_id", termId)
-      .eq("teacher_id", teacherId);
-    teacherDaysQuery = excludeIdsFromQuery(teacherDaysQuery, excludeIds);
+    const { data: teacherAvailData, error: availErr } = await supabaseAdmin
+      .from("teacher_availability")
+      .select("teacher_id, day_of_week, start_time, end_time, teacher_availability_breaks(start_time, end_time)")
+      .eq("teacher_id", teacherId)
+      .eq("term_id", termId);
+    if (availErr) throw availErr;
 
-    const [teacherRes, teacherAvailRes, teacherDaysRes] = await Promise.all([
-      supabaseAdmin.from("teachers").select("max_teaching_days").eq("id", teacherId).single(),
-      supabaseAdmin
-        .from("teacher_availability")
-        .select("teacher_id, day_of_week, start_time, end_time, teacher_availability_breaks(start_time, end_time)")
-        .eq("teacher_id", teacherId)
-        .eq("term_id", termId),
-      teacherDaysQuery,
-    ]);
+    const availSlots = (teacherAvailData ?? []).map(r => ({ ...r, breaks: r.teacher_availability_breaks ?? [] }));
 
-    const maxTeachingDays = teacherRes.data?.max_teaching_days ?? 6;
-    const availSlots      = (teacherAvailRes.data ?? []).map(r => ({ ...r, breaks: r.teacher_availability_breaks ?? [] }));
-    const teacherDays     = new Set((teacherDaysRes.data ?? []).map(r => r.day_of_week));
-
-    // Teacher availability window + break check — shared with the generation
-    // engine via lib/scheduling/restrictions.js so this never drifts out of
-    // sync with what the auto-generator itself enforces.
+    // Shared with the generation engine via lib/scheduling/restrictions.js
+    // so this never drifts out of sync with what the auto-generator itself
+    // enforces.
     if (availSlots.length > 0) {
       const dayOpen = isTeacherAvailableOnDay(teacherId, newDayOfWeek, availSlots);
       const overlappingBreak = dayOpen
@@ -393,19 +541,6 @@ async function computeConflictsForCandidate({
             : "Class time is outside the teacher's available hours",
         });
       }
-    }
-
-    // Teacher max teaching days check — OJT is exempt, matching the
-    // generation engine's own deliberate ignoreMaxDays exemption for it
-    // (lib/scheduling/patternResolver.js resolveBSHMOjtSplit and
-    // resolveOjt): BSHM's OJT alone needs 3 separate days for one subject,
-    // which could easily push a teacher past a normal max-teaching-days cap.
-    if (subjectType !== "ojt" && !teacherDays.has(newDayOfWeek) && teacherDays.size >= maxTeachingDays) {
-      conflicts.push({
-        type:        "teacher_max_days_violation",
-        severity:    2,
-        description: `Teacher already teaches on ${teacherDays.size} day(s) — max is ${maxTeachingDays}`,
-      });
     }
   }
 
@@ -552,7 +687,8 @@ export async function batchSaveEntryMoves({ termId, moves }) {
       conflict_flag: move.hasConflict === true,
       updated_at:    new Date().toISOString(),
     };
-    if (move.venueId !== undefined) upd.venue_id = move.venueId;
+    if (move.venueId !== undefined)   upd.venue_id   = move.venueId;
+    if (move.teacherId !== undefined) upd.teacher_id = move.teacherId;
 
     const { error: updErr } = await supabaseAdmin
       .from("schedule_entries")
@@ -593,9 +729,15 @@ export async function batchSaveEntryMoves({ termId, moves }) {
 
 // ── Pre-drag availability map ─────────────────────────────────────────────────
 // Returns { "day-startRow": { status, currentVenueFree } } for all 126 slots.
-// status: "available" | "venue-conflict" | "conflict-room" |
-//         "conflict-teacher" | "conflict-section" | "conflict-teacher-break" |
-//         "conflict-teacher-unavail" | "conflict-teacher-maxday" | "overflow"
+// status: "available" | "venue-conflict" | "conflict-room" | "conflict-section" |
+//         "conflict-teacher-break" | "conflict-teacher-roomok" |
+//         "conflict-teacher-unavail-roomok" | "conflict-blocked" | "overflow"
+// Teacher-side and room-side blocks are reported separately wherever
+// possible (see the status cascade below) rather than collapsing into one
+// generic conflict — "conflict-blocked" is reserved for when NEITHER the
+// teacher nor a room works.
+// (max teaching days is intentionally not checked here — see the note above
+// the teacher-availability block below)
 export async function getEntryAvailabilityMap({
   termId, entryId, excludeEntryIds, teacherId, venueId, sectionId,
   subjectType, sessionType, programCode, deliveryPattern, requiredVenueSubtype, durationMinutes,
@@ -632,11 +774,8 @@ export async function getEntryAvailabilityMap({
     .eq("term_id", termId);
   allBookingsQuery = excludeIdsFromQuery(allBookingsQuery, excludeIds);
 
-  const [competingRes, teacherRes, teacherAvailRes, allBookingsRes, venuesRes] = await Promise.all([
+  const [competingRes, teacherAvailRes, allBookingsRes, venuesRes] = await Promise.all([
     competingQuery,
-    teacherId
-      ? supabaseAdmin.from("teachers").select("max_teaching_days").eq("id", teacherId).single()
-      : { data: null },
     teacherId
       ? supabaseAdmin
           .from("teacher_availability")
@@ -681,15 +820,10 @@ export async function getEntryAvailabilityMap({
     );
   }
 
-  // Teacher constraints
-  const maxTeachingDays = teacherRes.data?.max_teaching_days ?? 6;
-  const availSlots      = (teacherAvailRes.data ?? []).map(r => ({ ...r, breaks: r.teacher_availability_breaks ?? [] }));
-  const hasAvail        = availSlots.length > 0;
-
-  // Days the teacher already teaches (excluding the entry being moved)
-  const teacherCurrentDays = new Set(
-    competing.filter(e => e.teacher_id === teacherId).map(e => e.day_of_week)
-  );
+  // Teacher constraints. Max teaching days is deliberately not checked here
+  // — see the matching note in computeConflictsForCandidate above.
+  const availSlots = (teacherAvailRes.data ?? []).map(r => ({ ...r, breaks: r.teacher_availability_breaks ?? [] }));
+  const hasAvail    = availSlots.length > 0;
 
   const slots = {};
 
@@ -738,34 +872,37 @@ export async function getEntryAvailabilityMap({
         }
       }
 
-      // Teacher max days: would moving here add a new day beyond the teacher's limit?
-      // OJT is exempt — see the matching note in computeConflictsForCandidate.
-      const isNewDayForTeacher = teacherId && !teacherCurrentDays.has(day);
-      const teacherMaxDayViolation =
-        !isOjt && isNewDayForTeacher && teacherCurrentDays.size >= maxTeachingDays;
-
-      // A pool part with no venue yet (every claimed-but-unplaced part —
-      // see getDefaultPartsForSubject — starts venueId: null, since day/time
-      // isn't known until the admin picks a cell) never sets venueBusy above
-      // (that check is keyed to a *specific* venueId). Without this, the
-      // guide would show every slot as green regardless of whether a room
-      // actually exists to auto-assign at placement time — exactly the "I
-      // dropped on green but got TBA" bug this guards against.
-      const noVenueAvailable = !venueId && !isOjt && !hasAlternateVenue(day, startTime, endTime);
+      // Room availability, computed independently of teacher status (unlike
+      // before, where a teacher-side block short-circuited before a room was
+      // ever checked) — so the status cascade below can tell "teacher's
+      // blocked but a room exists" apart from "room's unavailable but the
+      // teacher's free" apart from "neither works", instead of collapsing
+      // all three into one generic conflict. A pool part with no venue yet
+      // (every claimed-but-unplaced part — see getDefaultPartsForSubject —
+      // starts venueId: null, since day/time isn't known until the admin
+      // picks a cell) never sets venueBusy above (that check is keyed to a
+      // *specific* venueId), so it's handled by the venueId ? ... : ...
+      // branch below — without this, the guide would show every slot as
+      // green regardless of whether a room actually exists to auto-assign
+      // at placement time — exactly the "I dropped on green but got TBA"
+      // bug this guards against.
+      const canSwitchRoom  = hasAlternateVenue(day, startTime, endTime);
+      const roomAvailable  = isOjt || (venueId ? (!venueBusy || canSwitchRoom) : canSwitchRoom);
+      const teacherBlocked = teacherBusy || teacherUnavail;
 
       let status;
-      if (teacherBusy || sectionBusy) {
-        status = teacherBusy ? "conflict-teacher" : "conflict-section";
+      if (sectionBusy) {
+        status = "conflict-section";
       } else if (teacherOnBreak) {
         status = "conflict-teacher-break";
-      } else if (teacherUnavail) {
-        status = "conflict-teacher-unavail";
-      } else if (teacherMaxDayViolation) {
-        status = "conflict-teacher-maxday";
-      } else if (venueBusy && !isOjt) {
-        status = hasAlternateVenue(day, startTime, endTime) ? "venue-conflict" : "conflict-room";
-      } else if (noVenueAvailable) {
+      } else if (teacherBlocked && roomAvailable) {
+        status = teacherBusy ? "conflict-teacher-roomok" : "conflict-teacher-unavail-roomok";
+      } else if (teacherBlocked && !roomAvailable) {
+        status = "conflict-blocked";
+      } else if (!roomAvailable) {
         status = "conflict-room";
+      } else if (venueBusy && !isOjt) {
+        status = "venue-conflict";
       } else {
         status = "available";
       }
