@@ -178,6 +178,8 @@ export default function DraggableScheduleTable({
   onOpenTeacherPicker, // (item, rect) => void — open the teacher picker for a from-scratch gap card
   onUnclaimGapSubject, // (poolItemId) => void — undo a still-unplaced claim
   dayEndTime,        // "HH:MM" — admin-configurable grid end time (lib/schedulingHours.js); day always starts 07:00
+  isAdjustingDayEnd, // boolean — true while a +/-30min request is in flight
+  onAdjustDayEndTime, // (deltaMinutes) => void
 }) {
   // ── State ─────────────────────────────────────────────────────────────────
   const [activeId,        setActiveId]        = useState(null);  // dnd-kit drag id
@@ -194,12 +196,16 @@ export default function DraggableScheduleTable({
 
   const TIME_SLOTS   = useMemo(() => buildTimeSlots(dayEndTime), [dayEndTime]);
   const lastRow       = GRID_ROW_START + getRowCount(dayEndTime) - 1;
-  // Two 30px header rows + one 25px row per data row, +2px border — kept
-  // in sync with .grid's own CSS row heights (page.module.css). The pool
-  // tray's max-height is capped to this same value so it stretches to
-  // match the grid instead of either leaving dead space or overflowing it
-  // (see the comment on .poolTray in page.module.css).
-  const gridHeightPx = 30 + 30 + TIME_SLOTS.length * GRID_ROW_PX + 2;
+  // Two 30px header rows + one 25px row per data row, +2px border, plus the
+  // day-end-time control stacked below the grid (its own ~46px — 8+8
+  // padding, 1+1 border, 28px button row — plus .tableColumn's 10px gap)
+  // — kept in sync with page.module.css. The pool tray's max-height is
+  // capped to this same value so it stretches to match the WHOLE table
+  // column (grid + control), not just the grid alone, instead of either
+  // leaving dead space or overflowing it (see the comment on .poolTray in
+  // page.module.css).
+  const DAY_END_CONTROL_PLUS_GAP_PX = 56;
+  const tableColumnHeightPx = 30 + 30 + TIME_SLOTS.length * GRID_ROW_PX + 2 + DAY_END_CONTROL_PLUS_GAP_PX;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
@@ -603,6 +609,7 @@ export default function DraggableScheduleTable({
       onDragCancel={handleDragCancel}
     >
       <div className={styles.tableAndPoolRow}>
+      <div className={styles.tableColumn}>
       <div className={styles.tableWrap}>
         <div className={styles.grid} style={{ gridTemplateRows: `30px 30px repeat(${TIME_SLOTS.length}, ${GRID_ROW_PX}px)` }}>
 
@@ -739,6 +746,36 @@ export default function DraggableScheduleTable({
         </div>
       </div>
 
+      {/* Same width as the grid above it — both are plain block children of
+          .tableColumn, which owns the flex sizing .tableWrap alone used to
+          have (see page.module.css). */}
+      <div className={styles.dayEndControl}>
+        <span className={styles.dayEndControlLabel}>
+          Day ends at <strong>{fmt12(dayEndTime)}</strong>
+        </span>
+        <div className={styles.dayEndControlBtns}>
+          <button
+            type="button"
+            className={styles.dayEndBtn}
+            onClick={() => onAdjustDayEndTime?.(-30)}
+            disabled={isAdjustingDayEnd || dayEndTime <= "17:30"}
+            title="Shrink the grid by 30 minutes"
+          >
+            − 30 min
+          </button>
+          <button
+            type="button"
+            className={styles.dayEndBtn}
+            onClick={() => onAdjustDayEndTime?.(30)}
+            disabled={isAdjustingDayEnd || dayEndTime >= "21:00"}
+            title="Extend the grid by 30 minutes"
+          >
+            + 30 min
+          </button>
+        </div>
+      </div>
+      </div>
+
       {/* ── Unscheduled pool — lives inside DndContext so the drag-out gesture works ── */}
       <ManualSubjectPool
         items={pooledSubjects}
@@ -750,7 +787,7 @@ export default function DraggableScheduleTable({
         isDragActive={Boolean(activeId)}
         isValidDropTarget={Boolean(activeId) && POOL_ELIGIBLE_SUBJECT_TYPES.has(activeEntry?.subjects?.subject_type)}
         isHovering={overId === UNSCHEDULE_POOL_ID}
-        maxHeight={gridHeightPx}
+        maxHeight={tableColumnHeightPx}
       />
       </div>
 

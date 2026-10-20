@@ -210,6 +210,7 @@ export default function ManualSubjectPool({
   return (
     <div
       ref={setNodeRef}
+      data-pool-tray
       className={[
         styles.poolTray,
         isValidDropTarget ? styles.poolTrayValidTarget : "",

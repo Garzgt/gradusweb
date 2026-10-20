@@ -26,13 +26,6 @@ function toMins(t) {
   return h * 60 + m;
 }
 
-function fmt12(t) {
-  const [h, m] = t.split(":").map(Number);
-  const h12 = h % 12 || 12;
-  const ampm = h < 12 ? "AM" : "PM";
-  return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
-}
-
 // Auto-venue-pick helper shared by every "find a free room" call site
 // (initial pool placement, and the room-conflict auto-switch on both a
 // dragged move and a pool placement). The Library is a valid lecture venue
@@ -648,7 +641,16 @@ export default function ManagePanel({
   }
 
   function handleOpenTeacherPicker(item, rect) {
-    setPoolTeacherPopover({ item, rect });
+    // Centers on the Unscheduled panel itself, not the clicked button — a
+    // button-anchored popover shifts around depending on which pool card
+    // was clicked and can drift away from its trigger on scroll. Falls
+    // back to the button's own rect if the pool tray node isn't found for
+    // some reason, so this never breaks the picker outright.
+    const poolRect = document.querySelector("[data-pool-tray]")?.getBoundingClientRect() ?? rect;
+    // Pre-selects the picker's department filter to the section actually
+    // being worked on (e.g. BSIT 1-A opens straight to the BSIT chip)
+    // instead of making the admin click past "All" every time.
+    setPoolTeacherPopover({ item, rect: poolRect, programCode: selectedSection?.programs?.code ?? null });
   }
 
   // Picking a teacher — either for a freshly-derived gap card (poolItemId
@@ -781,10 +783,13 @@ export default function ManagePanel({
           ? {
               ...item,
               sourceEntryIds: [...new Set([...item.sourceEntryIds, entry.id])],
-              // Keep the part's venue in sync in case it was edited (pencil
-              // icon) after placement but before this re-drag.
+              // Drop the old room — unscheduling starts the part fresh, so
+              // placing it back anywhere later always does a brand new room
+              // search at that exact day/time instead of first trying the
+              // old room (which can be taken by then) and surfacing a
+              // confusing "room auto-switch" the admin never asked for.
               parts: item.parts.map(p => p.partId === reopenedPart.partId
-                ? { ...p, placed: false, venueId: entry.venue_id, venue: entry.venues }
+                ? { ...p, placed: false, venueId: null, venue: null }
                 : p),
             }
           : item
@@ -807,12 +812,14 @@ export default function ManagePanel({
     // into the SAME card as a new part rather than spawning a duplicate.
     if (existingPoolItem) {
       setEntries(prev => prev.filter(e => e.id !== entry.id));
+      // No venueId/venue carried over — same fresh-start reasoning as the
+      // reopen branch above.
       const newPart = {
         partId:          crypto.randomUUID(),
         sessionType:     entry.session_type,
         durationMinutes: entry.duration_minutes,
-        venueId:         entry.venue_id,
-        venue:           entry.venues,
+        venueId:         null,
+        venue:           null,
         placed:          false,
       };
       setPooledSubjects(prev => prev.map(item =>
@@ -853,12 +860,14 @@ export default function ManagePanel({
       teacher:    entry.teachers,
       pattern,
       sourceEntryIds: [entry.id],
+      // No venueId/venue carried over — same fresh-start reasoning as the
+      // reopen/merge branches above.
       parts: [{
         partId:          crypto.randomUUID(),
         sessionType:     entry.session_type,
         durationMinutes: entry.duration_minutes,
-        venueId:         entry.venue_id,
-        venue:           entry.venues,
+        venueId:         null,
+        venue:           null,
         placed:          false,
       }],
     }]);
@@ -1566,32 +1575,6 @@ export default function ManagePanel({
                   to build it automatically instead.
                 </div>
               )}
-              <div className={styles.dayEndControl}>
-                <span className={styles.dayEndControlLabel}>
-                  Day ends at <strong>{fmt12(dayEndTime)}</strong>
-                </span>
-                <div className={styles.dayEndControlBtns}>
-                  <button
-                    type="button"
-                    className={styles.dayEndBtn}
-                    onClick={() => handleAdjustDayEndTime(-30)}
-                    disabled={isAdjustingDayEnd || dayEndTime <= "17:30"}
-                    title="Shrink the grid by 30 minutes"
-                  >
-                    − 30 min
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.dayEndBtn}
-                    onClick={() => handleAdjustDayEndTime(30)}
-                    disabled={isAdjustingDayEnd || dayEndTime >= "21:00"}
-                    title="Extend the grid by 30 minutes"
-                  >
-                    + 30 min
-                  </button>
-                </div>
-              </div>
-
               <div className={styles.tableCard}>
                 <DraggableScheduleTable
                   entries={entries}
@@ -1610,6 +1593,8 @@ export default function ManagePanel({
                   onOpenTeacherPicker={handleOpenTeacherPicker}
                   onUnclaimGapSubject={handleUnclaimGapSubject}
                   dayEndTime={dayEndTime}
+                  isAdjustingDayEnd={isAdjustingDayEnd}
+                  onAdjustDayEndTime={handleAdjustDayEndTime}
                 />
               </div>
             </>
@@ -1659,6 +1644,7 @@ export default function ManagePanel({
         key={poolTeacherPopover?.item?.poolItemId}
         state={poolTeacherPopover}
         termId={activeTerm?.id}
+        dayEndTime={dayEndTime}
         onSelect={handleClaimGapSubject}
         onClose={() => setPoolTeacherPopover(null)}
       />

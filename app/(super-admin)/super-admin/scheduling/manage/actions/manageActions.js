@@ -127,9 +127,13 @@ function minSessionHoursForSubject(subject) {
 // convention as the Subject Assignments stepper — unset/absent means
 // uncapped), it's just no longer a prerequisite for showing up at all.
 // A pool item also has no day/time yet, so there's no exact slot to check
-// eligibility against — each teacher gets a GENERAL pre-screen instead:
-// whether they have at least one day this term with a real contiguous free
-// block big enough for the subject's shortest possible session.
+// eligibility against by default — each teacher gets a GENERAL pre-screen
+// instead: whether they have at least one day this term with a real
+// contiguous free block big enough for the subject's shortest possible
+// session. The admin can still narrow this to an exact day/time of their
+// own choosing (e.g. "who's free Monday 7-9am") via the picker's own
+// client-side check against availabilityWindows/bookedEntries below —
+// that's a UI-only refinement on top of this same data, not a second query.
 export async function getPoolCandidateTeachers({ termId, subjectId }) {
   const [subjectRes, teachersRes, assignmentsRes, entriesRes] = await Promise.all([
     supabaseAdmin.from("subjects").select("id, subject_type").eq("id", subjectId).single(),
@@ -214,8 +218,15 @@ export async function getPoolCandidateTeachers({ termId, subjectId }) {
     for (const window of windows) {
       const dayBooked = booked.filter(e => Number(e.day_of_week) === Number(window.day_of_week));
       const occupied  = [...dayBooked, ...window.breaks];
+      // toMins, not raw string comparison — window.start_time/end_time come
+      // straight from a Postgres `time` column and round-trip as "HH:MM:SS",
+      // while s.start/s.end are synthetic "HH:MM" (no seconds). Comparing
+      // those as strings is wrong whenever a slot lines up exactly with the
+      // window's own boundary ("07:00" >= "07:00:00" is false in JS, since a
+      // string is always "less than" a longer string it's a prefix of),
+      // which silently dropped that slot from the free list.
       const free = findFreeSlots(minHours, occupied).filter(
-        s => s.start >= window.start_time && s.end <= window.end_time
+        s => toMins(s.start) >= toMins(window.start_time) && toMins(s.end) <= toMins(window.end_time)
       );
       if (free.length > 0) { hasOpenTime = true; break; }
     }
@@ -226,6 +237,22 @@ export async function getPoolCandidateTeachers({ termId, subjectId }) {
       departmentTags: c.teacher.department_tags ?? [],
       atCapacity:     c.atCapacity,
       hasOpenTime,
+      // Raw per-day windows/bookings, not just the single hasOpenTime
+      // boolean above — lets the picker UI check "is this teacher free
+      // Monday 7-9am" (or any other day/time the admin picks) instantly on
+      // the client, with no extra round trip per change. Already fetched
+      // above for the hasOpenTime scan, so this is free.
+      availabilityWindows: windows.map(w => ({
+        dayOfWeek: Number(w.day_of_week),
+        startTime: w.start_time,
+        endTime:   w.end_time,
+        breaks:    w.breaks.map(b => ({ startTime: b.start_time, endTime: b.end_time })),
+      })),
+      bookedEntries: booked.map(e => ({
+        dayOfWeek: Number(e.day_of_week),
+        startTime: e.start_time,
+        endTime:   e.end_time,
+      })),
     };
   });
 }
