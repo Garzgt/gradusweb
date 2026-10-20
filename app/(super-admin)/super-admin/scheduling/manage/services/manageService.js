@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+import { getDayEndTime } from "../../../../../../lib/schedulingHours.js";
 
 export const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
@@ -14,7 +15,7 @@ export async function getManagePageData() {
 
   const termId = activeTerm?.id ?? null;
 
-  const [programsRes, sectionsRes, entryCountRes, conflictCountRes] = await Promise.all([
+  const [programsRes, sectionsRes, entryCountRes, conflictCountRes, dayEndTime] = await Promise.all([
     supabaseAdmin
       .from("programs")
       .select("id, code, name")
@@ -43,6 +44,8 @@ export async function getManagePageData() {
           .eq("term_id", termId)
           .eq("is_resolved", false)
       : Promise.resolve({ count: 0, error: null }),
+
+    getDayEndTime(),
   ]);
 
   return {
@@ -51,5 +54,6 @@ export async function getManagePageData() {
     sections:       sectionsRes.data ?? [],
     totalEntries:   entryCountRes.count ?? 0,
     totalConflicts: conflictCountRes.count ?? 0,
+    dayEndTime,
   };
 }

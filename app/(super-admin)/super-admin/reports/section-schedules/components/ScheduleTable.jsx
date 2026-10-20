@@ -1,6 +1,7 @@
 "use client";
 import styles from "../page.module.css";
 import ScheduleBlock from "./ScheduleBlock";
+import { buildTimeSlots, timeToGridRow } from "../../../../../../lib/timeGrid.js";
 
 const DAYS = [
   { label: "Monday",    col: 2, value: 1 },
@@ -11,38 +12,17 @@ const DAYS = [
   { label: "Saturday",  col: 7, value: 6 },
 ];
 
-function fmtGridTime(totalMins) {
-  const h = Math.floor(totalMins / 60);
-  const m = totalMins % 60;
-  const h12 = h % 12 || 12;
-  return `${h12}:${m === 0 ? "00" : "30"}`;
-}
-
-const TIME_SLOTS = Array.from({ length: 21 }, (_, i) => {
-  const startMins = 7 * 60 + i * 30;
-  const endMins   = startMins + 30;
-  return {
-    label:  `${fmtGridTime(startMins)} -${fmtGridTime(endMins)}`,
-    isHour: startMins % 60 === 0,
-    row:    i + 3,
-  };
-});
-
 function toMins(timeStr) {
   const [h, m] = timeStr.split(":").map(Number);
   return h * 60 + m;
 }
 
-function timeToGridRow(timeStr) {
-  const [h, m] = timeStr.split(":").map(Number);
-  const slotIndex = (h - 7) * 2 + (m >= 30 ? 1 : 0);
-  return Math.max(3, Math.min(slotIndex + 3, 24));
-}
+export default function ScheduleTable({ entries, blockedDays, dayEndTime = "17:30" }) {
+  const TIME_SLOTS = buildTimeSlots(dayEndTime);
 
-export default function ScheduleTable({ entries, blockedDays }) {
   return (
     <div className={styles.tableWrap}>
-      <div className={styles.grid}>
+      <div className={styles.grid} style={{ gridTemplateRows: `30px 30px repeat(${TIME_SLOTS.length}, 25px)` }}>
 
         <div className={styles.timeCorner} style={{ gridRow: "1 / span 2", gridColumn: 1 }}>
           <span className={styles.timeCornerLabel}>Time</span>
@@ -88,7 +68,7 @@ export default function ScheduleTable({ entries, blockedDays }) {
         ))}
 
         {entries.map((entry) => {
-          const rowStart = timeToGridRow(entry.start_time);
+          const rowStart = timeToGridRow(entry.start_time, dayEndTime);
           const durMins  = entry.duration_minutes ?? (toMins(entry.end_time) - toMins(entry.start_time));
           const rowSpan  = Math.max(1, Math.round(durMins / 30));
           const colNum   = entry.day_of_week + 1;

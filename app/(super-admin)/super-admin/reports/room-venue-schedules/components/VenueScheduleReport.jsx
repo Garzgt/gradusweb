@@ -76,7 +76,7 @@ function VenueInfoBar({ venue, entries, activeTerm }) {
   );
 }
 
-export default function VenueScheduleReport({ activeTerm, venues, totalEntries }) {
+export default function VenueScheduleReport({ activeTerm, venues, totalEntries, dayEndTime }) {
   const [selectedType,    setSelectedType]    = useState("");
   const [selectedVenueId, setSelectedVenueId] = useState("");
   const [entries,         setEntries]         = useState([]);
@@ -257,7 +257,7 @@ export default function VenueScheduleReport({ activeTerm, venues, totalEntries }
             </div>
           ) : (
             <div className={styles.tableCard}>
-              <ScheduleTable entries={entries} />
+              <ScheduleTable entries={entries} dayEndTime={dayEndTime} />
             </div>
           )}
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getVenueScheduleData, VENUE_TYPE_LABEL } from "../../../../../../lib/reports/scheduleData";
 import { buildPreviewHtml } from "../../../../../../lib/reports/htmlBuilder";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+import { getDayEndTime } from "../../../../../../lib/schedulingHours.js";
 
 export async function GET(request) {
   try {
@@ -19,8 +20,11 @@ export async function GET(request) {
       .eq("id", termId)
       .single();
 
-    const venues = await getVenueScheduleData(venueType, termId);
-    const html   = buildPreviewHtml({ type: "venue", entities: venues, term, programCode: venueType });
+    const [venues, dayEndTime] = await Promise.all([
+      getVenueScheduleData(venueType, termId),
+      getDayEndTime(),
+    ]);
+    const html = buildPreviewHtml({ type: "venue", entities: venues, term, programCode: venueType, dayEndTime });
 
     return new NextResponse(html, {
       status: 200,

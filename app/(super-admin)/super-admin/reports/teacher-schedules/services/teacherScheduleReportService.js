@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+import { getDayEndTime } from "../../../../../../lib/schedulingHours.js";
 
 export async function getTeacherScheduleReportData() {
   const { data: activeTerm, error: termError } = await supabaseAdmin
@@ -12,7 +13,7 @@ export async function getTeacherScheduleReportData() {
 
   const termId = activeTerm?.id ?? null;
 
-  const [teachersRes, entryCountRes, programsRes] = await Promise.all([
+  const [teachersRes, entryCountRes, programsRes, dayEndTime] = await Promise.all([
     supabaseAdmin
       .from("teachers")
       .select("id, first_name, last_name, employee_no, employment_type, department_tags, is_active")
@@ -30,6 +31,8 @@ export async function getTeacherScheduleReportData() {
       .from("programs")
       .select("id, code, name")
       .order("code", { ascending: true }),
+
+    getDayEndTime(),
   ]);
 
   return {
@@ -37,5 +40,6 @@ export async function getTeacherScheduleReportData() {
     teachers:     teachersRes.data ?? [],
     totalEntries: entryCountRes.count ?? 0,
     programs:     programsRes.data ?? [],
+    dayEndTime,
   };
 }

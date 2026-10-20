@@ -1,5 +1,5 @@
 "use client";
-import { useDroppable } from "@dnd-kit/core";
+import { useDroppable, useDraggable } from "@dnd-kit/core";
 import styles from "../page.module.css";
 import { colorForSubject } from "./ScheduleBlock";
 import { UNSCHEDULE_POOL_ID } from "./DraggableScheduleTable";
@@ -23,29 +23,46 @@ function PoolPart({ item, part, onArmPart, armedPartId }) {
     ? `${(part.durationMinutes / 60).toFixed(part.durationMinutes % 60 === 0 ? 0 : 1)}h`
     : `${part.durationMinutes}m`;
 
+  // Same payload either way: a plain click arms it (click a grid cell next
+  // to place), or — new — pressing and dragging it straight onto the grid
+  // places it in one gesture, mirroring how an already-placed block is
+  // moved. useDraggable's own activation distance is what lets a plain
+  // click still fire onClick below instead of starting a drag (same combo
+  // DraggableBlock already relies on for its own click vs. drag split).
+  const payload = {
+    id:               part.partId,
+    subject_id:       item.subject.id,
+    subjects:         item.subject,
+    teacher_id:       item.teacherId,
+    teachers:         item.teacher,
+    venue_id:         part.venueId,
+    venues:           part.venue,
+    section_id:       item.sectionId,
+    duration_minutes: part.durationMinutes,
+    session_type:     part.sessionType,
+    schedule_status:  "draft",
+    conflict_flag:    false,
+    is_manual:        true,
+    _isPoolPart:      true,
+    _poolItemId:      item.poolItemId,
+  };
+
+  const { setNodeRef, attributes, listeners } = useDraggable({
+    id:       part.partId,
+    disabled: isPlaced,
+    data:     { part: payload },
+  });
+
   return (
     <button
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
       type="button"
       className={`${styles.poolPartChip} ${isArmed ? styles.poolPartChipArmed : ""} ${isPlaced ? styles.poolPartChipPlaced : ""}`}
       disabled={isPlaced}
-      onClick={() => onArmPart({
-        id:               part.partId,
-        subject_id:       item.subject.id,
-        subjects:         item.subject,
-        teacher_id:       item.teacherId,
-        teachers:         item.teacher,
-        venue_id:         part.venueId,
-        venues:           part.venue,
-        section_id:       item.sectionId,
-        duration_minutes: part.durationMinutes,
-        session_type:     part.sessionType,
-        schedule_status:  "draft",
-        conflict_flag:    false,
-        is_manual:        true,
-        _isPoolPart:      true,
-        _poolItemId:      item.poolItemId,
-      })}
-      title={isPlaced ? "Already placed on the grid" : `Click, then click a grid cell to place (${durLabel})`}
+      onClick={() => onArmPart(payload)}
+      title={isPlaced ? "Already placed on the grid" : `Drag onto the grid, or click then click a grid cell (${durLabel})`}
     >
       {isPlaced ? "Placed" : durLabel}
     </button>
@@ -125,7 +142,12 @@ function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onOpenTeacher
           type="button"
           className={styles.poolItemUnclaimBtn}
           onClick={() => onUnclaimGapSubject?.(item.poolItemId)}
-          title={anyPlaced ? "Change teacher (un-places its session(s) too)" : "Change teacher"}
+          disabled={item.hasSiblingOnGrid}
+          title={
+            item.hasSiblingOnGrid
+              ? "Pull the other session into the pool first — changing just this one would leave the subject with two different teachers"
+              : anyPlaced ? "Change teacher (un-places its session(s) too)" : "Change teacher"
+          }
         >
           Change
         </button>
@@ -180,6 +202,7 @@ export default function ManualSubjectPool({
   isDragActive,
   isValidDropTarget,
   isHovering,
+  maxHeight, // px — kept in sync with the grid's own rendered height (see DraggableScheduleTable.jsx); falls back to the CSS default (matching the original 17:30 baseline) if not provided
 }) {
   const { setNodeRef } = useDroppable({ id: UNSCHEDULE_POOL_ID });
   const list = items ?? [];
@@ -192,6 +215,7 @@ export default function ManualSubjectPool({
         isValidDropTarget ? styles.poolTrayValidTarget : "",
         isHovering ? styles.poolTrayHovering : "",
       ].join(" ")}
+      style={maxHeight ? { maxHeight } : undefined}
     >
       <div className={styles.poolTrayHeader}>
         <span className={styles.poolTrayTitle}>Unscheduled</span>

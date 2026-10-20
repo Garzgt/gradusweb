@@ -2,7 +2,7 @@ import { getSectionScheduleReportData } from "./services/sectionScheduleReportSe
 import SectionScheduleReport from "./components/SectionScheduleReport";
 
 export default async function SectionSchedulesPage() {
-  const { activeTerm, programs, sections, totalEntries } =
+  const { activeTerm, programs, sections, totalEntries, dayEndTime } =
     await getSectionScheduleReportData();
 
   return (
@@ -11,6 +11,7 @@ export default async function SectionSchedulesPage() {
       programs={programs}
       sections={sections}
       totalEntries={totalEntries}
+      dayEndTime={dayEndTime}
     />
   );
 }

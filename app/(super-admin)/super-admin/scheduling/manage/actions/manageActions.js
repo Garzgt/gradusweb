@@ -2,11 +2,13 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 import {
   isTeacherAvailableOnDay,
-  isWithinTeacherAvailability,
+  getTeacherAvailabilityWindow,
   getOverlappingTeacherBreak,
 } from "../../../../../../lib/scheduling/restrictions.js";
 import { checkTeacherEligibility } from "../../../../../../lib/scheduling/loadBalancer.js";
 import { findFreeSlots } from "../../../../../../lib/scheduling/timeSlotUtils.js";
+import { getDayEndTime, updateDayEndTime } from "../../../../../../lib/schedulingHours.js";
+import { getRowCount, GRID_ROW_START } from "../../../../../../lib/timeGrid.js";
 
 function toMins(t) {
   const [h, m] = t.split(":").map(Number);
@@ -15,6 +17,20 @@ function toMins(t) {
 
 function timeOverlap(s1, e1, s2, e2) {
   return toMins(s1) < toMins(e2) && toMins(s2) < toMins(e1);
+}
+
+// Manage-only relaxation: a teacher's configured availability window has its
+// own end time (often 17:30), which would re-block exactly the extended
+// hours the admin-configurable day-end-time feature (lib/schedulingHours.js)
+// was built to unlock. So in Manage — and only in Manage — the window's END
+// bound is ignored; the START bound still applies (and breaks are still
+// checked separately via getOverlappingTeacherBreak). The generator's own
+// isWithinTeacherAvailability (lib/scheduling/restrictions.js) is untouched
+// and still enforces both bounds for auto-generation.
+function isAfterTeacherWindowStart(teacherId, day, startTime, availability) {
+  const window = getTeacherAvailabilityWindow(teacherId, day, availability);
+  if (!window) return true; // dayOpen already gates this before it's called
+  return toMins(startTime) >= toMins(window.start_time);
 }
 
 // Excludes 0, 1, or many ids from a schedule_entries query — used everywhere
@@ -31,6 +47,19 @@ function addMins(timeStr, mins) {
   const h = Math.floor(total / 60);
   const m = total % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+// Admin-configurable day end time (Manage-only — never touches the
+// generator's own fixed 07:00-17:30 window in lib/scheduling). Used by the
+// "+30 min"/"-30 min" toolbar control; returns the resulting value so the
+// client can update its own state, matching how every other mutation in
+// this file works (no revalidatePath anywhere here — the client re-fetches
+// or updates its own state after a successful call).
+export async function adjustDayEndTime(deltaMinutes) {
+  const current = await getDayEndTime();
+  const newEndTime = addMins(current, deltaMinutes);
+  const result = await updateDayEndTime(newEndTime);
+  return { ...result, dayEndTime: result.success ? newEndTime : current };
 }
 
 export async function getEntriesForSection(sectionId, termId) {
@@ -504,7 +533,9 @@ async function computeConflictsForCandidate({
   // teacher's configured cap; only the auto-generator enforces that limit
   // (lib/scheduling/engine.js's runMaxTeachingDaysRescue tier and the
   // checkTeacherMaxDaysViolations ground-truth check), which this page does
-  // not touch.
+  // not touch. The window's END bound is also ignored here — see
+  // isAfterTeacherWindowStart's comment — only the START bound and breaks
+  // still apply.
   if (teacherId) {
     const { data: teacherAvailData, error: availErr } = await supabaseAdmin
       .from("teacher_availability")
@@ -524,7 +555,7 @@ async function computeConflictsForCandidate({
         ? getOverlappingTeacherBreak(teacherId, newDayOfWeek, newStartTime, newEndTime, availSlots)
         : null;
       const withinWindow = dayOpen && !overlappingBreak &&
-        isWithinTeacherAvailability(teacherId, newDayOfWeek, newStartTime, newEndTime, availSlots);
+        isAfterTeacherWindowStart(teacherId, newDayOfWeek, newStartTime, availSlots);
 
       if (overlappingBreak) {
         conflicts.push({
@@ -728,7 +759,10 @@ export async function batchSaveEntryMoves({ termId, moves }) {
 }
 
 // ── Pre-drag availability map ─────────────────────────────────────────────────
-// Returns { "day-startRow": { status, currentVenueFree } } for all 126 slots.
+// Returns { "day-startRow": { status, currentVenueFree } } for all 6 days ×
+// however many 30-min rows currently fit between 07:00 and the admin-
+// configurable day end time (see lib/schedulingHours.js) — no longer a
+// fixed 126 (6 × 21) now that the grid can be extended past 17:30.
 // status: "available" | "venue-conflict" | "conflict-room" | "conflict-section" |
 //         "conflict-teacher-break" | "conflict-teacher-roomok" |
 //         "conflict-teacher-unavail-roomok" | "conflict-blocked" | "overflow"
@@ -743,8 +777,9 @@ export async function getEntryAvailabilityMap({
   subjectType, sessionType, programCode, deliveryPattern, requiredVenueSubtype, durationMinutes,
 }) {
   const durMins    = durationMinutes ?? 30;
-  const GRID_START = 3;
-  const MAX_MINS   = 17 * 60 + 30;
+  const dayEndTime = await getDayEndTime();
+  const MAX_MINS   = toMins(dayEndTime);
+  const lastRow    = GRID_ROW_START + getRowCount(dayEndTime) - 1;
   // For a pool part, entryId is a synthetic id that matches no real row —
   // excludeEntryIds carries the pool item's actual (still physically
   // present, pending-deletion) source rows instead, so the guide doesn't
@@ -828,8 +863,8 @@ export async function getEntryAvailabilityMap({
   const slots = {};
 
   for (let day = 1; day <= 6; day++) {
-    for (let startRow = GRID_START; startRow <= 23; startRow++) {
-      const startMins = 7 * 60 + (startRow - GRID_START) * 30;
+    for (let startRow = GRID_ROW_START; startRow <= lastRow; startRow++) {
+      const startMins = 7 * 60 + (startRow - GRID_ROW_START) * 30;
       const endMins   = startMins + durMins;
 
       if (endMins > MAX_MINS) {
@@ -855,7 +890,9 @@ export async function getEntryAvailabilityMap({
       // Teacher availability + break check — shared with the generation
       // engine via lib/scheduling/restrictions.js (see the matching check
       // in computeConflictsForCandidate above), so this can't drift out of
-      // sync with what the auto-generator itself enforces.
+      // sync with what the auto-generator itself enforces. The window's END
+      // bound is ignored in Manage (see isAfterTeacherWindowStart) — only
+      // the START bound and breaks still mark a slot unavailable here.
       let teacherUnavail = false;
       let teacherOnBreak = false;
       if (teacherId && hasAvail && !teacherBusy) {
@@ -866,7 +903,7 @@ export async function getEntryAvailabilityMap({
           const overlappingBreak = getOverlappingTeacherBreak(teacherId, day, startTime, endTime, availSlots);
           if (overlappingBreak) {
             teacherOnBreak = true;
-          } else if (!isWithinTeacherAvailability(teacherId, day, startTime, endTime, availSlots)) {
+          } else if (!isAfterTeacherWindowStart(teacherId, day, startTime, availSlots)) {
             teacherUnavail = true;
           }
         }

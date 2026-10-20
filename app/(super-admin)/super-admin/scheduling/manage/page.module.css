@@ -491,6 +491,37 @@
 .sectionStatValueConflict { color: #dc2626; }
 .sectionStatLabel { font-size: 0.68rem; font-weight: 600; color: #9aabbc; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 3px; white-space: nowrap; }
 
+/* ── Day end time control (Manage-only grid extension) ── */
+.dayEndControl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  background: #fff;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+}
+.dayEndControlLabel { font-size: 0.82rem; color: #4b5568; }
+.dayEndControlLabel strong { color: #1c3356; }
+.dayEndControlBtns { display: flex; gap: 6px; }
+.dayEndBtn {
+  height: 28px;
+  padding: 0 11px;
+  border: 1.5px solid #d0d8e4;
+  border-radius: 7px;
+  background: #f9fbfd;
+  color: #4b5568;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 80ms ease, background 80ms ease, color 80ms ease;
+}
+.dayEndBtn:hover:not(:disabled) { border-color: #4a87d0; background: #eff6ff; color: #1c3356; }
+.dayEndBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+
 /* ── Timetable card ── */
 .tableCard { background: #fff; border: 1px solid #e4eaf2; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); overflow: hidden; }
 .tableAndPoolRow { display: flex; align-items: stretch; gap: 14px; }
@@ -500,6 +531,9 @@
 .grid {
   display: grid;
   grid-template-columns: 94px repeat(6, minmax(114px, 1fr));
+  /* 21 rows = the original 17:30 baseline, a pre-hydration/no-JS fallback
+     only — DraggableScheduleTable.jsx overrides this inline with the
+     admin-configurable row count (see gridHeightPx/TIME_SLOTS.length). */
   grid-template-rows: 30px 30px repeat(21, 25px);
   min-width: 790px;
   background: #e4e4e4;
@@ -1263,110 +1297,6 @@
   text-decoration: underline;
 }
 
-/* ── Conflict drop panel ── */
-.conflictPanel {
-  position: fixed;
-  bottom: 88px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 250;
-  width: min(400px, 94vw);
-  border-radius: 12px;
-  overflow: hidden;
-  background: #fff;
-  box-shadow: 0 12px 40px rgba(0,0,0,0.22), 0 2px 8px rgba(0,0,0,0.10);
-  animation: saveBarIn 0.20s cubic-bezier(0.16,1,0.3,1);
-}
-.conflictPanelCritical { border: 1.5px solid #fca5a5; }
-.conflictPanelWarn     { border: 1.5px solid #fde68a; }
-
-.conflictPanelHeader {
-  padding: 12px 16px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.conflictPanelHeaderCritical { background: #fef2f2; }
-.conflictPanelHeaderWarn     { background: #fffbeb; }
-
-.conflictPanelIcon {
-  width: 32px; height: 32px;
-  border-radius: 8px;
-  display: grid; place-items: center;
-  flex-shrink: 0;
-}
-.conflictPanelIconCritical { background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; }
-.conflictPanelIconWarn     { background: #fef3c7; color: #d97706; border: 1px solid #fde68a; }
-
-.conflictPanelTitle { font-size: 0.875rem; font-weight: 700; margin: 0; }
-.conflictPanelTitleCritical { color: #991b1b; }
-.conflictPanelTitleWarn     { color: #92400e; }
-
-.conflictPanelSub { font-size: 0.74rem; margin: 2px 0 0; line-height: 1.4; }
-.conflictPanelSubCritical { color: #b91c1c; opacity: 0.85; }
-.conflictPanelSubWarn     { color: #78350f; opacity: 0.85; }
-
-/* Pre-existing conflict note — shown above the new conflict list */
-.conflictPreexistNote {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 9px 16px;
-  background: #fffbeb;
-  border-bottom: 1px solid #fde68a;
-  font-size: 0.78rem;
-  color: #78350f;
-  line-height: 1.5;
-}
-.conflictPreexistNote strong { font-weight: 700; color: #92400e; }
-
-.conflictPanelBody { padding: 12px 16px; }
-
-.conflictList { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.conflictItem {
-  display: flex; align-items: flex-start; gap: 8px;
-  padding: 8px 10px; border-radius: 8px;
-}
-.conflictItemCritical { background: #fef2f2; }
-.conflictItemWarn     { background: #fffbeb; }
-.conflictItemDot {
-  width: 7px; height: 7px; border-radius: 50%;
-  flex-shrink: 0; margin-top: 5px;
-}
-.conflictItemDotRed    { background: #dc2626; }
-.conflictItemDotOrange { background: #f59e0b; }
-.conflictItemLabel {
-  display: block;
-  font-size: 0.73rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px;
-}
-.conflictItemLabelRed    { color: #dc2626; }
-.conflictItemLabelOrange { color: #d97706; }
-.conflictItemText { font-size: 0.78rem; color: #374151; line-height: 1.45; margin: 0; }
-
-.conflictPanelProgress {
-  height: 3px; background: #e5e7eb; border-radius: 2px; overflow: hidden;
-}
-.conflictPanelProgressBar {
-  height: 100%; background: #f59e0b; border-radius: 2px;
-  transition: width 50ms linear;
-}
-
-.conflictPanelFooter {
-  display: flex; align-items: center; justify-content: flex-end; gap: 8px;
-  padding: 10px 16px;
-  border-top: 1px solid #f1f3fa;
-}
-.conflictBtn {
-  height: 32px; padding: 0 14px; border-radius: 8px;
-  font-size: 0.80rem; font-weight: 700; cursor: pointer; white-space: nowrap;
-  transition: background 80ms ease;
-}
-.conflictBtnCancel  { background: #f7f9fc; border: 1px solid #e4eaf2; color: #6b7d94; }
-.conflictBtnCancel:hover { background: #eef2fa; color: #1e2f45; }
-.conflictBtnOverride { background: #dc2626; border: 1px solid #dc2626; color: #fff; }
-.conflictBtnOverride:hover { background: #b91c1c; border-color: #b91c1c; }
-
 /* ── Venue edit popover ── */
 .venuePop {
   z-index: 350;
@@ -1425,16 +1355,18 @@
 .venuePopEmpty { padding: 18px 14px; text-align: center; font-size: 0.80rem; color: #9aabbc; }
 
 /* ── Unscheduled pool tray — right-side rail alongside the schedule grid.
-   max-height is capped to .grid's own rendered height (DraggableScheduleTable.jsx:
-   grid-template-rows 30+30+21×25 = 585px, +2px border = 587px) rather than
-   left to mutual flex stretch — with two auto-height flex siblings, stretch
-   sizes BOTH to whichever is naturally tallest, so a long card list would
-   just inflate the whole row (and the fixed-height grid, unable to fill the
+   max-height is capped to .grid's own rendered height rather than left to
+   mutual flex stretch — with two auto-height flex siblings, stretch sizes
+   BOTH to whichever is naturally tallest, so a long card list would just
+   inflate the whole row (and the fixed-height grid, unable to fill the
    extra space, was left with dead space below it instead). Capping the pool
    tray's own hypothetical height is what lets a short list still stretch up
    to match the grid, while a long one is capped and scrolls internally
-   instead of growing past it. Keep this in sync if the grid's row count or
-   row height ever changes. */
+   instead of growing past it. The 587px below (30+30+21×25+2, the original
+   17:30 baseline) is only a pre-hydration/no-JS fallback — the real value
+   is computed from the admin-configurable grid row count and applied inline
+   by DraggableScheduleTable.jsx (gridHeightPx, passed as the maxHeight prop),
+   which always wins since inline style outranks this rule. */
 .poolTray {
   width: 300px;
   max-height: 587px;
@@ -1541,7 +1473,8 @@
   cursor: pointer;
   transition: border-color 100ms ease, color 100ms ease;
 }
-.poolItemUnclaimBtn:hover { border-color: #dc2626; color: #dc2626; }
+.poolItemUnclaimBtn:hover:not(:disabled) { border-color: #dc2626; color: #dc2626; }
+.poolItemUnclaimBtn:disabled { cursor: not-allowed; opacity: 0.5; }
 .poolItemTeacher {
   font-size: 0.78rem;
   font-weight: 700;

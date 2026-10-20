@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getTeacherScheduleData } from "../../../../../lib/reports/scheduleData";
 import { buildTeacherScheduleWorkbook } from "../../../../../lib/reports/excelBuilder";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
+import { getDayEndTime } from "../../../../../lib/schedulingHours.js";
 
 export async function GET(request) {
   try {
@@ -27,8 +28,11 @@ export async function GET(request) {
       .single();
     if (pErr) throw pErr;
 
-    const teachers = await getTeacherScheduleData(programId, termId);
-    const workbook = await buildTeacherScheduleWorkbook(teachers, term, program?.code ?? "");
+    const [teachers, dayEndTime] = await Promise.all([
+      getTeacherScheduleData(programId, termId),
+      getDayEndTime(),
+    ]);
+    const workbook = await buildTeacherScheduleWorkbook(teachers, term, program?.code ?? "", dayEndTime);
     const buffer   = await workbook.xlsx.writeBuffer();
 
     const slug     = (program?.code ?? programId).replace(/[^A-Za-z0-9]/g, "");

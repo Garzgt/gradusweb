@@ -2,7 +2,7 @@ import { getVenueScheduleReportData } from "./services/venueScheduleReportServic
 import VenueScheduleReport from "./components/VenueScheduleReport";
 
 export default async function RoomVenueSchedulesPage() {
-  const { activeTerm, venues, totalEntries } =
+  const { activeTerm, venues, totalEntries, dayEndTime } =
     await getVenueScheduleReportData();
 
   return (
@@ -10,6 +10,7 @@ export default async function RoomVenueSchedulesPage() {
       activeTerm={activeTerm}
       venues={venues}
       totalEntries={totalEntries}
+      dayEndTime={dayEndTime}
     />
   );
 }

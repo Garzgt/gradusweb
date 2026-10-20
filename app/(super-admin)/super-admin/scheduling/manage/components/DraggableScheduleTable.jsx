@@ -13,6 +13,7 @@ import {
 import styles from "../page.module.css";
 import ScheduleBlock, { colorForSubject, formatTeacherShortName } from "./ScheduleBlock";
 import ManualSubjectPool from "./ManualSubjectPool";
+import { buildTimeSlots, rowToTime, timeToGridRow, getRowCount, GRID_ROW_START } from "../../../../../../lib/timeGrid.js";
 
 export const UNSCHEDULE_POOL_ID = "unschedule-pool";
 
@@ -26,9 +27,13 @@ export const UNSCHEDULE_POOL_ID = "unschedule-pool";
 export const POOL_ELIGIBLE_SUBJECT_TYPES = new Set(["lecture_only", "lecture_lab", "pe", "ojt"]);
 
 // ── Grid constants ────────────────────────────────────────────────────────────
-const GRID_ROW_START = 3;
-const GRID_ROW_PX    = 25;
-const GRID_COL_PX    = 114;
+// GRID_ROW_START, rowToTime, timeToGridRow, and the TIME_SLOTS builder
+// (buildTimeSlots) now come from lib/timeGrid.js, shared with the report
+// pages, and parameterized by dayEndTime (the admin-configurable grid end
+// time — see lib/schedulingHours.js) instead of each file hardcoding its
+// own copy of "7:00 start, 21 rows, ends 17:30."
+const GRID_ROW_PX = 25;
+const GRID_COL_PX = 114;
 
 const DAYS = [
   { label: "Monday",    col: 2, value: 1 },
@@ -39,41 +44,10 @@ const DAYS = [
   { label: "Saturday",  col: 7, value: 6 },
 ];
 
-function fmtGridTime(totalMins) {
-  const h   = Math.floor(totalMins / 60);
-  const m   = totalMins % 60;
-  const h12 = h % 12 || 12;
-  return `${h12}:${m === 0 ? "00" : "30"}`;
-}
-
-const TIME_SLOTS = Array.from({ length: 21 }, (_, i) => {
-  const startMins = 7 * 60 + i * 30;
-  const endMins   = startMins + 30;
-  return {
-    label:  `${fmtGridTime(startMins)} -${fmtGridTime(endMins)}`,
-    isHour: startMins % 60 === 0,
-    row:    i + GRID_ROW_START,
-  };
-});
-
 // ── Time helpers ──────────────────────────────────────────────────────────────
 function toMins(t) {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
-}
-
-function rowToTime(row) {
-  const slotIndex = row - GRID_ROW_START;
-  const total = 7 * 60 + slotIndex * 30;
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
-
-function timeToGridRow(timeStr) {
-  const [h, m] = timeStr.split(":").map(Number);
-  const slotIndex = (h - 7) * 2 + (m >= 30 ? 1 : 0);
-  return Math.max(GRID_ROW_START, Math.min(slotIndex + GRID_ROW_START, 24));
 }
 
 function addMinsToTime(timeStr, mins) {
@@ -203,6 +177,7 @@ export default function DraggableScheduleTable({
   onPlacePoolPart,   // ({ part, newDayOfWeek, newStartTime, newEndTime }) => void
   onOpenTeacherPicker, // (item, rect) => void — open the teacher picker for a from-scratch gap card
   onUnclaimGapSubject, // (poolItemId) => void — undo a still-unplaced claim
+  dayEndTime,        // "HH:MM" — admin-configurable grid end time (lib/schedulingHours.js); day always starts 07:00
 }) {
   // ── State ─────────────────────────────────────────────────────────────────
   const [activeId,        setActiveId]        = useState(null);  // dnd-kit drag id
@@ -210,17 +185,39 @@ export default function DraggableScheduleTable({
   const [clickMoveEntry,  setClickMoveEntry]  = useState(null);  // click-to-move selected entry
   const [hoverCellId,     setHoverCellId]     = useState(null);  // cell hovered during click-move
   const [cursorPos,       setCursorPos]       = useState({ x: 0, y: 0 });
+  // A pool part being natively dragged has no row in `entries` yet (it's
+  // never been placed), so activeEntry below can't look it up by id the way
+  // it does for a real grid block — this is that payload, captured once at
+  // drag-start from the draggable's own data (see PoolPart in
+  // ManualSubjectPool.jsx).
+  const [activeDragPart,  setActiveDragPart]  = useState(null);
+
+  const TIME_SLOTS   = useMemo(() => buildTimeSlots(dayEndTime), [dayEndTime]);
+  const lastRow       = GRID_ROW_START + getRowCount(dayEndTime) - 1;
+  // Two 30px header rows + one 25px row per data row, +2px border — kept
+  // in sync with .grid's own CSS row heights (page.module.css). The pool
+  // tray's max-height is capped to this same value so it stretches to
+  // match the grid instead of either leaving dead space or overflowing it
+  // (see the comment on .poolTray in page.module.css).
+  const gridHeightPx = 30 + 30 + TIME_SLOTS.length * GRID_ROW_PX + 2;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
   );
 
-  // The "active" entry — either being dragged OR held in click-move mode
+  // The "active" entry — either being dragged OR held in click-move mode.
+  // A dragged pool part isn't in `entries` (never placed), so it falls back
+  // to the payload captured at drag-start.
   const activeEntry = useMemo(() => {
-    if (activeId)      return entries.find(e => e.id === activeId) ?? null;
+    if (activeId) {
+      const found = entries.find(e => e.id === activeId);
+      if (found) return found;
+      if (activeDragPart?.id === activeId) return activeDragPart;
+      return null;
+    }
     if (clickMoveEntry) return clickMoveEntry;
     return null;
-  }, [entries, activeId, clickMoveEntry]);
+  }, [entries, activeId, clickMoveEntry, activeDragPart]);
 
   const pendingIds = useMemo(
     () => new Set(pendingChanges.map(p => p.entryId)),
@@ -274,7 +271,7 @@ export default function DraggableScheduleTable({
       const [dayStr, rowStr] = key.split("-");
       const day      = Number(dayStr);
       const startRow = Number(rowStr);
-      for (let r = startRow; r < startRow + rowSpan && r <= 23; r++) {
+      for (let r = startRow; r < startRow + rowSpan && r <= lastRow; r++) {
         const cellId   = `cell-${day}-${r}`;
         const existing = map.get(cellId);
         if (!existing || statusScore(info.status) > statusScore(existing.status)) {
@@ -283,7 +280,7 @@ export default function DraggableScheduleTable({
       }
     }
     return map;
-  }, [activeEntry, availabilityMap]);
+  }, [activeEntry, availabilityMap, lastRow]);
 
   // ── Server status of the actual hovered START row ────────────────────────
   // Used to colour the entire hover span uniformly (not each cell's own status).
@@ -309,7 +306,7 @@ export default function DraggableScheduleTable({
     const newStart = rowToTime(overRow);
     const newEnd   = addMinsToTime(newStart, durMins);
 
-    if (toMins(newEnd) > toMins("17:30")) return map;
+    if (toMins(newEnd) > toMins(dayEndTime)) return map;
 
     let state = "valid";
     for (const e of entries) {
@@ -324,7 +321,7 @@ export default function DraggableScheduleTable({
       map.set(`cell-${overDay}-${r}`, state);
     }
     return map;
-  }, [activeEntry, effectiveOverId, entries]);
+  }, [activeEntry, effectiveOverId, entries, dayEndTime]);
 
   // ── Rows the Time column (left ruler) should glow while dragging ─────────
   // Same row-span math as dropZoneMap above, but keyed by row only (not day)
@@ -346,7 +343,7 @@ export default function DraggableScheduleTable({
       // current position so the admin sees where it already sits instead
       // of a blank ruler. A freshly-armed pool part has no current
       // position yet (never placed), so it stays blank until hovered.
-      overRow = timeToGridRow(activeEntry.start_time);
+      overRow = timeToGridRow(activeEntry.start_time, dayEndTime);
     } else {
       return set;
     }
@@ -355,11 +352,11 @@ export default function DraggableScheduleTable({
     const rowSpan  = Math.max(1, Math.round(durMins / 30));
     const newStart = rowToTime(overRow);
     const newEnd   = addMinsToTime(newStart, durMins);
-    if (toMins(newEnd) > toMins("17:30")) return set;
+    if (toMins(newEnd) > toMins(dayEndTime)) return set;
 
     for (let r = overRow; r < overRow + rowSpan; r++) set.add(r);
     return set;
-  }, [activeEntry, effectiveOverId]);
+  }, [activeEntry, effectiveOverId, dayEndTime]);
 
   // ── Tooltip data ──────────────────────────────────────────────────────────
   const tooltipInfo = useMemo(() => {
@@ -371,7 +368,7 @@ export default function DraggableScheduleTable({
     const durMins  = activeEntry.duration_minutes ?? 30;
     const start    = rowToTime(overRow);
     const end      = addMinsToTime(start, durMins);
-    if (toMins(end) > toMins("17:30")) return null;
+    if (toMins(end) > toMins(dayEndTime)) return null;
 
     const slotInfo         = availabilityMap?.[`${overDay}-${overRow}`] ?? null;
     const status           = slotInfo?.status ?? "available";
@@ -406,7 +403,7 @@ export default function DraggableScheduleTable({
     }
     if (status === "overflow") {
       return { state: "blocked",  icon: "✕", iconClass: styles.dragTooltipIconBlocked, bgClass: styles.dragTooltipBlocked,
-               main: "Extends past 5:30 PM", sub: null };
+               main: `Extends past ${fmt12(dayEndTime)}`, sub: null };
     }
     if (status === "venue-conflict") {
       return { state: "auto",     icon: "↻", iconClass: styles.dragTooltipIconAuto,    bgClass: styles.dragTooltipAutoState,
@@ -416,7 +413,7 @@ export default function DraggableScheduleTable({
     const sub = currentVenueFree && venueName ? venueName : (venueName ? "Auto-assign room" : null);
     return { state: "available",  icon: "✓", iconClass: styles.dragTooltipIconAvail,   bgClass: styles.dragTooltipAvailable,
              main: timeRange,     sub };
-  }, [activeEntry, effectiveOverId, availabilityMap]);
+  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime]);
 
   // ── Hover ghost info ──────────────────────────────────────────────────────
   // The ghost renders ON TOP of cells (z-index 3), so its own color must
@@ -432,7 +429,7 @@ export default function DraggableScheduleTable({
     const rowSpan  = Math.max(1, Math.round(durMins / 30));
     const newStart = rowToTime(overRow);
     const newEnd   = addMinsToTime(newStart, durMins);
-    if (toMins(newEnd) > toMins("17:30")) return null;
+    if (toMins(newEnd) > toMins(dayEndTime)) return null;
     const slotStatus = availabilityMap?.[`${overDay}-${overRow}`]?.status ?? "available";
     if (slotStatus === "overflow") return null;
 
@@ -460,7 +457,7 @@ export default function DraggableScheduleTable({
                   : "rgba(0,0,0,0.30)",
       borderStyle:  (isBreak || isTeacherRoomOk || isRoomUnavail || isHardBlock || isRoomSwitch) ? "solid" : "dashed",
     };
-  }, [activeEntry, effectiveOverId, availabilityMap]);
+  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime]);
 
   // ── Click-to-move handlers ────────────────────────────────────────────────
   function startClickMove(entry) {
@@ -490,7 +487,7 @@ export default function DraggableScheduleTable({
     const durMins      = clickMoveEntry.duration_minutes ?? 30;
     const newEndTime   = addMinsToTime(newStartTime, durMins);
 
-    if (toMins(newEndTime) > toMins("17:30")) return;
+    if (toMins(newEndTime) > toMins(dayEndTime)) return;
 
     // A pool part being placed for the first time — no prior position to
     // compare against, and it goes through onPlacePoolPart (insert), not
@@ -530,7 +527,11 @@ export default function DraggableScheduleTable({
     }
     setActiveId(active.id);
     document.body.style.userSelect = "none";
-    const entry = active.data?.current?.entry;
+    // Either a real grid block (data.entry) or a pool part being dragged
+    // straight onto the grid for the first time (data.part) — see PoolPart.
+    const poolPart = active.data?.current?.part ?? null;
+    const entry    = active.data?.current?.entry ?? poolPart;
+    setActiveDragPart(poolPart);
     if (entry && onDragStarted) onDragStarted(entry);
   }
 
@@ -541,12 +542,16 @@ export default function DraggableScheduleTable({
   function handleDragEnd({ active, over }) {
     setActiveId(null);
     setOverId(null);
+    setActiveDragPart(null);
     document.body.style.userSelect = "";
     if (onDragEnded) onDragEnded();
 
     if (!over || !activeEntry) return;
 
     if (over.id === UNSCHEDULE_POOL_ID) {
+      // A pool part dragged back onto the pool it already lives in —
+      // handleDropToPool already no-ops safely on _isPoolPart entries, so
+      // no special-casing needed here beyond letting the normal call through.
       if (POOL_ELIGIBLE_SUBJECT_TYPES.has(activeEntry.subjects?.subject_type)) {
         onDropToPool?.(activeEntry);
       } else {
@@ -563,7 +568,16 @@ export default function DraggableScheduleTable({
     const durMins      = activeEntry.duration_minutes ?? 30;
     const newEndTime   = addMinsToTime(newStartTime, durMins);
 
-    if (toMins(newEndTime) > toMins("17:30")) return;
+    if (toMins(newEndTime) > toMins(dayEndTime)) return;
+
+    // A pool part placed for the first time — no prior position to compare
+    // against, and it goes through onPlacePoolPart (insert), not onDrop
+    // (update an existing entry). Mirrors handleClickDrop's same branch.
+    if (activeEntry._isPoolPart) {
+      onPlacePoolPart?.({ part: activeEntry, newDayOfWeek: newDay, newStartTime, newEndTime });
+      return;
+    }
+
     if (newDay === activeEntry.day_of_week && newStartTime === activeEntry.start_time) return;
 
     onDrop({ entry: activeEntry, newDayOfWeek: newDay, newStartTime, newEndTime });
@@ -572,6 +586,7 @@ export default function DraggableScheduleTable({
   function handleDragCancel() {
     setActiveId(null);
     setOverId(null);
+    setActiveDragPart(null);
     document.body.style.userSelect = "";
     if (onDragEnded) onDragEnded();
   }
@@ -589,7 +604,7 @@ export default function DraggableScheduleTable({
     >
       <div className={styles.tableAndPoolRow}>
       <div className={styles.tableWrap}>
-        <div className={styles.grid}>
+        <div className={styles.grid} style={{ gridTemplateRows: `30px 30px repeat(${TIME_SLOTS.length}, ${GRID_ROW_PX}px)` }}>
 
           {/* ── Row 1: Time corner + Day super-header ── */}
           <div className={styles.timeCorner} style={{ gridRow: "1 / span 2", gridColumn: 1 }}>
@@ -694,7 +709,7 @@ export default function DraggableScheduleTable({
 
           {/* ── Draggable schedule blocks ── */}
           {entries.map((entry) => {
-            const rowStart        = timeToGridRow(entry.start_time);
+            const rowStart        = timeToGridRow(entry.start_time, dayEndTime);
             const durMins         = entry.duration_minutes
               ?? (toMins(entry.end_time) - toMins(entry.start_time));
             const rowSpan         = Math.max(1, Math.round(durMins / 30));
@@ -735,6 +750,7 @@ export default function DraggableScheduleTable({
         isDragActive={Boolean(activeId)}
         isValidDropTarget={Boolean(activeId) && POOL_ELIGIBLE_SUBJECT_TYPES.has(activeEntry?.subjects?.subject_type)}
         isHovering={overId === UNSCHEDULE_POOL_ID}
+        maxHeight={gridHeightPx}
       />
       </div>
 

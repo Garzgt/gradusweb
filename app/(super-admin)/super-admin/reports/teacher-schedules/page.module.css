@@ -123,6 +123,9 @@
 .grid {
   display: grid;
   grid-template-columns: 94px repeat(6, minmax(114px, 1fr));
+  /* 21 rows = the original 17:30 baseline, a pre-hydration/no-JS fallback
+     only — ScheduleTable.jsx overrides this inline with the admin-
+     configurable row count from lib/timeGrid.js. */
   grid-template-rows: 30px 30px repeat(21, 25px);
   min-width: 790px;
   background: #e4e4e4;

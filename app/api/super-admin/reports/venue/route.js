@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getVenueScheduleData, VENUE_TYPE_LABEL } from "../../../../../lib/reports/scheduleData";
 import { buildVenueScheduleWorkbook } from "../../../../../lib/reports/excelBuilder";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
+import { getDayEndTime } from "../../../../../lib/schedulingHours.js";
 
 export async function GET(request) {
   try {
@@ -21,8 +22,11 @@ export async function GET(request) {
     if (tErr) throw tErr;
 
     const typeLabel = VENUE_TYPE_LABEL[venueType] ?? venueType;
-    const venues    = await getVenueScheduleData(venueType, termId);
-    const workbook  = await buildVenueScheduleWorkbook(venues, term, typeLabel);
+    const [venues, dayEndTime] = await Promise.all([
+      getVenueScheduleData(venueType, termId),
+      getDayEndTime(),
+    ]);
+    const workbook  = await buildVenueScheduleWorkbook(venues, term, typeLabel, dayEndTime);
     const buffer    = await workbook.xlsx.writeBuffer();
 
     const slug     = venueType.replace(/[^A-Za-z0-9]/g, "_");

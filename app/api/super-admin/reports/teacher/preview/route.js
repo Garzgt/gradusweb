@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getTeacherScheduleData } from "../../../../../../lib/reports/scheduleData";
 import { buildPreviewHtml } from "../../../../../../lib/reports/htmlBuilder";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+import { getDayEndTime } from "../../../../../../lib/schedulingHours.js";
 
 export async function GET(request) {
   try {
@@ -18,8 +19,11 @@ export async function GET(request) {
       supabaseAdmin.from("programs").select("id, code, name").eq("id", programId).single(),
     ]);
 
-    const teachers = await getTeacherScheduleData(programId, termId);
-    const html = buildPreviewHtml({ type: "teacher", entities: teachers, term, programCode: program?.code });
+    const [teachers, dayEndTime] = await Promise.all([
+      getTeacherScheduleData(programId, termId),
+      getDayEndTime(),
+    ]);
+    const html = buildPreviewHtml({ type: "teacher", entities: teachers, term, programCode: program?.code, dayEndTime });
 
     return new NextResponse(html, {
       status: 200,

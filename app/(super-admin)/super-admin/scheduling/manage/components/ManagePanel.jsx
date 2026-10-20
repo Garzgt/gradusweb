@@ -6,7 +6,6 @@ import ScheduleFilterBar       from "./ScheduleFilterBar";
 import DraggableScheduleTable, { POOL_ELIGIBLE_SUBJECT_TYPES } from "./DraggableScheduleTable";
 import CourseTable             from "./CourseTable";
 import FloatingSaveBar         from "./FloatingSaveBar";
-import ConflictDropPanel       from "./ConflictDropPanel";
 import VenueEditPopover        from "./VenueEditPopover";
 import TeacherEditPopover      from "./TeacherEditPopover";
 import PoolTeacherPopover      from "./PoolTeacherPopover";
@@ -19,11 +18,19 @@ import {
   batchSaveEntryMoves,
   getEntryAvailabilityMap,
   getAvailableVenues,
+  adjustDayEndTime,
 } from "../actions/manageActions";
 
 function toMins(t) {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
+}
+
+function fmt12(t) {
+  const [h, m] = t.split(":").map(Number);
+  const h12 = h % 12 || 12;
+  const ampm = h < 12 ? "AM" : "PM";
+  return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
 }
 
 // Auto-venue-pick helper shared by every "find a free room" call site
@@ -124,11 +131,19 @@ export default function ManagePanel({
   sections,
   totalEntries,
   totalConflicts,
+  dayEndTime: initialDayEndTime,
 }) {
   // Filter state
   const [filterProgram,     setFilterProgram]     = useState("");
   const [filterYear,        setFilterYear]        = useState(null);
   const [selectedSectionId, setSelectedSectionId] = useState("");
+
+  // Admin-configurable grid end time (Manage-only — lib/schedulingHours.js).
+  // Lives in local state, not just the server-fetched prop, so the "+30
+  // min"/"-30 min" toolbar control can update it immediately without a
+  // full page reload.
+  const [dayEndTime, setDayEndTime]   = useState(initialDayEndTime);
+  const [isAdjustingDayEnd, setIsAdjustingDayEnd] = useState(false);
 
   // Data state
   const [entries,       setEntries]       = useState([]);
@@ -141,10 +156,6 @@ export default function ManagePanel({
   const [pendingChanges, setPendingChanges] = useState([]);
   const [isSaving,       setIsSaving]       = useState(false);
   const [saveError,      setSaveError]      = useState(null);
-
-  // Conflict dialog (shown after a drop)
-  const [conflictDialog, setConflictDialog] = useState(null);
-  // { entryId, originalEntry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose }
 
   // Venue edit popover
   const [venuePopover, setVenuePopover] = useState(null);
@@ -247,19 +258,20 @@ export default function ManagePanel({
 
   const visiblePooledSubjects = [...manuallyPooledSubjects, ...generationGapItems];
 
+  // ── Grid end time (Manage-only — never affects auto-generation) ────────────
+  async function handleAdjustDayEndTime(deltaMinutes) {
+    setIsAdjustingDayEnd(true);
+    const result = await adjustDayEndTime(deltaMinutes);
+    setIsAdjustingDayEnd(false);
+    if (result.success) {
+      setDayEndTime(result.dayEndTime);
+    } else if (result.message) {
+      showPoolToast(result.message);
+    }
+  }
+
   // ── Section change ──────────────────────────────────────────────────────────
   function handleSectionChange(id) {
-    // An open, unconfirmed conflict dialog (from a drop onto a red/critical
-    // slot) has to be reverted, not just dismissed — a "place" dialog means
-    // handlePoolPlace already optimistically marked the pool part placed:true
-    // before the dialog ever showed, and that never became a pendingChange
-    // (only handleConflictConfirm adds one), so reconcilePooledSubjectsForDiscard
-    // below has nothing to read and would leave the part stuck "Placed" with
-    // nothing backing it — invisible on the grid, unclickable in the pool.
-    // handleConflictCancel already knows how to undo either dialog kind
-    // correctly (including clearing the dialog itself), so reuse it instead
-    // of just clearing conflictDialog.
-    handleConflictCancel();
     // Discard pending changes when switching sections — must reconcile
     // pooledSubjects the exact same way handleDiscardAll does, or a
     // placed-but-unsaved pool part gets orphaned (see
@@ -360,6 +372,14 @@ export default function ManagePanel({
     poolToastTimerRef.current = setTimeout(() => setPoolToast(null), 3200);
   }
 
+  // Short, plain-English reason shown when a drop onto a blue/violet/cyan/
+  // red slot gets blocked — collapses duplicate descriptions (teacher- and
+  // room-side checks can both fire the same wording) into one readable line.
+  function describeConflicts(conflicts) {
+    const descriptions = [...new Set(conflicts.map(c => c.description.replace(/\.$/, "")))];
+    return `Can't drop here — ${descriptions.join(". ")}.`;
+  }
+
   // ── Drag & drop handler ─────────────────────────────────────────────────────
   async function handleDrop({ entry, newDayOfWeek, newStartTime, newEndTime }) {
     // A placed-but-unsaved pool part re-dragged to a different cell — it has
@@ -371,9 +391,8 @@ export default function ManagePanel({
 
     if (!activeTerm?.id) return;
 
-    const newDurMins          = toMins(newEndTime) - toMins(newStartTime);
-    const originalHadConflict = entry.conflict_flag === true;
-    const existingPending     = pendingChanges.find(p => p.entryId === entry.id) ?? null;
+    const newDurMins      = toMins(newEndTime) - toMins(newStartTime);
+    const existingPending = pendingChanges.find(p => p.entryId === entry.id) ?? null;
 
     // Optimistic update
     const updatedEntry = {
@@ -425,13 +444,15 @@ export default function ManagePanel({
           const freeVenue = pickAutoVenue(venues, entry.venue_id);
 
           if (freeVenue) {
-            // Silently switch venue: update optimistic state + add pending
+            // Silently switch venue, then auto-save immediately — "room
+            // auto-switch" (orange) has nothing left to review.
             setEntries(prev => prev.map(e =>
               e.id === entry.id
                 ? { ...e, venue_id: freeVenue.id, venues: { id: freeVenue.id, name: freeVenue.name, venue_type: freeVenue.venue_type } }
                 : e
             ));
-            addPendingChange({
+            showRoomChangeToast(entry.venues?.name ?? "Previous room", freeVenue.name);
+            await autoSaveChange({
               entryId:       entry.id,
               originalEntry: entry,
               dayOfWeek:     newDayOfWeek,
@@ -440,19 +461,23 @@ export default function ManagePanel({
               venueId:       freeVenue.id,
               hasConflict:   false,
             });
-            showRoomChangeToast(entry.venues?.name ?? "Previous room", freeVenue.name);
             return;
           }
-          // No free venue found → fall through to conflict dialog
+          // No free venue found → fall through to the block below
         } catch {
-          // Venue fetch failed → fall through to conflict dialog
+          // Venue fetch failed → fall through to the block below
         }
       }
 
       if (conflicts.length === 0) {
-        addPendingChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime, hasConflict: false });
+        // "Free slot" (green) — nothing to review, save immediately.
+        await autoSaveChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime, hasConflict: false });
       } else {
-        setConflictDialog({ kind: "move", entryId: entry.id, originalEntry: entry, conflicts, maxSeverity, newDayOfWeek, newStartTime, newEndTime, autoClose: false, originalHadConflict, existingPending });
+        // Blue/violet/cyan/red — blocked outright, no override. Snap back
+        // to where it was dragged from and say why, instead of opening a
+        // confirm dialog that let the admin force a real conflict in.
+        setEntries(prev => prev.map(e => e.id === entry.id ? entry : e));
+        showPoolToast(describeConflicts(conflicts));
       }
     } catch {
       setEntries(prev => prev.map(e => e.id === entry.id ? entry : e));
@@ -464,88 +489,98 @@ export default function ManagePanel({
   // single entryId — dedup by whichever id(s) a change touches so e.g. a
   // block dragged then pooled in the same session doesn't leave a stale
   // "move" queued alongside its "unschedule".
+  function changeIdsOf(change) {
+    return (change.type === "unschedule" || change.type === "reopen") ? change.entryIds : [change.entryId];
+  }
+
   function addPendingChange(change) {
-    const usesEntryIds = (t) => t === "unschedule" || t === "reopen";
-    const changeIds = usesEntryIds(change.type) ? change.entryIds : [change.entryId];
+    const changeIds = changeIdsOf(change);
     setPendingChanges(prev => {
-      const filtered = prev.filter(p => {
-        const pIds = usesEntryIds(p.type) ? p.entryIds : [p.entryId];
-        return !pIds.some(id => changeIds.includes(id));
-      });
+      const filtered = prev.filter(p => !changeIdsOf(p).some(id => changeIds.includes(id)));
       return [...filtered, change];
     });
   }
 
-  // ── Conflict dialog handlers ────────────────────────────────────────────────
-  function handleConflictConfirm() {
-    const d = conflictDialog;
-    setConflictDialog(null);
-    if (!d) return;
-    const hasConflict = d.conflicts?.length > 0;
-
-    if (d.kind === "place") {
-      if (hasConflict) {
-        setEntries(prev => prev.map(e => e.id === d.entryId ? { ...e, conflict_flag: true } : e));
-      }
-      addPendingChange({
+  // Same shape handleSaveAll's moves.map used inline — extracted so
+  // autoSaveChange (below) can save a single change through the identical
+  // server payload shape without duplicating the place/move/unschedule
+  // branching.
+  function pendingChangeToMove(p) {
+    if (p.type === "unschedule" || p.type === "reopen") {
+      return { type: "unschedule", entryIds: p.entryIds };
+    }
+    if (p.type === "place") {
+      return {
         type:        "place",
-        entryId:     d.entryId,
-        poolItemId:  d.poolItemId,
-        sectionId:   d.sectionId,
-        subjectId:   d.subjectId,
-        teacherId:   d.teacherId,
-        venueId:     d.venueId,
-        dayOfWeek:   d.newDayOfWeek,
-        startTime:   d.newStartTime,
-        endTime:     d.newEndTime,
-        sessionType: d.sessionType,
-        conflicts:   d.conflicts,
-        hasConflict,
-      });
-      // NOT removed here — this placement is still only pending, not saved.
-      // Removing a pool item once all its parts are *optimistically* placed
-      // (rather than once they're actually persisted) loses the item for
-      // good if the admin Discards before Saving: nothing was ever in the
-      // DB to revert to, so there'd be no way back to it. handleSaveAll
-      // removes fully-placed items only after a real, successful save.
-      return;
+        sectionId:   p.sectionId,
+        subjectId:   p.subjectId,
+        teacherId:   p.teacherId,
+        venueId:     p.venueId,
+        dayOfWeek:   p.dayOfWeek,
+        startTime:   p.startTime,
+        endTime:     p.endTime,
+        sessionType: p.sessionType,
+        hasConflict: p.hasConflict ?? false,
+        conflicts:   p.conflicts ?? [],
+      };
     }
-
-    // kind === "move" — mark the entry with conflict_flag in the optimistic
-    // state so the red dot shows immediately
-    if (hasConflict) {
-      setEntries(prev => prev.map(e =>
-        e.id === d.entryId ? { ...e, conflict_flag: true } : e
-      ));
-    }
-    addPendingChange({ entryId: d.entryId, originalEntry: d.originalEntry, dayOfWeek: d.newDayOfWeek, startTime: d.newStartTime, endTime: d.newEndTime, conflicts: d.conflicts, hasConflict });
+    return {
+      type:        "move",
+      entryId:     p.entryId,
+      dayOfWeek:   p.dayOfWeek,
+      startTime:   p.startTime,
+      endTime:     p.endTime,
+      hasConflict: p.hasConflict ?? false,
+      conflicts:   p.conflicts ?? [],
+      ...(p.venueId !== undefined   ? { venueId: p.venueId }     : {}),
+      ...(p.teacherId !== undefined ? { teacherId: p.teacherId } : {}),
+    };
   }
 
-  function handleConflictCancel() {
-    const d = conflictDialog;
-    setConflictDialog(null);
-    if (!d) return;
+  // Immediately persists ONE accepted drop — used only for the two "safe"
+  // Drop Guide outcomes (green "free slot" and orange "room auto-switch")
+  // instead of queuing it in pendingChanges for a later manual Save click.
+  // Those two outcomes have no unresolved conflict left to review (that's
+  // the whole reason they skip the confirm dialog), so there's nothing a
+  // Save-time re-check would catch that checkDropConflicts/
+  // checkNewEntryConflicts didn't already clear up front. Every other
+  // outcome (teacher busy, no room, break, section conflict) still goes
+  // through the existing conflict dialog + pendingChanges + manual Save
+  // flow, completely unchanged.
+  async function autoSaveChange(change, poolItemId = null) {
+    if (!activeTerm?.id) return false;
+    setIsSaving(true);
+    try {
+      await batchSaveEntryMoves({ termId: activeTerm.id, moves: [pendingChangeToMove(change)] });
 
-    if (d.kind === "place") {
-      // Never had a DB row — just drop the optimistic entry and re-mark
-      // the pool part as unplaced.
-      setEntries(prev => prev.filter(e => e.id !== d.entryId));
-      markPoolPartPlaced(d.poolItemId, d.entryId, false);
-      return;
-    }
+      const entryData = await getEntriesForSection(selectedSectionId, activeTerm.id);
+      setEntries(entryData);
+      setSavedEntries(entryData);
 
-    // kind === "move" — revert the optimistic update to the entry's state before this drag
-    setEntries(prev => prev.map(e => e.id === d.entryId ? d.originalEntry : e));
-    // Restore or remove the pending change:
-    // - If a clean pending change existed BEFORE this drag, put it back
-    // - Otherwise remove entirely (this drag was the only thing pending)
-    if (d.existingPending) {
-      setPendingChanges(prev => [
-        ...prev.filter(p => p.entryId !== d.entryId),
-        d.existingPending,
-      ]);
-    } else {
-      setPendingChanges(prev => prev.filter(p => p.entryId !== d.entryId));
+      // Drop any stale pending record this save supersedes (e.g. the same
+      // entry had an earlier unsaved move queued up).
+      const changeIds = changeIdsOf(change);
+      const remaining = pendingChanges.filter(p => !changeIdsOf(p).some(id => changeIds.includes(id)));
+      setPendingChanges(remaining);
+
+      if (poolItemId) {
+        // Only drop the pool item once every one of its parts is both
+        // placed AND has nothing left pending — a sibling part (e.g. the
+        // other half of a split lecture/lab) might still be mid-placement
+        // or queued for manual Save; see the big comment on handleSaveAll's
+        // own cleanup below for why removing it too early loses data.
+        setPooledSubjects(prev => prev.filter(item => {
+          if (item.poolItemId !== poolItemId) return true;
+          const stillPending = remaining.some(p => item.parts.some(pt => pt.id === p.entryId));
+          return !(item.parts.every(p => p.placed) && !stillPending);
+        }));
+      }
+      return true;
+    } catch (err) {
+      setSaveError(err.message ?? "Failed to save changes.");
+      return false;
+    } finally {
+      setIsSaving(false);
     }
   }
 
@@ -713,7 +748,7 @@ export default function ManagePanel({
   // is pulled independently — dragging one never forces its sibling along,
   // so the other half stays right where it is on the grid unless the admin
   // deliberately drags it out too.
-  function handleDropToPool(entry) {
+  async function handleDropToPool(entry) {
     if (entry._isPoolPart) {
       setEntries(prev => prev.filter(e => e.id !== entry.id));
       markPoolPartPlaced(entry._poolItemId, entry.id, false);
@@ -754,12 +789,10 @@ export default function ManagePanel({
             }
           : item
       ));
-      // "reopen", not "unschedule" — this deletes a real row on Save just
-      // like an unschedule does, but on Discard it must only put THIS part
-      // back to placed:true, not delete the whole pool item (which may
-      // still be legitimately tracking an unrelated, never-placed sibling
-      // part that has nothing to do with this action).
-      addPendingChange({
+      // "reopen" — this deletes a real, already-saved row, same server
+      // effect as "unschedule". Auto-saved immediately like any other
+      // unschedule (see below) rather than queued for a manual Save click.
+      await autoSaveChange({
         type:       "reopen",
         entryIds:   [entry.id],
         poolItemId: existingPoolItem.poolItemId,
@@ -791,7 +824,7 @@ export default function ManagePanel({
             }
           : item
       ));
-      addPendingChange({ type: "unschedule", entryIds: [entry.id], poolItemId: existingPoolItem.poolItemId });
+      await autoSaveChange({ type: "unschedule", entryIds: [entry.id], poolItemId: existingPoolItem.poolItemId });
       return;
     }
 
@@ -830,10 +863,10 @@ export default function ManagePanel({
       }],
     }]);
 
-    // poolItemId lets handleDiscardAll tell "still pending, not yet saved"
-    // pool items (which it should undo) apart from ones a previous save
-    // already committed (which it must leave alone).
-    addPendingChange({ type: "unschedule", entryIds: [entry.id], poolItemId });
+    // Unscheduling has nothing to review — unlike a drop onto the grid,
+    // pulling a subject out is always unconditionally valid — so save it
+    // immediately instead of queuing it for a manual Save click.
+    await autoSaveChange({ type: "unschedule", entryIds: [entry.id], poolItemId });
   }
 
   // Placing a pool part onto the grid — mirrors handleDrop, but the entry
@@ -919,12 +952,12 @@ export default function ManagePanel({
         startTime:       newStartTime,
         endTime:         newEndTime,
       });
-      // Surfaced as an actual confirmable conflict rather than silently
-      // saving TBA — checkNewEntryConflicts only checks a *specific*
-      // venueId, so with none resolved it would otherwise report nothing at
-      // all and the admin would never know a room wasn't actually assigned.
+      // Surfaced as an actual conflict rather than silently placing with no
+      // room — checkNewEntryConflicts only checks a *specific* venueId, so
+      // with none resolved it would otherwise report nothing at all and the
+      // drop would go through with no room ever assigned.
       const conflicts = noVenueAvailable
-        ? [...rawConflicts, { type: "venue_unavailable", severity: 2, description: "No available room matches this subject at this time — it will be saved with no room assigned." }]
+        ? [...rawConflicts, { type: "venue_unavailable", severity: 2, description: "No available room matches this subject at this time" }]
         : rawConflicts;
 
       const maxSeverity = conflicts.length > 0
@@ -959,7 +992,10 @@ export default function ManagePanel({
                 ? { ...e, venue_id: freeVenue.id, venues: { id: freeVenue.id, name: freeVenue.name, venue_type: freeVenue.venue_type } }
                 : e
             ));
-            addPendingChange({
+            showRoomChangeToast(resolvedVenue?.name ?? "Previous room", freeVenue.name);
+            // "Room auto-switch" (orange) — nothing left to review, save
+            // immediately rather than queuing for a manual Save click.
+            await autoSaveChange({
               type:        "place",
               entryId:     syntheticId,
               poolItemId,
@@ -972,18 +1008,17 @@ export default function ManagePanel({
               endTime:     newEndTime,
               sessionType: part.session_type,
               hasConflict: false,
-            });
-            // Not removed here — only pending, not saved yet (see note above).
-            showRoomChangeToast(resolvedVenue?.name ?? "Previous room", freeVenue.name);
+            }, poolItemId);
             return;
           }
         } catch {
-          // Venue fetch failed → fall through to conflict dialog
+          // Venue fetch failed → fall through to the block below
         }
       }
 
       if (conflicts.length === 0) {
-        addPendingChange({
+        // "Free slot" (green) — nothing to review, save immediately.
+        await autoSaveChange({
           type:        "place",
           entryId:     syntheticId,
           poolItemId,
@@ -996,25 +1031,14 @@ export default function ManagePanel({
           endTime:     newEndTime,
           sessionType: part.session_type,
           hasConflict: false,
-        });
-        // Not removed here — only pending, not saved yet (see note above).
+        }, poolItemId);
       } else {
-        setConflictDialog({
-          kind:        "place",
-          entryId:     syntheticId,
-          poolItemId,
-          sectionId:   part.section_id,
-          subjectId:   part.subject_id,
-          teacherId:   part.teacher_id,
-          venueId:     resolvedVenueId,
-          sessionType: part.session_type,
-          conflicts,
-          maxSeverity,
-          newDayOfWeek,
-          newStartTime,
-          newEndTime,
-          autoClose:   false,
-        });
+        // Blue/violet/cyan/red — blocked outright, no override. Drop it
+        // back into the pool and say why, instead of opening a confirm
+        // dialog that let the admin force a real conflict in.
+        setEntries(prev => prev.filter(e => e.id !== syntheticId));
+        markPoolPartPlaced(poolItemId, syntheticId, false);
+        showPoolToast(describeConflicts(conflicts));
       }
     } catch {
       setEntries(prev => prev.filter(e => e.id !== syntheticId));
@@ -1065,7 +1089,29 @@ export default function ManagePanel({
   }
 
   // ── Teacher edit handlers ───────────────────────────────────────────────────
+  // A subject with more than one session (split lecture/lab, etc.) can have
+  // its sibling sitting either as another placed grid entry or as a
+  // still-pending part in the pool — the grid's single-entry teacher picker
+  // only ever updates the ONE entry being edited (see handleTeacherSelect),
+  // so allowing it here would silently leave the sibling on the old teacher.
+  // Same invariant the pool's own "Change" button enforces via
+  // hasSiblingOnGrid (see ManualSubjectPool.jsx) — this is its grid-side
+  // mirror, covering both directions (sibling on grid, or sibling in pool).
+  function entryHasTeacherSibling(entry) {
+    const siblingOnGrid = entries.some(e => e.subject_id === entry.subject_id && e.id !== entry.id);
+    const siblingInPool = pooledSubjects.some(item =>
+      item.sectionId === entry.section_id &&
+      item.subject?.id === entry.subject_id &&
+      item.parts.some(p => !p.placed)
+    );
+    return siblingOnGrid || siblingInPool;
+  }
+
   function handleTeacherEdit(entry, rect) {
+    if (entryHasTeacherSibling(entry)) {
+      showPoolToast("This subject has another session elsewhere — drag both into the pool to change the teacher together, so they don't end up with different teachers.");
+      return;
+    }
     setTeacherPopover({ entry, rect });
   }
 
@@ -1119,39 +1165,7 @@ export default function ManagePanel({
     setSaveError(null);
     setIsSaving(true);
     try {
-      const moves = pendingChanges.map(p => {
-        if (p.type === "unschedule" || p.type === "reopen") {
-          // Same server effect either way: delete these real rows. The two
-          // types only differ in how the client undoes them on Discard.
-          return { type: "unschedule", entryIds: p.entryIds };
-        }
-        if (p.type === "place") {
-          return {
-            type:        "place",
-            sectionId:   p.sectionId,
-            subjectId:   p.subjectId,
-            teacherId:   p.teacherId,
-            venueId:     p.venueId,
-            dayOfWeek:   p.dayOfWeek,
-            startTime:   p.startTime,
-            endTime:     p.endTime,
-            sessionType: p.sessionType,
-            hasConflict: p.hasConflict ?? false,
-            conflicts:   p.conflicts ?? [],
-          };
-        }
-        return {
-          type:        "move",
-          entryId:     p.entryId,
-          dayOfWeek:   p.dayOfWeek,
-          startTime:   p.startTime,
-          endTime:     p.endTime,
-          hasConflict: p.hasConflict ?? false,
-          conflicts:   p.conflicts ?? [],
-          ...(p.venueId !== undefined   ? { venueId: p.venueId }     : {}),
-          ...(p.teacherId !== undefined ? { teacherId: p.teacherId } : {}),
-        };
-      });
+      const moves = pendingChanges.map(pendingChangeToMove);
       await batchSaveEntryMoves({ termId: activeTerm.id, moves });
 
       // Refresh from DB
@@ -1244,12 +1258,6 @@ export default function ManagePanel({
   }
 
   function handleDiscardAll() {
-    // Same reasoning as handleSectionChange: an open "place" dialog already
-    // has its pool part optimistically marked placed:true with no
-    // pendingChange behind it yet, so it must be explicitly reverted, not
-    // just dismissed — handleConflictCancel does that (and clears the
-    // dialog itself).
-    handleConflictCancel();
     setEntries(savedEntries);
     reconcilePooledSubjectsForDiscard(pendingChanges);
     setPendingChanges([]);
@@ -1558,6 +1566,32 @@ export default function ManagePanel({
                   to build it automatically instead.
                 </div>
               )}
+              <div className={styles.dayEndControl}>
+                <span className={styles.dayEndControlLabel}>
+                  Day ends at <strong>{fmt12(dayEndTime)}</strong>
+                </span>
+                <div className={styles.dayEndControlBtns}>
+                  <button
+                    type="button"
+                    className={styles.dayEndBtn}
+                    onClick={() => handleAdjustDayEndTime(-30)}
+                    disabled={isAdjustingDayEnd || dayEndTime <= "17:30"}
+                    title="Shrink the grid by 30 minutes"
+                  >
+                    − 30 min
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.dayEndBtn}
+                    onClick={() => handleAdjustDayEndTime(30)}
+                    disabled={isAdjustingDayEnd || dayEndTime >= "21:00"}
+                    title="Extend the grid by 30 minutes"
+                  >
+                    + 30 min
+                  </button>
+                </div>
+              </div>
+
               <div className={styles.tableCard}>
                 <DraggableScheduleTable
                   entries={entries}
@@ -1575,6 +1609,7 @@ export default function ManagePanel({
                   onPlacePoolPart={handlePoolPlace}
                   onOpenTeacherPicker={handleOpenTeacherPicker}
                   onUnclaimGapSubject={handleUnclaimGapSubject}
+                  dayEndTime={dayEndTime}
                 />
               </div>
             </>
@@ -1602,12 +1637,6 @@ export default function ManagePanel({
         isSaving={isSaving}
         onSave={handleSaveAll}
         onDiscard={handleDiscardAll}
-      />
-
-      <ConflictDropPanel
-        dialog={conflictDialog}
-        onConfirm={handleConflictConfirm}
-        onCancel={handleConflictCancel}
       />
 
       <VenueEditPopover
