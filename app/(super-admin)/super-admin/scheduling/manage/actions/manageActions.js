@@ -775,6 +775,109 @@ export async function batchSaveEntryMoves({ termId, moves }) {
   return { saved: moves.length };
 }
 
+// ── Unscheduled pool persistence ────────────────────────────────────────────
+// A subject pulled out of the grid (handleDropToPool in ManagePanel.jsx)
+// gets its old schedule_entries row deleted right away, but "this subject
+// still needs a new session placed" used to live only in the browser's
+// React state until it was placed back and saved — closing the tab,
+// refreshing, or a dropped connection lost that fact completely, with no
+// trace anywhere that the session ever existed. These two functions mirror
+// the client's pooledSubjects array into this table instead, so that need
+// survives independently of any one browser tab. poolItemId (already a
+// crypto.randomUUID() generated client-side) IS this table's primary key —
+// keeps upsert/delete keyed on the exact same id the client already uses,
+// no separate mapping to maintain.
+
+export async function getPoolItemsForTerm(termId) {
+  const { data, error } = await supabaseAdmin
+    .from("schedule_pool_items")
+    .select(`
+      id, section_id, subject_id, teacher_id, pattern, source_entry_ids, parts,
+      subjects!subject_id(id, subject_code, title, subject_type, delivery_pattern, lec_units, lab_units, required_venue_subtype, color_hex),
+      teachers!teacher_id(id, first_name, middle_name, last_name)
+    `)
+    .eq("term_id", termId);
+  if (error) throw error;
+
+  const rows      = data ?? [];
+  const venueIds  = [...new Set(rows.flatMap(r => (r.parts ?? []).map(p => p.venueId).filter(Boolean)))];
+  let venuesById  = new Map();
+  if (venueIds.length > 0) {
+    const { data: venues, error: vErr } = await supabaseAdmin
+      .from("venues")
+      .select("id, name, venue_type")
+      .in("id", venueIds);
+    if (vErr) throw vErr;
+    venuesById = new Map((venues ?? []).map(v => [v.id, v]));
+  }
+
+  return rows.map(r => ({
+    poolItemId:     r.id,
+    subject:        r.subjects,
+    sectionId:      r.section_id,
+    teacherId:      r.teacher_id,
+    teacher:        r.teachers,
+    pattern:        r.pattern,
+    sourceEntryIds: r.source_entry_ids ?? [],
+    parts: (r.parts ?? []).map(p => ({
+      ...p,
+      venue: p.venueId ? (venuesById.get(p.venueId) ?? null) : null,
+    })),
+  }));
+}
+
+// Full replace for this term: upserts every item currently in pooledSubjects,
+// then deletes any previously-saved row no longer present in that array —
+// so a part re-placed and saved (removed from pooledSubjects client-side)
+// is cleaned up here too, same as it always was in memory. Called from one
+// debounced effect on every pooledSubjects change (see ManagePanel.jsx)
+// instead of threaded into each individual pool-mutating handler, so none
+// of that already-correct client logic had to change.
+export async function savePoolItems({ termId, items }) {
+  const rows = (items ?? []).map(item => ({
+    id:               item.poolItemId,
+    term_id:          termId,
+    section_id:       item.sectionId,
+    subject_id:       item.subject?.id,
+    teacher_id:       item.teacherId ?? null,
+    pattern:          item.pattern,
+    source_entry_ids: item.sourceEntryIds ?? [],
+    parts: (item.parts ?? []).map(p => ({
+      partId:          p.partId,
+      sessionType:     p.sessionType,
+      durationMinutes: p.durationMinutes,
+      venueId:         p.venueId ?? null,
+      placed:          !!p.placed,
+    })),
+    updated_at: new Date().toISOString(),
+  }));
+  const keepIds = new Set(rows.map(r => r.id));
+
+  const { data: existing, error: existingErr } = await supabaseAdmin
+    .from("schedule_pool_items")
+    .select("id")
+    .eq("term_id", termId);
+  if (existingErr) throw existingErr;
+
+  const idsToDelete = (existing ?? []).map(r => r.id).filter(id => !keepIds.has(id));
+
+  if (rows.length > 0) {
+    const { error: upsertErr } = await supabaseAdmin
+      .from("schedule_pool_items")
+      .upsert(rows, { onConflict: "id" });
+    if (upsertErr) throw upsertErr;
+  }
+  if (idsToDelete.length > 0) {
+    const { error: delErr } = await supabaseAdmin
+      .from("schedule_pool_items")
+      .delete()
+      .in("id", idsToDelete);
+    if (delErr) throw delErr;
+  }
+
+  return { saved: rows.length, deleted: idsToDelete.length };
+}
+
 // ── Pre-drag availability map ─────────────────────────────────────────────────
 // Returns { slots, preciseFacts }.
 // slots: { "day-startRow": { status, currentVenueFree } } for all 6 days ×

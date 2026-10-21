@@ -697,3 +697,20 @@ CREATE TABLE public.scheduling_day_settings (
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT scheduling_day_settings_pkey PRIMARY KEY (id)
 );
+CREATE TABLE public.schedule_pool_items (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  term_id uuid NOT NULL,
+  section_id uuid NOT NULL,
+  subject_id uuid NOT NULL,
+  teacher_id uuid,
+  pattern text NOT NULL,
+  source_entry_ids ARRAY NOT NULL DEFAULT '{}'::uuid[],
+  parts jsonb NOT NULL DEFAULT '[]'::jsonb,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT schedule_pool_items_pkey PRIMARY KEY (id),
+  CONSTRAINT schedule_pool_items_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
+  CONSTRAINT schedule_pool_items_section_id_fkey FOREIGN KEY (section_id) REFERENCES public.sections(id),
+  CONSTRAINT schedule_pool_items_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id),
+  CONSTRAINT schedule_pool_items_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.teachers(id)
+);

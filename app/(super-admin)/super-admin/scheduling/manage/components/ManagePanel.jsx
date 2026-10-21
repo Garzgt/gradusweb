@@ -18,6 +18,8 @@ import {
   getEntryAvailabilityMap,
   getAvailableVenues,
   adjustDayEndTime,
+  getPoolItemsForTerm,
+  savePoolItems,
 } from "../actions/manageActions";
 
 function toMins(t) {
@@ -175,6 +177,65 @@ export default function ManagePanel({
     clearTimeout(toastTimerRef.current);
     clearTimeout(poolToastTimerRef.current);
   }, []);
+
+  // Warn before the browser tab closes, reloads, or navigates away while
+  // something is only sitting in local state, not yet in the database — a
+  // queued but unsaved move/placement (pendingChanges), or worse, a pool
+  // part that was already unscheduled (its old database row is gone) but
+  // not yet placed back and saved. That second case has no database record
+  // of the subject still needing a session at all — it exists only in this
+  // browser tab's memory — so losing the tab loses the subject with no way
+  // back through the UI.
+  useEffect(() => {
+    const hasUnplacedPoolPart = pooledSubjects.some(item => item.parts.some(p => !p.placed));
+    if (pendingChanges.length === 0 && !hasUnplacedPoolPart) return;
+    function handleBeforeUnload(e) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [pendingChanges, pooledSubjects]);
+
+  // Load any pool items already persisted for this term (see
+  // schedule_pool_items / getPoolItemsForTerm in manageActions.js) — a
+  // subject some earlier, possibly now-closed browser tab unscheduled but
+  // never finished re-placing. poolSyncArmedRef only flips to true on a
+  // SUCCESSFUL fetch, never in a catch or finally — the sync effect below
+  // refuses to run otherwise, since writing back whatever pooledSubjects
+  // happens to hold (its empty initial value, on a failed fetch) would
+  // delete every already-persisted row for this term instead of restoring
+  // them, which is exactly the data loss this feature exists to prevent.
+  const poolSyncArmedRef = useRef(false);
+  useEffect(() => {
+    if (!activeTerm?.id) return;
+    getPoolItemsForTerm(activeTerm.id)
+      .then(items => {
+        if (items.length > 0) setPooledSubjects(prev => [...prev, ...items]);
+        poolSyncArmedRef.current = true;
+      })
+      .catch(() => {
+        // Leave poolSyncArmedRef false for this session — see comment above.
+      });
+  }, [activeTerm?.id]);
+
+  // Mirrors pooledSubjects into the database on every change, debounced so
+  // a quick sequence of pool actions doesn't fire one save per keystroke-
+  // equivalent. One effect covers every pool mutation (unschedule, reopen,
+  // merge, place, claim, pattern toggle) instead of a persistence call
+  // threaded into each handler individually, so none of that existing logic
+  // needed to change. Best-effort — a failed sync here just retries on the
+  // next pooledSubjects change; Part 1's page-leave warning and
+  // save-failure rollback already cover the more acute risks.
+  const poolSyncTimerRef = useRef(null);
+  useEffect(() => {
+    if (!activeTerm?.id || !poolSyncArmedRef.current) return;
+    clearTimeout(poolSyncTimerRef.current);
+    poolSyncTimerRef.current = setTimeout(() => {
+      savePoolItems({ termId: activeTerm.id, items: pooledSubjects }).catch(() => {});
+    }, 800);
+    return () => clearTimeout(poolSyncTimerRef.current);
+  }, [pooledSubjects, activeTerm?.id]);
 
   // Delete modal
   const [deleteScope,     setDeleteScope]     = useState("single_section");
@@ -382,6 +443,16 @@ export default function ManagePanel({
     const newDurMins      = toMins(newEndTime) - toMins(newStartTime);
     const existingPending = pendingChanges.find(p => p.entryId === entry.id) ?? null;
 
+    // Puts the grid back exactly how it looked before this drop, for both a
+    // thrown error (the existing catch below) and a save that completes but
+    // genuinely fails (autoSaveChange returns false instead of throwing —
+    // without this, that case left the screen showing the moved block as if
+    // it had saved, when the database was never actually touched).
+    function revertDrop() {
+      setEntries(prev => prev.map(e => e.id === entry.id ? entry : e));
+      if (existingPending) addPendingChange(existingPending);
+    }
+
     // Optimistic update
     const updatedEntry = {
       ...entry,
@@ -440,7 +511,7 @@ export default function ManagePanel({
                 : e
             ));
             showRoomChangeToast(entry.venues?.name ?? "Previous room", freeVenue.name);
-            await autoSaveChange({
+            const ok = await autoSaveChange({
               entryId:       entry.id,
               originalEntry: entry,
               dayOfWeek:     newDayOfWeek,
@@ -449,6 +520,10 @@ export default function ManagePanel({
               venueId:       freeVenue.id,
               hasConflict:   false,
             });
+            if (!ok) {
+              revertDrop();
+              showPoolToast("Save failed. The move was not applied. Please try again.");
+            }
             return;
           }
           // No free venue found → fall through to the block below
@@ -459,17 +534,20 @@ export default function ManagePanel({
 
       if (conflicts.length === 0) {
         // "Free slot" (green) — nothing to review, save immediately.
-        await autoSaveChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime, hasConflict: false });
+        const ok = await autoSaveChange({ entryId: entry.id, originalEntry: entry, dayOfWeek: newDayOfWeek, startTime: newStartTime, endTime: newEndTime, hasConflict: false });
+        if (!ok) {
+          revertDrop();
+          showPoolToast("Save failed. The move was not applied. Please try again.");
+        }
       } else {
         // Blue/violet/cyan/red — blocked outright, no override. Snap back
         // to where it was dragged from and say why, instead of opening a
         // confirm dialog that let the admin force a real conflict in.
-        setEntries(prev => prev.map(e => e.id === entry.id ? entry : e));
+        revertDrop();
         showPoolToast(describeConflicts(conflicts));
       }
     } catch {
-      setEntries(prev => prev.map(e => e.id === entry.id ? entry : e));
-      if (existingPending) addPendingChange(existingPending);
+      revertDrop();
     }
   }
 
@@ -792,12 +870,21 @@ export default function ManagePanel({
       // "reopen" — this deletes a real, already-saved row, same server
       // effect as "unschedule". Auto-saved immediately like any other
       // unschedule (see below) rather than queued for a manual Save click.
-      await autoSaveChange({
+      const ok = await autoSaveChange({
         type:       "reopen",
         entryIds:   [entry.id],
         poolItemId: existingPoolItem.poolItemId,
         partId:     reopenedPart.partId,
       });
+      if (!ok) {
+        // Put it back exactly as it was — without this, a save that fails
+        // here (rather than throwing) left the subject showing as pulled
+        // into the pool on screen while the database still had its old,
+        // untouched row, with nothing tracking that mismatch.
+        setEntries(prev => [...prev, entry]);
+        setPooledSubjects(prev => prev.map(item => item.poolItemId === existingPoolItem.poolItemId ? existingPoolItem : item));
+        showPoolToast("Save failed. This subject was not unscheduled. Please try again.");
+      }
       return;
     }
 
@@ -826,7 +913,12 @@ export default function ManagePanel({
             }
           : item
       ));
-      await autoSaveChange({ type: "unschedule", entryIds: [entry.id], poolItemId: existingPoolItem.poolItemId });
+      const ok = await autoSaveChange({ type: "unschedule", entryIds: [entry.id], poolItemId: existingPoolItem.poolItemId });
+      if (!ok) {
+        setEntries(prev => [...prev, entry]);
+        setPooledSubjects(prev => prev.map(item => item.poolItemId === existingPoolItem.poolItemId ? existingPoolItem : item));
+        showPoolToast("Save failed. This subject was not unscheduled. Please try again.");
+      }
       return;
     }
 
@@ -870,7 +962,12 @@ export default function ManagePanel({
     // Unscheduling has nothing to review — unlike a drop onto the grid,
     // pulling a subject out is always unconditionally valid — so save it
     // immediately instead of queuing it for a manual Save click.
-    await autoSaveChange({ type: "unschedule", entryIds: [entry.id], poolItemId });
+    const ok = await autoSaveChange({ type: "unschedule", entryIds: [entry.id], poolItemId });
+    if (!ok) {
+      setEntries(prev => [...prev, entry]);
+      setPooledSubjects(prev => prev.filter(item => item.poolItemId !== poolItemId));
+      showPoolToast("Save failed. This subject was not unscheduled. Please try again.");
+    }
   }
 
   // Placing a pool part onto the grid — mirrors handleDrop, but the entry
@@ -999,7 +1096,7 @@ export default function ManagePanel({
             showRoomChangeToast(resolvedVenue?.name ?? "Previous room", freeVenue.name);
             // "Room auto-switch" (orange) — nothing left to review, save
             // immediately rather than queuing for a manual Save click.
-            await autoSaveChange({
+            const ok = await autoSaveChange({
               type:        "place",
               entryId:     syntheticId,
               poolItemId,
@@ -1013,6 +1110,10 @@ export default function ManagePanel({
               sessionType: part.session_type,
               hasConflict: false,
             }, poolItemId);
+            if (!ok) {
+              revertPoolPlace();
+              showPoolToast("Save failed. The subject was not placed. Please try again.");
+            }
             return;
           }
         } catch {
@@ -1022,7 +1123,7 @@ export default function ManagePanel({
 
       if (conflicts.length === 0) {
         // "Free slot" (green) — nothing to review, save immediately.
-        await autoSaveChange({
+        const ok = await autoSaveChange({
           type:        "place",
           entryId:     syntheticId,
           poolItemId,
@@ -1036,15 +1137,27 @@ export default function ManagePanel({
           sessionType: part.session_type,
           hasConflict: false,
         }, poolItemId);
+        if (!ok) {
+          revertPoolPlace();
+          showPoolToast("Save failed. The subject was not placed. Please try again.");
+        }
       } else {
         // Blue/violet/cyan/red — blocked outright, no override. Drop it
         // back into the pool and say why, instead of opening a confirm
         // dialog that let the admin force a real conflict in.
-        setEntries(prev => prev.filter(e => e.id !== syntheticId));
-        markPoolPartPlaced(poolItemId, syntheticId, false);
+        revertPoolPlace();
         showPoolToast(describeConflicts(conflicts));
       }
     } catch {
+      revertPoolPlace();
+    }
+
+    // Puts a placed-but-unsaved part back into the pool exactly as it was —
+    // shared by every failure path above (blocked, thrown error, and a save
+    // that completes but genuinely fails rather than throwing). Without the
+    // last case handled too, a failed save left the subject looking placed
+    // on screen while the database never got a row for it at all.
+    function revertPoolPlace() {
       setEntries(prev => prev.filter(e => e.id !== syntheticId));
       markPoolPartPlaced(poolItemId, syntheticId, false);
     }
@@ -1056,40 +1169,41 @@ export default function ManagePanel({
     setVenuePopover({ entry, rect, programCode });
   }
 
-  function handleVenueSelect(entry, venue) {
-    // Venue is always free here (busy rooms are disabled in the popover).
-    // Strip any stale room_overlap conflict from the pending change.
-    const existing = pendingChanges.find(p => p.entryId === entry.id);
-    const newConflicts = (existing?.conflicts ?? []).filter(c => c.type !== "room_overlap");
+  // Venue is always free here (busy rooms are disabled in the popover) —
+  // nothing left to review, so this saves immediately like every other
+  // "nothing left to review" outcome (green drop, orange auto-switch,
+  // teacher change), instead of queuing for a manual Save click.
+  async function handleVenueSelect(entry, venue) {
+    // Strip any stale room_overlap conflict carried over from an earlier
+    // unsaved change on this same entry — everything else about that
+    // change (day/time) is already reflected in `entry` itself, since any
+    // prior optimistic update already applied it there.
+    const existingPending = pendingChanges.find(p => p.entryId === entry.id) ?? null;
+    const newConflicts = (existingPending?.conflicts ?? []).filter(c => c.type !== "room_overlap");
     const hasConflict = newConflicts.length > 0;
 
-    // Optimistic update — also clear conflict_flag if no conflicts remain
     setEntries(prev => prev.map(e =>
       e.id === entry.id
         ? { ...e, venue_id: venue.id, venues: { id: venue.id, name: venue.name, venue_type: venue.venue_type }, conflict_flag: hasConflict }
         : e
     ));
-
-    // Merge into pending changes
-    setPendingChanges(prev => {
-      const ex = prev.find(p => p.entryId === entry.id);
-      if (ex) {
-        return prev.map(p =>
-          p.entryId === entry.id
-            ? { ...p, venueId: venue.id, conflicts: newConflicts, hasConflict }
-            : p
-        );
-      }
-      return [...prev, {
-        entryId:       entry.id,
-        originalEntry: entry,
-        dayOfWeek:     entry.day_of_week,
-        startTime:     entry.start_time,
-        endTime:       entry.end_time,
-        venueId:       venue.id,
-      }];
-    });
     setVenuePopover(null);
+
+    const ok = await autoSaveChange({
+      entryId:       entry.id,
+      originalEntry: entry,
+      dayOfWeek:     entry.day_of_week,
+      startTime:     entry.start_time,
+      endTime:       entry.end_time,
+      venueId:       venue.id,
+      hasConflict,
+      conflicts:     newConflicts,
+    });
+    if (!ok) {
+      setEntries(prev => prev.map(e => e.id === entry.id ? entry : e));
+      if (existingPending) addPendingChange(existingPending);
+      showPoolToast("Save failed. The room change was not applied. Please try again.");
+    }
   }
 
   // ── Save / Discard ──────────────────────────────────────────────────────────
