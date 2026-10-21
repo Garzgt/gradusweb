@@ -57,7 +57,6 @@ export default function ScheduleBlock({
   isPending,
   isLocked,
   onVenueEdit,
-  onTeacherEdit,
 }) {
   const color       = colorForSubject(entry.subjects);
   const hasConflict = entry.conflict_flag;
@@ -69,14 +68,6 @@ export default function ScheduleBlock({
     if (!onVenueEdit) return;
     const rect = e.currentTarget.getBoundingClientRect();
     onVenueEdit(entry, rect);
-  }
-
-  function handleTeacherEditClick(e) {
-    e.stopPropagation();
-    e.preventDefault();
-    if (!onTeacherEdit) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    onTeacherEdit(entry, rect);
   }
 
   return (
@@ -124,22 +115,6 @@ export default function ScheduleBlock({
           className={styles.blockVenueEditBtn}
           onClick={handleVenueEditClick}
           title="Change venue"
-          tabIndex={-1}
-          type="button"
-        >
-          <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-          </svg>
-        </button>
-      )}
-
-      {/* Teacher edit pencil – only on unlocked blocks (OJT included, unlike venue) */}
-      {!isLocked && onTeacherEdit && (
-        <button
-          className={styles.blockTeacherEditBtn}
-          onClick={handleTeacherEditClick}
-          title="Change teacher"
           tabIndex={-1}
           type="button"
         >

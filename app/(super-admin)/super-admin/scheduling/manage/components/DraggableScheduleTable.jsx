@@ -87,7 +87,7 @@ function DropCell({ id, baseClass, extraClass, style, onClickDrop, onCellEnter, 
 }
 
 // ── DraggableBlock ────────────────────────────────────────────────────────────
-function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isLocked, isClickSelected, onVenueEdit, onTeacherEdit, onClickMove }) {
+function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isLocked, isClickSelected, onVenueEdit, onClickMove }) {
   const { setNodeRef, attributes, listeners } = useDraggable({
     id:       entry.id,
     disabled: isLocked,
@@ -126,7 +126,6 @@ function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isL
         isPending={isPending}
         isLocked={isLocked}
         onVenueEdit={onVenueEdit}
-        onTeacherEdit={onTeacherEdit}
       />
     </div>
   );
@@ -166,8 +165,7 @@ export default function DraggableScheduleTable({
   pendingChanges,
   onDrop,
   onVenueEdit,
-  onTeacherEdit,
-  availabilityMap,   // { slots: { "day-startRow": { status, currentVenueFree } }, breakCells: ["day-startRow", ...] } | null
+  availabilityMap,   // { slots: { "day-startRow": { status, currentVenueFree } }, preciseFacts: { "day-startRow": { teacherBlocked, sectionBusy } } } | null
   onDragStarted,     // (entry) => void
   onDragEnded,       // () => void
   pooledSubjects,    // [{ poolItemId, subject, pattern, parts: [...] }]
@@ -264,58 +262,94 @@ export default function DraggableScheduleTable({
     if (!activeEntry || !availabilityMap) return map;
     const durMins = activeEntry.duration_minutes ?? 30;
     const rowSpan = Math.max(1, Math.round(durMins / 30));
-    const breakCellSet = new Set(availabilityMap.breakCells ?? []);
+    const preciseFacts = availabilityMap.preciseFacts ?? {};
+
+    // Does this exact row's own duration-independent teacher/section facts
+    // genuinely support painting a candidate's conflict status here? Room
+    // availability isn't checked per-row — it's inherently about whether a
+    // room stays free for the WHOLE dragged duration, not any one 30-min
+    // slice, so there's no meaningful per-row answer for it. The room part
+    // of each candidate's own conclusion is simply trusted; only the
+    // teacher/section part has to be true for this specific row.
+    function rowSupportsStatus(cellKey, status) {
+      const facts = preciseFacts[cellKey];
+      if (!facts) return false;
+      switch (status) {
+        case "conflict-teacher-roomok":
+        case "conflict-teacher-unavail-roomok":
+        case "conflict-blocked":                 return facts.teacherBlocked;
+        case "conflict-room":                    return !facts.teacherBlocked;
+        case "conflict-section":                 return facts.sectionBusy;
+        default:                                 return true; // unknown conflict type — don't suppress
+      }
+    }
 
     // A single physical cell can be covered by several different candidate
     // start rows for the dragged block (a 3h block starting at 11:00 and
     // one starting at 12:30 both touch 12:30-1:00), each already carrying
     // its own resolved status from getEntryAvailabilityMap. This picks
-    // which one to actually paint. Every "conflict-*" used to tie at the
-    // same score, so whichever happened to be the first candidate in
-    // iteration order won — not necessarily the break one, even on a slot
-    // that genuinely is a break. Giving break its own tier (still below the
-    // two non-conflict outcomes, which are genuinely better placements)
-    // makes this match the same "break wins" priority already set per-slot
-    // in getEntryAvailabilityMap, instead of only applying there.
+    // which one to actually paint — the "is there any hope for this cell"
+    // order: available and venue-conflict (auto-fixable) on top, since
+    // those are genuinely achievable outcomes — a cell is green if ANY
+    // candidate covering it is fully free. Red (hard-blocked or section
+    // conflict) sits at the very bottom, shown only when nothing better is
+    // achievable anywhere for that cell. This is the final, settled order
+    // after trying red at several higher positions earlier — putting any
+    // conflict above green/orange buried real opportunities behind
+    // unrelated problems from a different candidate touching the same
+    // cell, which made the guide less useful, not more. Hover and the
+    // per-slot server cascade are a separate ranking (see computeRowStatus
+    // in manageActions.js) — this only decides which of several DIFFERENT
+    // candidates' results wins for one shared cell here.
     function statusScore(s) {
-      if (s === "available")             return 4;
-      if (s === "venue-conflict")        return 3;
-      if (s === "conflict-teacher-break") return 2;
-      if (s === "conflict" || s?.startsWith("conflict-")) return 1;
+      if (s === "available")             return 6;
+      if (s === "venue-conflict")        return 5;
+      if (s === "conflict-teacher-roomok" || s === "conflict-teacher-unavail-roomok") return 3;
+      if (s === "conflict-room")          return 2;
+      // conflict-room was checked above before this generic catch-all —
+      // it also starts with "conflict-" and would otherwise match here
+      // first, landing on the wrong score.
+      if (s === "conflict" || s?.startsWith("conflict-")) return 1; // conflict-blocked, conflict-section — worst
       return 0; // overflow / unknown
     }
 
     for (const [key, info] of Object.entries(availabilityMap.slots)) {
-      if (info.status === "overflow") continue;
+      // "overflow" (the block wouldn't fit before day end starting here) used
+      // to be skipped entirely here, which left these rows with no candidate
+      // ever claiming them — blank, not red — whenever no other, differently-
+      // starting candidate's span happened to reach them. It's let through
+      // now, painted purple (the same "teacher-roomok" visual as a teacher
+      // conflict with a free room — see the matching bgStatus === "overflow"
+      // case in the render loop below) even though statusScore still ranks
+      // it at the very bottom, since nothing can actually fix it.
       const [dayStr, rowStr] = key.split("-");
       const day      = Number(dayStr);
       const startRow = Number(rowStr);
       for (let r = startRow; r < startRow + rowSpan && r <= lastRow; r++) {
-        // A candidate's OWN verdict can be "break" just because its full
-        // span touches the break somewhere — don't let that smear "break"
-        // across its whole footprint. Only paint break on a row that's
-        // genuinely inside the real break window; other rows fall back to
+        // A candidate's OWN verdict can be a conflict type just because its
+        // full span touches that problem somewhere — don't let any conflict
+        // color smear across its whole footprint. Only paint a conflict on
+        // a row whose own teacher/section facts genuinely support it (room
+        // availability is trusted from the candidate itself — see
+        // rowSupportsStatus above for why); other rows fall back to
         // whatever other candidate (if any) actually covers them.
-        if (info.status === "conflict-teacher-break" && !breakCellSet.has(`${day}-${r}`)) continue;
+        // Non-conflict statuses (available, venue-conflict) aren't
+        // duration-sensitive the same way, so they're untouched by this
+        // check. The candidate's OWN starting row is exempt from this
+        // filter entirely — that row is literally "what happens if I start
+        // here", same question hover answers with no filtering at all, so
+        // it must always show this candidate's real verdict. Without this
+        // exemption, a conflict that happens later in the block's duration
+        // (not right at its own start) could get filtered off its own
+        // anchor row too, leaving that row with no color painted by
+        // anything — the blank/uncolored cells this is fixing.
+        const cellKey = `${day}-${r}`;
+        if (r !== startRow && info.status.startsWith("conflict-") && !rowSupportsStatus(cellKey, info.status)) continue;
         const cellId   = `cell-${day}-${r}`;
         const existing = map.get(cellId);
         if (!existing || statusScore(info.status) > statusScore(existing.status)) {
           map.set(cellId, info);
         }
-      }
-    }
-
-    // Belt and suspenders: a row genuinely inside the break might not get
-    // claimed by any candidate above (e.g. a candidate whose teacher is
-    // ALSO double-booked there has its break check skipped entirely
-    // upstream — see getEntryAvailabilityMap). The break is still a plain
-    // fact about the teacher at that exact time regardless of placement, so
-    // make sure it always shows unless something strictly better covers it.
-    for (const cellKey of breakCellSet) {
-      const cellId   = `cell-${cellKey}`;
-      const existing = map.get(cellId);
-      if (!existing || statusScore("conflict-teacher-break") > statusScore(existing.status)) {
-        map.set(cellId, { status: "conflict-teacher-break", currentVenueFree: existing?.currentVenueFree ?? true });
       }
     }
 
@@ -346,8 +380,13 @@ export default function DraggableScheduleTable({
     const newStart = rowToTime(overRow);
     const newEnd   = addMinsToTime(newStart, durMins);
 
-    if (toMins(newEnd) > toMins(dayEndTime)) return map;
-
+    // Used to bail out here entirely when the block wouldn't fit before day
+    // end — which left the row un-hovered as far as the render loop below
+    // was concerned (isHovered = dz !== undefined), so none of the other
+    // hover feedback (tooltip, cell color, time-ruler glow) showed either,
+    // even though they all already have correct handling for this exact
+    // case. Letting it through here is what makes that reachable — see the
+    // matching comment on tooltipInfo below.
     let state = "valid";
     for (const e of entries) {
       if (e.id === activeEntry.id) continue;
@@ -361,7 +400,7 @@ export default function DraggableScheduleTable({
       map.set(`cell-${overDay}-${r}`, state);
     }
     return map;
-  }, [activeEntry, effectiveOverId, entries, dayEndTime]);
+  }, [activeEntry, effectiveOverId, entries]);
 
   // ── Rows the Time column (left ruler) should glow while dragging ─────────
   // Same row-span math as dropZoneMap above, but keyed by row only (not day)
@@ -390,9 +429,6 @@ export default function DraggableScheduleTable({
 
     const durMins  = activeEntry.duration_minutes ?? 30;
     const rowSpan  = Math.max(1, Math.round(durMins / 30));
-    const newStart = rowToTime(overRow);
-    const newEnd   = addMinsToTime(newStart, durMins);
-    if (toMins(newEnd) > toMins(dayEndTime)) return set;
 
     for (let r = overRow; r < overRow + rowSpan; r++) set.add(r);
     return set;
@@ -408,7 +444,11 @@ export default function DraggableScheduleTable({
     const durMins  = activeEntry.duration_minutes ?? 30;
     const start    = rowToTime(overRow);
     const end      = addMinsToTime(start, durMins);
-    if (toMins(end) > toMins(dayEndTime)) return null;
+    // Used to bail out to null here when the block wouldn't fit before day
+    // end, which meant the "overflow" branch a few lines below — already
+    // written, already correct, already styled as blocked/red — could
+    // never actually run. Removed so it's reachable; see dropZoneMap's
+    // matching comment for the same fix applied to the cell color.
 
     const slotInfo         = availabilityMap?.slots?.[`${overDay}-${overRow}`] ?? null;
     const status           = slotInfo?.status ?? "available";
@@ -417,10 +457,6 @@ export default function DraggableScheduleTable({
     const timeRange        = `${fmt12(start)} – ${fmt12(end)}`;
 
     // Each variant returns: { state, icon, iconClass, bgClass, main, sub }
-    if (status === "conflict-teacher-break") {
-      return { state: "break",    icon: "☕", iconClass: styles.dragTooltipIconBreak, bgClass: styles.dragTooltipBreak,
-               main: "Teacher is on break at this time", sub: timeRange };
-    }
     if (status === "conflict-teacher-roomok") {
       return { state: "teacher-roomok", icon: "⚠", iconClass: styles.dragTooltipIconTeacherRoomOk, bgClass: styles.dragTooltipTeacherRoomOk,
                main: "Teacher has a class here — but a room is free", sub: timeRange };
@@ -473,29 +509,26 @@ export default function DraggableScheduleTable({
     const slotStatus = availabilityMap?.slots?.[`${overDay}-${overRow}`]?.status ?? "available";
     if (slotStatus === "overflow") return null;
 
-    const isBreak          = slotStatus === "conflict-teacher-break";
     const isTeacherRoomOk  = slotStatus === "conflict-teacher-roomok" || slotStatus === "conflict-teacher-unavail-roomok";
     const isRoomUnavail    = slotStatus === "conflict-room";
-    const isHardBlock      = !isBreak && !isTeacherRoomOk && !isRoomUnavail &&
+    const isHardBlock      = !isTeacherRoomOk && !isRoomUnavail &&
       (slotStatus === "conflict" || slotStatus.startsWith("conflict-"));
     const isRoomSwitch     = slotStatus === "venue-conflict";
 
     return {
       gridRow:      `${overRow} / span ${rowSpan}`,
       gridColumn:   overDay + 1,
-      color:        isBreak         ? "rgba(75,85,99,0.52)"
-                  : isTeacherRoomOk ? "rgba(139,92,246,0.52)"
+      color:        isTeacherRoomOk ? "rgba(139,92,246,0.52)"
                   : isRoomUnavail   ? "rgba(8,145,178,0.52)"
                   : isHardBlock     ? "rgba(220,38,38,0.52)"
                   : isRoomSwitch    ? "rgba(217,119,6,0.55)"
                   : colorForSubject(activeEntry.subjects).bg,
-      borderColor:  isBreak         ? "#4b5563"
-                  : isTeacherRoomOk ? "#8b5cf6"
+      borderColor:  isTeacherRoomOk ? "#8b5cf6"
                   : isRoomUnavail   ? "#0891b2"
                   : isHardBlock     ? "#dc2626"
                   : isRoomSwitch    ? "#d97706"
                   : "rgba(0,0,0,0.30)",
-      borderStyle:  (isBreak || isTeacherRoomOk || isRoomUnavail || isHardBlock || isRoomSwitch) ? "solid" : "dashed",
+      borderStyle:  (isTeacherRoomOk || isRoomUnavail || isHardBlock || isRoomSwitch) ? "solid" : "dashed",
     };
   }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime]);
 
@@ -691,28 +724,31 @@ export default function DraggableScheduleTable({
                 // For the hover span, use the START ROW's server status for every cell in the span.
                 // This prevents sub-rows showing red when the valid start row is venue-conflict (orange).
                 const hoverServerStatus = overStartInfo?.status ?? "available";
-                const hoverIsBreak         = hoverServerStatus === "conflict-teacher-break";
+                // "overflow" — the dragged block wouldn't fit before day end starting here —
+                // gets the purple "teacher-roomok" look in the static guide (bgStatus below),
+                // but once actually hovered it's a real hard stop (the drop will be rejected),
+                // so the hover-specific color still reads as red like other true conflicts.
+                const hoverIsOverflow      = hoverServerStatus === "overflow";
                 const hoverIsTeacherRoomOk = hoverServerStatus === "conflict-teacher-roomok" || hoverServerStatus === "conflict-teacher-unavail-roomok";
                 const hoverIsRoomUnavail   = hoverServerStatus === "conflict-room";
-                const hoverHardBlocked     = !hoverIsBreak && !hoverIsTeacherRoomOk && !hoverIsRoomUnavail &&
+                const hoverHardBlocked     = !hoverIsTeacherRoomOk && !hoverIsRoomUnavail && !hoverIsOverflow &&
                   (hoverServerStatus === "conflict" || hoverServerStatus?.startsWith("conflict-"));
 
                 let activeClass;
                 if (isHovered) {
-                  if (hoverIsBreak)                                activeClass = styles.dropZoneBreak;
-                  else if (hoverIsTeacherRoomOk)                   activeClass = styles.dropZoneTeacherRoomOk;
-                  else if (hoverIsRoomUnavail)                     activeClass = styles.dropZoneRoomUnavailable;
-                  else if (dz === "conflict" || hoverHardBlocked)  activeClass = styles.dropZoneConflict;
-                  else if (hoverServerStatus === "venue-conflict") activeClass = styles.dropZoneWarn;
-                  else                                             activeClass = styles.dropZoneValid;
+                  if (hoverIsTeacherRoomOk)                                            activeClass = styles.dropZoneTeacherRoomOk;
+                  else if (hoverIsRoomUnavail)                                         activeClass = styles.dropZoneRoomUnavailable;
+                  else if (dz === "conflict" || hoverHardBlocked || hoverIsOverflow)   activeClass = styles.dropZoneConflict;
+                  else if (hoverServerStatus === "venue-conflict")                     activeClass = styles.dropZoneWarn;
+                  else                                                                 activeClass = styles.dropZoneValid;
                 } else {
                   if (bgStatus === "available")                                          activeClass = styles.bgAvailFree;
                   else if (bgStatus === "venue-conflict")                                activeClass = styles.bgAvailVenueConflict;
-                  else if (bgStatus === "conflict-teacher-break")                        activeClass = styles.bgAvailBreak;
-                  else if (bgStatus === "conflict-teacher-roomok" || bgStatus === "conflict-teacher-unavail-roomok")
+                  else if (bgStatus === "conflict-teacher-roomok" || bgStatus === "conflict-teacher-unavail-roomok" || bgStatus === "overflow")
                                                                                           activeClass = styles.bgAvailTeacherRoomOk;
                   else if (bgStatus === "conflict-room")                                 activeClass = styles.bgAvailRoomUnavailable;
-                  else if (bgStatus === "conflict" || bgStatus?.startsWith("conflict-")) activeClass = styles.bgAvailConflict;
+                  else if (bgStatus === "conflict" || bgStatus?.startsWith("conflict-"))
+                                                                                          activeClass = styles.bgAvailConflict;
                   else                                                                   activeClass = null;
                 }
 
@@ -771,7 +807,6 @@ export default function DraggableScheduleTable({
                 isPending={isPending}
                 isClickSelected={isClickSelected}
                 onVenueEdit={onVenueEdit}
-                onTeacherEdit={onTeacherEdit}
                 onClickMove={startClickMove}
               />
             );
@@ -871,14 +906,6 @@ export default function DraggableScheduleTable({
               <div className={styles.dragLegendItemBody}>
                 <span className={styles.dragLegendItemLabel}>Room auto-switch</span>
                 <span className={styles.dragLegendItemSub}>Room busy — a free room is assigned</span>
-              </div>
-            </div>
-
-            <div className={styles.dragLegendItem}>
-              <span className={styles.dragLegendSwatch} style={{ background: "rgba(75,85,99,0.55)", border: "2px solid #4b5563" }} />
-              <div className={styles.dragLegendItemBody}>
-                <span className={styles.dragLegendItemLabel}>On break</span>
-                <span className={styles.dragLegendItemSub}>Teacher is on a break at this time</span>
               </div>
             </div>
 

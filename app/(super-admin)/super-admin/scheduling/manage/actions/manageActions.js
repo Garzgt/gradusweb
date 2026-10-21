@@ -3,7 +3,6 @@ import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 import {
   isTeacherAvailableOnDay,
   getTeacherAvailabilityWindow,
-  getOverlappingTeacherBreak,
 } from "../../../../../../lib/scheduling/restrictions.js";
 import { checkTeacherEligibility } from "../../../../../../lib/scheduling/loadBalancer.js";
 import { findFreeSlots } from "../../../../../../lib/scheduling/timeSlotUtils.js";
@@ -23,10 +22,10 @@ function timeOverlap(s1, e1, s2, e2) {
 // own end time (often 17:30), which would re-block exactly the extended
 // hours the admin-configurable day-end-time feature (lib/schedulingHours.js)
 // was built to unlock. So in Manage — and only in Manage — the window's END
-// bound is ignored; the START bound still applies (and breaks are still
-// checked separately via getOverlappingTeacherBreak). The generator's own
-// isWithinTeacherAvailability (lib/scheduling/restrictions.js) is untouched
-// and still enforces both bounds for auto-generation.
+// bound is ignored; the START bound still applies. Breaks are no longer
+// checked in Manage's schedule grid at all (removed on request — the
+// generator's own isWithinTeacherAvailability, lib/scheduling/restrictions.js,
+// is untouched and still enforces both bounds plus breaks for auto-generation).
 function isAfterTeacherWindowStart(teacherId, day, startTime, availability) {
   const window = getTeacherAvailabilityWindow(teacherId, day, availability);
   if (!window) return true; // dayOpen already gates this before it's called
@@ -555,42 +554,33 @@ async function computeConflictsForCandidate({
     }
   }
 
-  // Teacher availability + break check. Max teaching days is deliberately
-  // NOT checked here — manual placement in Manage is allowed to exceed a
+  // Teacher availability check. Max teaching days is deliberately NOT
+  // checked here — manual placement in Manage is allowed to exceed a
   // teacher's configured cap; only the auto-generator enforces that limit
   // (lib/scheduling/engine.js's runMaxTeachingDaysRescue tier and the
   // checkTeacherMaxDaysViolations ground-truth check), which this page does
   // not touch. The window's END bound is also ignored here — see
-  // isAfterTeacherWindowStart's comment — only the START bound and breaks
-  // still apply.
+  // isAfterTeacherWindowStart's comment — only the START bound still
+  // applies. Breaks are no longer checked here either (removed on request).
   if (teacherId) {
     const { data: teacherAvailData, error: availErr } = await supabaseAdmin
       .from("teacher_availability")
-      .select("teacher_id, day_of_week, start_time, end_time, teacher_availability_breaks(start_time, end_time)")
+      .select("teacher_id, day_of_week, start_time, end_time")
       .eq("teacher_id", teacherId)
       .eq("term_id", termId);
     if (availErr) throw availErr;
 
-    const availSlots = (teacherAvailData ?? []).map(r => ({ ...r, breaks: r.teacher_availability_breaks ?? [] }));
+    const availSlots = teacherAvailData ?? [];
 
     // Shared with the generation engine via lib/scheduling/restrictions.js
     // so this never drifts out of sync with what the auto-generator itself
     // enforces.
     if (availSlots.length > 0) {
       const dayOpen = isTeacherAvailableOnDay(teacherId, newDayOfWeek, availSlots);
-      const overlappingBreak = dayOpen
-        ? getOverlappingTeacherBreak(teacherId, newDayOfWeek, newStartTime, newEndTime, availSlots)
-        : null;
-      const withinWindow = dayOpen && !overlappingBreak &&
+      const withinWindow = dayOpen &&
         isAfterTeacherWindowStart(teacherId, newDayOfWeek, newStartTime, availSlots);
 
-      if (overlappingBreak) {
-        conflicts.push({
-          type:        "teacher_break",
-          severity:    1,
-          description: "Class time overlaps the teacher's break period",
-        });
-      } else if (!dayOpen || !withinWindow) {
+      if (!dayOpen || !withinWindow) {
         conflicts.push({
           type:        "teacher_unavailable",
           severity:    1,
@@ -786,22 +776,29 @@ export async function batchSaveEntryMoves({ termId, moves }) {
 }
 
 // ── Pre-drag availability map ─────────────────────────────────────────────────
-// Returns { slots, breakCells }.
+// Returns { slots, preciseFacts }.
 // slots: { "day-startRow": { status, currentVenueFree } } for all 6 days ×
 // however many 30-min rows currently fit between 07:00 and the admin-
 // configurable day end time (see lib/schedulingHours.js) — no longer a
-// fixed 126 (6 × 21) now that the grid can be extended past 17:30.
+// fixed 126 (6 × 21) now that the grid can be extended past 17:30. Each
+// entry reflects the FULL duration of whatever's actually being dragged.
 // status: "available" | "venue-conflict" | "conflict-room" | "conflict-section" |
-//         "conflict-teacher-break" | "conflict-teacher-roomok" |
-//         "conflict-teacher-unavail-roomok" | "conflict-blocked" | "overflow"
+//         "conflict-teacher-roomok" | "conflict-teacher-unavail-roomok" |
+//         "conflict-blocked" | "overflow"
 // Teacher-side and room-side blocks are reported separately wherever
 // possible (see the status cascade below) rather than collapsing into one
 // generic conflict — "conflict-blocked" is reserved for when NEITHER the
 // teacher nor a room works.
-// breakCells: ["day-startRow", ...] — every exact 30-min row genuinely
-// inside the teacher's configured break, independent of whatever's being
-// dragged (see the comment on breakCells below for why this is separate
-// from the per-slot status above).
+// preciseFacts: { "day-startRow": { teacherBlocked,
+// sectionBusy } } — each computed against a fixed 30-minute window instead
+// of the dragged duration, so these are the duration-independent ground
+// truth for exactly that one row. Room availability is deliberately NOT
+// included here — it's inherently about whether a room stays free for the
+// whole dragged duration, not any single row, so there's no meaningful
+// "is this one row's room available" fact independent of which candidate
+// is being considered (see computeRowStatus's own comment for the full
+// reasoning, and bgAvailMap in DraggableScheduleTable.jsx for how this
+// gets used).
 // (max teaching days is intentionally not checked here — see the note above
 // the teacher-availability block below)
 export async function getEntryAvailabilityMap({
@@ -846,7 +843,7 @@ export async function getEntryAvailabilityMap({
     teacherId
       ? supabaseAdmin
           .from("teacher_availability")
-          .select("teacher_id, day_of_week, start_time, end_time, teacher_availability_breaks(start_time, end_time)")
+          .select("teacher_id, day_of_week, start_time, end_time")
           .eq("teacher_id", teacherId)
           .eq("term_id", termId)
       : { data: [] },
@@ -889,126 +886,134 @@ export async function getEntryAvailabilityMap({
 
   // Teacher constraints. Max teaching days is deliberately not checked here
   // — see the matching note in computeConflictsForCandidate above.
-  const availSlots = (teacherAvailRes.data ?? []).map(r => ({ ...r, breaks: r.teacher_availability_breaks ?? [] }));
+  const availSlots = teacherAvailRes.data ?? [];
   const hasAvail    = availSlots.length > 0;
 
-  const slots      = {};
-  // Separate from the duration-dependent teacherOnBreak check below, which
-  // is tied to whatever's being dragged — a 3h block touching a 1h break
-  // anywhere in its span gets its WHOLE span flagged "break" there, and the
-  // client paints that whole span, which spreads the break color across a
-  // much wider range than the break itself. breakCells instead asks, for
-  // every exact 30-min row independent of block size, "is the teacher's
-  // real configured break happening right here" — the client uses this to
-  // keep the background break color pinned to the real window (see
+  // The whole cascade — competing-entry checks, teacher availability, room
+  // availability, and the status priority — lives in one place so it can be
+  // run twice: once at whatever duration is actually being dragged (for
+  // slots, below) and once at a fixed 30 minutes per row (for preciseFacts,
+  // below). Without the second pass, a long block that merely TOUCHES a
+  // short conflict somewhere in its span gets its WHOLE span's worth of
+  // candidates flagged with that one conflict type, and the client then
+  // paints that conflict color across the block's entire footprint — e.g. a
+  // 30-min double-booking partway through a 3h candidate shows that single
+  // reason for all 3 hours, not just the real overlapping half hour.
+  // preciseFacts is the duration-independent
+  // "what's actually true about exactly this 30-minute row" ground truth
+  // the client uses to keep every conflict color pinned to its real window
+  // (see bgAvailMap in DraggableScheduleTable.jsx).
+  function computeRowStatus(day, startMins, windowDurMins) {
+    const startTime = minsToTimeStr(startMins);
+    const endMins   = startMins + windowDurMins;
+    if (endMins > MAX_MINS) return { status: "overflow", currentVenueFree: false };
+    const endTime = minsToTimeStr(endMins);
+
+    let teacherBusy = false;
+    let sectionBusy = false;
+    let venueBusy   = false;
+
+    for (const e of competing) {
+      if (e.day_of_week !== day) continue;
+      if (!timeOverlap(startTime, endTime, e.start_time, e.end_time)) continue;
+      if (teacherId && e.teacher_id === teacherId) teacherBusy = true;
+      if (sectionId && e.section_id === sectionId) sectionBusy = true;
+      if (venueId   && e.venue_id   === venueId)   venueBusy   = true;
+    }
+
+    // Teacher availability check — shared with the generation engine via
+    // lib/scheduling/restrictions.js (see the matching check in
+    // computeConflictsForCandidate above), so this can't drift out of sync
+    // with what the auto-generator itself enforces. The window's END bound
+    // is ignored in Manage (see isAfterTeacherWindowStart) — only the
+    // START bound marks a slot unavailable here. Breaks are not checked at
+    // all in Manage (removed on request).
+    let teacherUnavail = false;
+    if (teacherId && hasAvail && !teacherBusy) {
+      const dayOpen = isTeacherAvailableOnDay(teacherId, day, availSlots);
+      if (!dayOpen) {
+        teacherUnavail = true; // teacher has no availability on this day
+      } else if (!isAfterTeacherWindowStart(teacherId, day, startTime, availSlots)) {
+        teacherUnavail = true;
+      }
+    }
+
+    // Room availability, computed independently of teacher status (unlike
+    // before, where a teacher-side block short-circuited before a room was
+    // ever checked) — so the status cascade below can tell "teacher's
+    // blocked but a room exists" apart from "room's unavailable but the
+    // teacher's free" apart from "neither works", instead of collapsing
+    // all three into one generic conflict. A pool part with no venue yet
+    // (every claimed-but-unplaced part — see getDefaultPartsForSubject —
+    // starts venueId: null, since day/time isn't known until the admin
+    // picks a cell) never sets venueBusy above (that check is keyed to a
+    // *specific* venueId), so it's handled by the venueId ? ... : ...
+    // branch below — without this, the guide would show every slot as
+    // green regardless of whether a room actually exists to auto-assign
+    // at placement time — exactly the "I dropped on green but got TBA"
+    // bug this guards against.
+    const canSwitchRoom  = hasAlternateVenue(day, startTime, endTime);
+    const roomAvailable  = isOjt || (venueId ? (!venueBusy || canSwitchRoom) : canSwitchRoom);
+    const teacherBlocked = teacherBusy || teacherUnavail;
+
+    // Priority order for this one candidate's single reported status,
+    // final/settled version: section conflict is checked FIRST — it's the
+    // one reason that has nothing to do with the teacher at all (the
+    // section/students already have a different class then), so no teacher
+    // swap ever fixes it, unlike every other status below. Then neither-
+    // teacher-nor-room, then teacher-blocked-room-ok, then no-room-teacher-
+    // free, then room-switch, with available last. checkDropConflicts/
+    // checkNewEntryConflicts (the actual drop-time check, not this preview)
+    // are untouched and still catch every real conflict regardless of this
+    // ordering.
+    let status;
+    if (sectionBusy) {
+      status = "conflict-section";
+    } else if (teacherBlocked && !roomAvailable) {
+      status = "conflict-blocked";
+    } else if (teacherBlocked && roomAvailable) {
+      status = teacherBusy ? "conflict-teacher-roomok" : "conflict-teacher-unavail-roomok";
+    } else if (!roomAvailable) {
+      status = "conflict-room";
+    } else if (venueBusy && !isOjt) {
+      status = "venue-conflict";
+    } else {
+      status = "available";
+    }
+    return { status, currentVenueFree: !venueBusy, teacherBlocked, sectionBusy };
+  }
+
+  const slots        = {};
+  // Granular, duration-independent per-row facts — teacherBlocked/
+  // sectionBusy are genuine point-in-time truths (checked against a fixed
+  // 30-min window), unlike room availability, which is inherently about
+  // whether a room stays free for the WHOLE length of whatever's being
+  // dragged, not any single 30-min slice. There is no meaningful "is this
+  // one row red/cyan" question for a room-driven conflict independent of
+  // which candidate (which start position) is being considered, so only
+  // the teacher/section side gets this precision — the client trusts each
+  // candidate's own room conclusion, but only lets it paint a row where
+  // that row's own teacher/section facts genuinely support it (see
   // bgAvailMap in DraggableScheduleTable.jsx).
-  const breakCells = new Set();
+  const preciseFacts = {};
 
   for (let day = 1; day <= 6; day++) {
     for (let startRow = GRID_ROW_START; startRow <= lastRow; startRow++) {
       const startMins = 7 * 60 + (startRow - GRID_ROW_START) * 30;
-      const startTime = minsToTimeStr(startMins);
+      const cellKey    = `${day}-${startRow}`;
+      slots[cellKey] = computeRowStatus(day, startMins, durMins);
 
-      if (teacherId && hasAvail) {
-        const rowEndMins = startMins + 30;
-        if (rowEndMins <= MAX_MINS && getOverlappingTeacherBreak(teacherId, day, startTime, minsToTimeStr(rowEndMins), availSlots)) {
-          breakCells.add(`${day}-${startRow}`);
-        }
+      const precise = computeRowStatus(day, startMins, 30);
+      if (precise.status !== "overflow") {
+        preciseFacts[cellKey] = {
+          teacherBlocked: precise.teacherBlocked,
+          sectionBusy:    precise.sectionBusy,
+        };
       }
-
-      const endMins = startMins + durMins;
-
-      if (endMins > MAX_MINS) {
-        slots[`${day}-${startRow}`] = { status: "overflow", currentVenueFree: false };
-        continue;
-      }
-
-      const endTime = minsToTimeStr(endMins);
-
-      let teacherBusy = false;
-      let sectionBusy = false;
-      let venueBusy   = false;
-
-      for (const e of competing) {
-        if (e.day_of_week !== day) continue;
-        if (!timeOverlap(startTime, endTime, e.start_time, e.end_time)) continue;
-        if (teacherId && e.teacher_id === teacherId) teacherBusy = true;
-        if (sectionId && e.section_id === sectionId) sectionBusy = true;
-        if (venueId   && e.venue_id   === venueId)   venueBusy   = true;
-      }
-
-      // Teacher availability + break check — shared with the generation
-      // engine via lib/scheduling/restrictions.js (see the matching check
-      // in computeConflictsForCandidate above), so this can't drift out of
-      // sync with what the auto-generator itself enforces. The window's END
-      // bound is ignored in Manage (see isAfterTeacherWindowStart) — only
-      // the START bound and breaks still mark a slot unavailable here.
-      let teacherUnavail = false;
-      let teacherOnBreak = false;
-      if (teacherId && hasAvail && !teacherBusy) {
-        const dayOpen = isTeacherAvailableOnDay(teacherId, day, availSlots);
-        if (!dayOpen) {
-          teacherUnavail = true; // teacher has no availability on this day
-        } else {
-          const overlappingBreak = getOverlappingTeacherBreak(teacherId, day, startTime, endTime, availSlots);
-          if (overlappingBreak) {
-            teacherOnBreak = true;
-          } else if (!isAfterTeacherWindowStart(teacherId, day, startTime, availSlots)) {
-            teacherUnavail = true;
-          }
-        }
-      }
-
-      // Room availability, computed independently of teacher status (unlike
-      // before, where a teacher-side block short-circuited before a room was
-      // ever checked) — so the status cascade below can tell "teacher's
-      // blocked but a room exists" apart from "room's unavailable but the
-      // teacher's free" apart from "neither works", instead of collapsing
-      // all three into one generic conflict. A pool part with no venue yet
-      // (every claimed-but-unplaced part — see getDefaultPartsForSubject —
-      // starts venueId: null, since day/time isn't known until the admin
-      // picks a cell) never sets venueBusy above (that check is keyed to a
-      // *specific* venueId), so it's handled by the venueId ? ... : ...
-      // branch below — without this, the guide would show every slot as
-      // green regardless of whether a room actually exists to auto-assign
-      // at placement time — exactly the "I dropped on green but got TBA"
-      // bug this guards against.
-      const canSwitchRoom  = hasAlternateVenue(day, startTime, endTime);
-      const roomAvailable  = isOjt || (venueId ? (!venueBusy || canSwitchRoom) : canSwitchRoom);
-      const teacherBlocked = teacherBusy || teacherUnavail;
-
-      // Break is checked first, ahead of even sectionBusy, by explicit
-      // request — the admin wants the break color to win outright. Known,
-      // accepted trade-off: on the rare slot where the section ALSO already
-      // has a different class at the same time as this teacher's break,
-      // the cell shows blue (break) instead of red (section conflict) —
-      // that section conflict is real and teacher-independent (swapping
-      // teachers would not fix it), it's just not what this cell's color
-      // communicates anymore. checkDropConflicts/checkNewEntryConflicts
-      // (the actual drop-time check, not this preview) are untouched and
-      // still catch it for real at drop time regardless of this ordering.
-      let status;
-      if (teacherOnBreak) {
-        status = "conflict-teacher-break";
-      } else if (sectionBusy) {
-        status = "conflict-section";
-      } else if (teacherBlocked && roomAvailable) {
-        status = teacherBusy ? "conflict-teacher-roomok" : "conflict-teacher-unavail-roomok";
-      } else if (teacherBlocked && !roomAvailable) {
-        status = "conflict-blocked";
-      } else if (!roomAvailable) {
-        status = "conflict-room";
-      } else if (venueBusy && !isOjt) {
-        status = "venue-conflict";
-      } else {
-        status = "available";
-      }
-
-      slots[`${day}-${startRow}`] = { status, currentVenueFree: !venueBusy };
     }
   }
 
-  return { slots, breakCells: [...breakCells] };
+  return { slots, preciseFacts };
 }
 
 // ── Venue filtering helpers ───────────────────────────────────────────────────

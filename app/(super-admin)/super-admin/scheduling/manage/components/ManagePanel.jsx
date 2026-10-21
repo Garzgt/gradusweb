@@ -7,7 +7,6 @@ import DraggableScheduleTable, { POOL_ELIGIBLE_SUBJECT_TYPES } from "./Draggable
 import CourseTable             from "./CourseTable";
 import FloatingSaveBar         from "./FloatingSaveBar";
 import VenueEditPopover        from "./VenueEditPopover";
-import TeacherEditPopover      from "./TeacherEditPopover";
 import PoolTeacherPopover      from "./PoolTeacherPopover";
 import {
   getEntriesForSection,
@@ -152,10 +151,6 @@ export default function ManagePanel({
 
   // Venue edit popover
   const [venuePopover, setVenuePopover] = useState(null);
-  // { entry, rect }
-
-  // Teacher edit popover
-  const [teacherPopover, setTeacherPopover] = useState(null);
   // { entry, rect }
 
   // Pool teacher picker popover (claiming a teacher for an unscheduled subject)
@@ -537,7 +532,7 @@ export default function ManagePanel({
   // the whole reason they skip the confirm dialog), so there's nothing a
   // Save-time re-check would catch that checkDropConflicts/
   // checkNewEntryConflicts didn't already clear up front. Every other
-  // outcome (teacher busy, no room, break, section conflict) still goes
+  // outcome (teacher busy, no room, section conflict) still goes
   // through the existing conflict dialog + pendingChanges + manual Save
   // flow, completely unchanged.
   async function autoSaveChange(change, poolItemId = null) {
@@ -1097,77 +1092,6 @@ export default function ManagePanel({
     setVenuePopover(null);
   }
 
-  // ── Teacher edit handlers ───────────────────────────────────────────────────
-  // A subject with more than one session (split lecture/lab, etc.) can have
-  // its sibling sitting either as another placed grid entry or as a
-  // still-pending part in the pool — the grid's single-entry teacher picker
-  // only ever updates the ONE entry being edited (see handleTeacherSelect),
-  // so allowing it here would silently leave the sibling on the old teacher.
-  // Same invariant the pool's own "Change" button enforces via
-  // hasSiblingOnGrid (see ManualSubjectPool.jsx) — this is its grid-side
-  // mirror, covering both directions (sibling on grid, or sibling in pool).
-  function entryHasTeacherSibling(entry) {
-    const siblingOnGrid = entries.some(e => e.subject_id === entry.subject_id && e.id !== entry.id);
-    const siblingInPool = pooledSubjects.some(item =>
-      item.sectionId === entry.section_id &&
-      item.subject?.id === entry.subject_id &&
-      item.parts.some(p => !p.placed)
-    );
-    return siblingOnGrid || siblingInPool;
-  }
-
-  function handleTeacherEdit(entry, rect) {
-    if (entryHasTeacherSibling(entry)) {
-      showPoolToast("This subject has another session elsewhere — drag both into the pool to change the teacher together, so they don't end up with different teachers.");
-      return;
-    }
-    setTeacherPopover({ entry, rect });
-  }
-
-  const TEACHER_CONFLICT_TYPES = ["teacher_overlap", "teacher_unavailable", "teacher_break", "teacher_max_days_violation"];
-
-  function handleTeacherSelect(entry, teacher) {
-    // Teacher is always pre-verified eligible here (ineligible rows are
-    // disabled in the popover). Strip any stale teacher-dimension conflict
-    // from the pending change — leave unrelated ones (room/section) intact.
-    const existing     = pendingChanges.find(p => p.entryId === entry.id);
-    const newConflicts = (existing?.conflicts ?? []).filter(c => !TEACHER_CONFLICT_TYPES.includes(c.type));
-    const hasConflict  = newConflicts.length > 0;
-
-    // Optimistic update — also clear conflict_flag if no conflicts remain
-    setEntries(prev => prev.map(e =>
-      e.id === entry.id
-        ? {
-            ...e,
-            teacher_id: teacher.teacherId,
-            teachers:   { id: teacher.teacherId, first_name: teacher.firstName, middle_name: teacher.middleName, last_name: teacher.lastName },
-            conflict_flag: hasConflict,
-          }
-        : e
-    ));
-
-    // Merge into pending changes
-    setPendingChanges(prev => {
-      const ex = prev.find(p => p.entryId === entry.id);
-      if (ex) {
-        return prev.map(p =>
-          p.entryId === entry.id
-            ? { ...p, teacherId: teacher.teacherId, conflicts: newConflicts, hasConflict }
-            : p
-        );
-      }
-      return [...prev, {
-        entryId:       entry.id,
-        originalEntry: entry,
-        dayOfWeek:     entry.day_of_week,
-        startTime:     entry.start_time,
-        endTime:       entry.end_time,
-        teacherId:     teacher.teacherId,
-      }];
-    });
-    setTeacherPopover(null);
-  }
-
   // ── Save / Discard ──────────────────────────────────────────────────────────
   async function handleSaveAll() {
     if (!activeTerm?.id || pendingChanges.length === 0) return;
@@ -1581,7 +1505,6 @@ export default function ManagePanel({
                   pendingChanges={pendingChanges}
                   onDrop={handleDrop}
                   onVenueEdit={handleVenueEdit}
-                  onTeacherEdit={handleTeacherEdit}
                   availabilityMap={dragAvailability}
                   onDragStarted={handleDragStarted}
                   onDragEnded={handleDragEnded}
@@ -1629,15 +1552,6 @@ export default function ManagePanel({
         termId={activeTerm?.id}
         onSelect={handleVenueSelect}
         onClose={() => setVenuePopover(null)}
-      />
-
-      <TeacherEditPopover
-        key={teacherPopover?.entry?.id}
-        state={teacherPopover}
-        termId={activeTerm?.id}
-        sectionId={selectedSectionId}
-        onSelect={handleTeacherSelect}
-        onClose={() => setTeacherPopover(null)}
       />
 
       <PoolTeacherPopover
