@@ -834,7 +834,14 @@ export async function getPoolItemsForTerm(termId) {
 // instead of threaded into each individual pool-mutating handler, so none
 // of that already-correct client logic had to change.
 export async function savePoolItems({ termId, items }) {
-  const rows = (items ?? []).map(item => ({
+  // Dedupe by id before building rows — a single upsert can't update the
+  // same row twice in one statement (Postgres: "ON CONFLICT DO UPDATE
+  // command cannot affect row a second time"), so two items sharing a
+  // poolItemId would otherwise crash the whole save instead of just the
+  // one redundant entry. Last occurrence wins, on the assumption it's the
+  // most current state if a duplicate ever does slip through client-side.
+  const deduped = new Map((items ?? []).map(item => [item.poolItemId, item]));
+  const rows = [...deduped.values()].map(item => ({
     id:               item.poolItemId,
     term_id:          termId,
     section_id:       item.sectionId,

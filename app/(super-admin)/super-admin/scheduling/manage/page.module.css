@@ -664,6 +664,16 @@
   line-height: 1.1;
   max-width: 100%;
 }
+.blockSection {
+  font-size: 0.64rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.1;
+  max-width: 100%;
+  opacity: 0.8;
+}
 .blockVenue {
   font-size: 0.64rem;
   font-weight: 600;
@@ -855,6 +865,33 @@
 }
 .block:hover .blockVenueEditBtn { opacity: 1; }
 .blockVenueEditBtn:hover {
+  background: rgba(255,255,255,0.65) !important;
+  opacity: 1 !important;
+}
+
+/* ── View teacher/room schedule button (appears on hover) — stays available
+   on locked blocks too, so it isn't gated by .block:hover the same way the
+   pencils are; still fades in on hover for visual consistency. ── */
+.blockViewScheduleBtn {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  border: 1px solid rgba(0,0,0,0.18);
+  background: rgba(255,255,255,0.32);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 80ms ease, background 80ms ease;
+  padding: 0;
+  z-index: 10;
+  color: inherit;
+}
+.block:hover .blockViewScheduleBtn { opacity: 1; }
+.blockViewScheduleBtn:hover {
   background: rgba(255,255,255,0.65) !important;
   opacity: 1 !important;
 }
@@ -1327,6 +1364,83 @@
 }
 .venuePopEmpty { padding: 18px 14px; text-align: center; font-size: 0.80rem; color: #9aabbc; }
 
+/* ── View teacher/room schedule: 2-choice popover ── */
+.viewSchedulePop {
+  z-index: 350;
+  background: #fff;
+  border: 1px solid #e4eaf2;
+  border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(0,0,0,0.18);
+  width: 180px;
+  overflow: hidden;
+  animation: venuePopIn 0.15s ease;
+  padding: 6px;
+}
+.viewSchedulePopTitle {
+  font-size: 0.70rem; font-weight: 700; color: #9aabbc;
+  text-transform: uppercase; letter-spacing: 0.03em;
+  margin: 4px 8px 6px;
+}
+.viewSchedulePopItem {
+  width: 100%; text-align: left; box-sizing: border-box;
+  padding: 8px 10px; cursor: pointer;
+  border: none; border-radius: 7px;
+  background: transparent;
+  font-size: 0.80rem; font-weight: 600; color: #1e2f45;
+  transition: background 60ms ease;
+}
+.viewSchedulePopItem:hover:not(:disabled) { background: #f0f7ff; }
+.viewSchedulePopItem:disabled { opacity: 0.45; cursor: not-allowed; color: #9aabbc; }
+
+/* ── View teacher/room schedule: read-only modal ──
+   Much wider than the other dialogs on this page (a full weekly grid, not
+   a confirmation message), so it gets its own overlay/dialog pair rather
+   than reusing another feature's .dialog classes (CSS Modules are scoped
+   per file anyway, so there's nothing to reuse across pages). */
+.scheduleModalOverlay {
+  position: fixed; inset: 0; z-index: 400;
+  background: rgba(15,23,42,0.45);
+  display: grid; place-items: center;
+  padding: 24px;
+}
+.scheduleModalDialog {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.28);
+  width: 100%;
+  max-width: 960px;
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.scheduleModalHeader {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e4eaf2;
+  flex-shrink: 0;
+}
+.scheduleModalKicker {
+  font-size: 0.70rem; font-weight: 700; color: #9aabbc;
+  text-transform: uppercase; letter-spacing: 0.03em;
+  margin: 0 0 2px;
+}
+.scheduleModalTitle { font-size: 1.05rem; font-weight: 800; color: #1e2f45; margin: 0; }
+.scheduleModalCloseBtn {
+  width: 28px; height: 28px; flex-shrink: 0;
+  border: 1px solid #e4eaf2; border-radius: 8px;
+  background: #f7f9fc; color: #6b7a8d;
+  font-size: 0.85rem; cursor: pointer;
+  display: grid; place-items: center;
+  transition: background 80ms ease;
+}
+.scheduleModalCloseBtn:hover { background: #eef2f7; }
+.scheduleModalBody {
+  padding: 16px 20px 20px;
+  overflow: auto;
+}
+
 /* ── Pool teacher picker: "check a specific time" availability search ──
    Collapsed by default so the common department+name flow stays
    uncluttered; expands into a day-chip row plus two time inputs. */
@@ -1493,7 +1607,7 @@
 .poolItem {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   flex-shrink: 0;
   box-sizing: border-box;
@@ -1503,7 +1617,7 @@
   background: #e9e9e9;
 }
 
-.poolItemHeader { display: flex; align-items: center; gap: 8px; }
+.poolItemHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .poolItemCode {
   font-size: 0.72rem;
   font-weight: 800;
@@ -1512,6 +1626,21 @@
   white-space: nowrap;
 }
 .poolItemMeta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.poolItemHeaderActions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.poolItemViewBtn {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #cfd6de;
+  border-radius: 100px;
+  background: #fff;
+  color: #5a6a7a;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: border-color 100ms ease, color 100ms ease;
+}
+.poolItemViewBtn:hover { border-color: #4a87d0; color: #4a87d0; }
 .poolItemUnclaimBtn {
   flex-shrink: 0;
   font-size: 0.68rem;
@@ -1530,6 +1659,7 @@
   font-size: 0.78rem;
   font-weight: 700;
   color: #121212;
+  text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1581,13 +1711,20 @@
 .poolToggleBtn:disabled { cursor: not-allowed; opacity: 0.55; }
 .poolToggleBtnActive { background: #1c1c1c; border-color: #1c1c1c; color: #fff; }
 
+/* Same shape/weight as .poolToggleBtn below it (white, bordered, 6px
+   radius) and stretched full width, instead of a pill-shaped badge sitting
+   on the card's own background color — that made it read as floating
+   whitespace rather than a defined row lining up with the teacher name and
+   parts above/below it. */
 .poolItemFixedPattern {
-  align-self: flex-start;
-  font-size: 0.68rem;
+  box-sizing: border-box;
+  font-size: 0.70rem;
   font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 100px;
-  background: #e9e9e9;
+  padding: 4px 9px;
+  text-align: center;
+  border: 1.5px solid #5a5a5a;
+  border-radius: 6px;
+  background: #fff;
   color: #1c1c1c;
 }
 

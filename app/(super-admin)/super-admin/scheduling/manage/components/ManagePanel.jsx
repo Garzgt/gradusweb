@@ -7,6 +7,8 @@ import DraggableScheduleTable, { POOL_ELIGIBLE_SUBJECT_TYPES } from "./Draggable
 import CourseTable             from "./CourseTable";
 import FloatingSaveBar         from "./FloatingSaveBar";
 import VenueEditPopover        from "./VenueEditPopover";
+import ViewSchedulePopover     from "./ViewSchedulePopover";
+import ViewScheduleModal       from "./ViewScheduleModal";
 import PoolTeacherPopover      from "./PoolTeacherPopover";
 import {
   getEntriesForSection,
@@ -155,6 +157,14 @@ export default function ManagePanel({
   const [venuePopover, setVenuePopover] = useState(null);
   // { entry, rect }
 
+  // View teacher/room schedule — the small 2-choice popover opened from a
+  // block's view-schedule button, and the read-only weekly-grid modal
+  // opened once a choice is made.
+  const [viewSchedulePopover, setViewSchedulePopover] = useState(null);
+  // { entry, rect }
+  const [scheduleModal, setScheduleModal] = useState(null);
+  // { mode: "teacher" | "room", id, label, entry }
+
   // Pool teacher picker popover (claiming a teacher for an unscheduled subject)
   const [poolTeacherPopover, setPoolTeacherPopover] = useState(null);
   // { item, rect }
@@ -206,17 +216,29 @@ export default function ManagePanel({
   // happens to hold (its empty initial value, on a failed fetch) would
   // delete every already-persisted row for this term instead of restoring
   // them, which is exactly the data loss this feature exists to prevent.
+  // `cancelled` guards against React Strict Mode's dev-only double-invoke of
+  // effects (mount, cleanup, mount again) — without it, both invocations'
+  // fetches resolve and both append the same hydrated items into
+  // pooledSubjects, producing duplicate poolItemIds (surfaced as a React
+  // "two children with the same key" warning, and as a hard Postgres error
+  // from savePoolItems's own upsert, which can't update the same row twice
+  // in one statement). The cleanup from the first, superseded invocation
+  // flips `cancelled` before its own fetch resolves, so only the second,
+  // real invocation's result is ever applied.
   const poolSyncArmedRef = useRef(false);
   useEffect(() => {
     if (!activeTerm?.id) return;
+    let cancelled = false;
     getPoolItemsForTerm(activeTerm.id)
       .then(items => {
+        if (cancelled) return;
         if (items.length > 0) setPooledSubjects(prev => [...prev, ...items]);
         poolSyncArmedRef.current = true;
       })
       .catch(() => {
         // Leave poolSyncArmedRef false for this session — see comment above.
       });
+    return () => { cancelled = true; };
   }, [activeTerm?.id]);
 
   // Mirrors pooledSubjects into the database on every change, debounced so
@@ -1206,6 +1228,42 @@ export default function ManagePanel({
     }
   }
 
+  // ── View teacher/room schedule handlers ─────────────────────────────────────
+  function handleViewSchedule(entry, rect) {
+    setViewSchedulePopover({ entry, rect });
+  }
+
+  function handleViewScheduleSelect(entry, mode) {
+    setViewSchedulePopover(null);
+    if (mode === "teacher") {
+      const t = entry.teachers;
+      setScheduleModal({
+        mode,
+        id:    entry.teacher_id,
+        label: t ? [t.first_name, t.middle_name, t.last_name].filter(Boolean).join(" ") : "Unknown Teacher",
+      });
+    } else {
+      setScheduleModal({
+        mode,
+        id:    entry.venue_id,
+        label: entry.venues?.name ?? "Unknown Room",
+      });
+    }
+  }
+
+  // A pool item has no venue yet (unplaced — day/time isn't known until it's
+  // dropped onto a cell), so there's only ever one thing to view: the
+  // teacher's own schedule. No 2-choice popover needed — opens the same
+  // scheduleModal/ViewScheduleModal directly.
+  function handleViewTeacherSchedule(item) {
+    const t = item.teacher;
+    setScheduleModal({
+      mode:  "teacher",
+      id:    item.teacherId,
+      label: t ? [t.first_name, t.middle_name, t.last_name].filter(Boolean).join(" ") : "Unknown Teacher",
+    });
+  }
+
   // ── Save / Discard ──────────────────────────────────────────────────────────
   async function handleSaveAll() {
     if (!activeTerm?.id || pendingChanges.length === 0) return;
@@ -1619,6 +1677,8 @@ export default function ManagePanel({
                   pendingChanges={pendingChanges}
                   onDrop={handleDrop}
                   onVenueEdit={handleVenueEdit}
+                  onViewSchedule={handleViewSchedule}
+                  onViewTeacherSchedule={handleViewTeacherSchedule}
                   availabilityMap={dragAvailability}
                   onDragStarted={handleDragStarted}
                   onDragEnded={handleDragEnded}
@@ -1666,6 +1726,19 @@ export default function ManagePanel({
         termId={activeTerm?.id}
         onSelect={handleVenueSelect}
         onClose={() => setVenuePopover(null)}
+      />
+
+      <ViewSchedulePopover
+        state={viewSchedulePopover}
+        onSelect={handleViewScheduleSelect}
+        onClose={() => setViewSchedulePopover(null)}
+      />
+
+      <ViewScheduleModal
+        state={scheduleModal}
+        termId={activeTerm?.id}
+        dayEndTime={dayEndTime}
+        onClose={() => setScheduleModal(null)}
       />
 
       <PoolTeacherPopover

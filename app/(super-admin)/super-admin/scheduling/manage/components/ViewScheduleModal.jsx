@@ -1,0 +1,70 @@
+"use client";
+import { useEffect, useState } from "react";
+import styles from "../page.module.css";
+import ViewScheduleTable from "./ViewScheduleTable";
+import { getEntriesForTeacher } from "../../../reports/teacher-schedules/actions/reportActions";
+import { getEntriesForVenue } from "../../../reports/room-venue-schedules/actions/reportActions";
+
+// Read-only "is this teacher/room busy elsewhere" check, reachable straight
+// from a subject block instead of having to leave Manage and generate a
+// full report under Reports and Export. Reuses the exact same per-entity
+// fetchers those report pages already use (getEntriesForTeacher/
+// getEntriesForVenue) — no new query, no new server action.
+export default function ViewScheduleModal({ state, termId, dayEndTime, onClose }) {
+  const [entries, setEntries] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error,   setError]   = useState(null);
+
+  useEffect(() => {
+    if (!state || !termId) return;
+    setEntries([]);
+    setError(null);
+    setLoading(true);
+    const fetcher = state.mode === "teacher" ? getEntriesForTeacher : getEntriesForVenue;
+    fetcher(state.id, termId)
+      .then(setEntries)
+      .catch(e => setError(e.message ?? "Failed to load schedule."))
+      .finally(() => setLoading(false));
+  }, [state?.mode, state?.id, termId]);
+
+  useEffect(() => {
+    function handler(e) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [onClose]);
+
+  if (!state) return null;
+
+  return (
+    <div className={styles.scheduleModalOverlay} onClick={onClose}>
+      <div className={styles.scheduleModalDialog} onClick={e => e.stopPropagation()}>
+        <div className={styles.scheduleModalHeader}>
+          <div>
+            <p className={styles.scheduleModalKicker}>
+              {state.mode === "teacher" ? "Teacher Schedule" : "Room Schedule"}
+            </p>
+            <h3 className={styles.scheduleModalTitle}>{state.label}</h3>
+          </div>
+          <button type="button" className={styles.scheduleModalCloseBtn} onClick={onClose} title="Close">
+            ✕
+          </button>
+        </div>
+
+        <div className={styles.scheduleModalBody}>
+          {loading && (
+            <div className={styles.venuePopLoading}>
+              <div className={styles.loadingSpinner} style={{ margin: "0 auto 8px" }} />
+              Loading schedule…
+            </div>
+          )}
+          {error && <p style={{ color: "#dc2626" }}>{error}</p>}
+          {!loading && !error && (
+            <ViewScheduleTable entries={entries} dayEndTime={dayEndTime} mode={state.mode} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

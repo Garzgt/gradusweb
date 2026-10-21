@@ -102,7 +102,7 @@ function GapPoolItem({ item, onOpenTeacherPicker }) {
   );
 }
 
-function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onOpenTeacherPicker, onUnclaimGapSubject }) {
+function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onOpenTeacherPicker, onUnclaimGapSubject, onViewTeacherSchedule }) {
   if (item.teacherId == null) {
     return <GapPoolItem item={item} onOpenTeacherPicker={onOpenTeacherPicker} />;
   }
@@ -135,23 +135,34 @@ function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onOpenTeacher
         <span className={styles.poolItemCode} style={{ backgroundColor: color.bg, color: color.text }} title={item.subject.title}>
           {item.subject.subject_code}
         </span>
-        <div className={styles.poolItemMeta}>
-          <span className={styles.poolItemTeacher}>{teacherName}</span>
+        <div className={styles.poolItemHeaderActions}>
+          <button
+            type="button"
+            className={styles.poolItemViewBtn}
+            onClick={() => onViewTeacherSchedule?.(item)}
+            title="View teacher's full schedule"
+          >
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+          <button
+            type="button"
+            className={styles.poolItemUnclaimBtn}
+            onClick={() => onUnclaimGapSubject?.(item.poolItemId)}
+            disabled={item.hasSiblingOnGrid}
+            title={
+              item.hasSiblingOnGrid
+                ? "Pull the other session into the pool first — changing just this one would leave the subject with two different teachers"
+                : anyPlaced ? "Change teacher (un-places its session(s) too)" : "Change teacher"
+            }
+          >
+            Change
+          </button>
         </div>
-        <button
-          type="button"
-          className={styles.poolItemUnclaimBtn}
-          onClick={() => onUnclaimGapSubject?.(item.poolItemId)}
-          disabled={item.hasSiblingOnGrid}
-          title={
-            item.hasSiblingOnGrid
-              ? "Pull the other session into the pool first — changing just this one would leave the subject with two different teachers"
-              : anyPlaced ? "Change teacher (un-places its session(s) too)" : "Change teacher"
-          }
-        >
-          Change
-        </button>
       </div>
+      <span className={styles.poolItemTeacher} title={teacherName}>{teacherName}</span>
 
       {canToggle ? (
         <div className={styles.poolItemToggle}>
@@ -198,6 +209,7 @@ export default function ManualSubjectPool({
   onArmPart,
   onOpenTeacherPicker,
   onUnclaimGapSubject,
+  onViewTeacherSchedule,
   armedPartId,
   isDragActive,
   isValidDropTarget,
@@ -246,6 +258,7 @@ export default function ManualSubjectPool({
               armedPartId={armedPartId}
               onOpenTeacherPicker={onOpenTeacherPicker}
               onUnclaimGapSubject={onUnclaimGapSubject}
+              onViewTeacherSchedule={onViewTeacherSchedule}
             />
           ))}
         </div>

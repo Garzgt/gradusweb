@@ -87,7 +87,7 @@ function DropCell({ id, baseClass, extraClass, style, onClickDrop, onCellEnter, 
 }
 
 // ── DraggableBlock ────────────────────────────────────────────────────────────
-function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isLocked, isClickSelected, onVenueEdit, onClickMove }) {
+function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isLocked, isClickSelected, onVenueEdit, onViewSchedule, onClickMove }) {
   const { setNodeRef, attributes, listeners } = useDraggable({
     id:       entry.id,
     disabled: isLocked,
@@ -126,6 +126,7 @@ function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isL
         isPending={isPending}
         isLocked={isLocked}
         onVenueEdit={onVenueEdit}
+        onViewSchedule={onViewSchedule}
       />
     </div>
   );
@@ -165,6 +166,7 @@ export default function DraggableScheduleTable({
   pendingChanges,
   onDrop,
   onVenueEdit,
+  onViewSchedule,    // (entry, rect) => void — open the view-teacher/room-schedule popover
   availabilityMap,   // { slots: { "day-startRow": { status, currentVenueFree } }, preciseFacts: { "day-startRow": { teacherBlocked, sectionBusy } } } | null
   onDragStarted,     // (entry) => void
   onDragEnded,       // () => void
@@ -175,6 +177,7 @@ export default function DraggableScheduleTable({
   onPlacePoolPart,   // ({ part, newDayOfWeek, newStartTime, newEndTime }) => void
   onOpenTeacherPicker, // (item, rect) => void — open the teacher picker for a from-scratch gap card
   onUnclaimGapSubject, // (poolItemId) => void — undo a still-unplaced claim
+  onViewTeacherSchedule, // (item) => void — open the read-only teacher schedule modal for a pooled item
   dayEndTime,        // "HH:MM" — admin-configurable grid end time (lib/schedulingHours.js); day always starts 07:00
   isAdjustingDayEnd, // boolean — true while a +/-30min request is in flight
   onAdjustDayEndTime, // (deltaMinutes) => void
@@ -250,6 +253,27 @@ export default function DraggableScheduleTable({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [clickMoveEntry]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Right-click also cancels — either click-move or an in-progress native
+  // (press-and-hold) drag. preventDefault suppresses the browser's own
+  // context menu — a right click here means "cancel," not "show me a menu."
+  // Right-clicking doesn't release the left button, so dnd-kit's own drag
+  // keeps running underneath until that eventually happens — but resetting
+  // activeId here immediately hides the ghost and every other bit of UI
+  // that derives from it, and handleDragEnd's own `!activeEntry` guard then
+  // naturally no-ops whenever dnd-kit's real onDragEnd finally does fire,
+  // since activeEntry's memo will have already gone null by then — no
+  // separate "ignore the next drag end" flag needed.
+  useEffect(() => {
+    if (!clickMoveEntry && !activeId) return;
+    function handler(e) {
+      e.preventDefault();
+      if (clickMoveEntry) cancelClickMove();
+      else handleDragCancel();
+    }
+    window.addEventListener("contextmenu", handler);
+    return () => window.removeEventListener("contextmenu", handler);
+  }, [clickMoveEntry, activeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Background availability map ───────────────────────────────────────────
   // Span-expanded so the full block footprint is visible (not single lines).
@@ -807,6 +831,7 @@ export default function DraggableScheduleTable({
                 isPending={isPending}
                 isClickSelected={isClickSelected}
                 onVenueEdit={onVenueEdit}
+                onViewSchedule={onViewSchedule}
                 onClickMove={startClickMove}
               />
             );
@@ -852,6 +877,7 @@ export default function DraggableScheduleTable({
         onArmPart={startClickMove}
         onOpenTeacherPicker={onOpenTeacherPicker}
         onUnclaimGapSubject={onUnclaimGapSubject}
+        onViewTeacherSchedule={onViewTeacherSchedule}
         armedPartId={clickMoveEntry?._isPoolPart ? clickMoveEntry.id : null}
         isDragActive={Boolean(activeId)}
         isValidDropTarget={Boolean(activeId) && POOL_ELIGIBLE_SUBJECT_TYPES.has(activeEntry?.subjects?.subject_type)}

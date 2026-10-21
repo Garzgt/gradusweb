@@ -57,6 +57,7 @@ export default function ScheduleBlock({
   isPending,
   isLocked,
   onVenueEdit,
+  onViewSchedule,
 }) {
   const color       = colorForSubject(entry.subjects);
   const hasConflict = entry.conflict_flag;
@@ -68,6 +69,14 @@ export default function ScheduleBlock({
     if (!onVenueEdit) return;
     const rect = e.currentTarget.getBoundingClientRect();
     onVenueEdit(entry, rect);
+  }
+
+  function handleViewScheduleClick(e) {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!onViewSchedule) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    onViewSchedule(entry, rect);
   }
 
   return (
@@ -121,6 +130,24 @@ export default function ScheduleBlock({
           <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+        </button>
+      )}
+
+      {/* View schedule – unlike the pencils above, stays available even on
+          locked/published blocks, since viewing is read-only and harmless.
+          OJT's missing venue is handled inside the popover, not here. */}
+      {onViewSchedule && (
+        <button
+          className={styles.blockViewScheduleBtn}
+          onClick={handleViewScheduleClick}
+          title="View teacher or room schedule"
+          tabIndex={-1}
+          type="button"
+        >
+          <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+            <circle cx="12" cy="12" r="3"/>
           </svg>
         </button>
       )}
