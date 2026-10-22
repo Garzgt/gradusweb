@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import styles from "../page.module.css";
 import WeeklyClassDays from "./WeeklyClassDays";
+import GenerationEndTimeControl from "./GenerationEndTimeControl";
 import { saveWeeklyClassDayCapsAction } from "../actions/weeklyClassDaysActions";
+import { adjustGenerationEndTime } from "../actions/generationEndTimeActions";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 const YEAR_LEVELS = [1, 2, 3, 4];
@@ -93,7 +95,7 @@ function IconArrow() {
 }
 
 /* ── Component ── */
-export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays }) {
+export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime }) {
   const router = useRouter();
   // Weekly Class Days is sourced from the database, scoped to this term —
   // not from the shared localStorage cache — so each semester keeps its own
@@ -103,6 +105,12 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
   /* All state reads from localStorage on first mount via lazy initializers */
   const [notes,             setNotes]             = useState(() => boot().notes             ?? "");
   const [weeklyDays,        setWeeklyDays]        = useState(() => initialWeeklyDays);
+
+  // Generation end time is sourced from the database too (not cached
+  // locally) — it's a shared, global setting, not a per-visit draft.
+  const [generationEndTime,          setGenerationEndTime]          = useState(initialGenerationEndTime ?? "17:30");
+  const [isAdjustingGenerationEnd,   setIsAdjustingGenerationEnd]   = useState(false);
+  const [generationEndError,         setGenerationEndError]         = useState(null);
 
   /* Persist all config to localStorage whenever anything changes */
   useEffect(() => {
@@ -167,6 +175,18 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
   function handleReset() {
     setNotes("");
     setWeeklyDays(buildDefaultWeeklyDays(programs));
+  }
+
+  async function handleAdjustGenerationEndTime(deltaMinutes) {
+    setGenerationEndError(null);
+    setIsAdjustingGenerationEnd(true);
+    const result = await adjustGenerationEndTime(deltaMinutes);
+    setIsAdjustingGenerationEnd(false);
+    if (result.success) {
+      setGenerationEndTime(result.generationEndTime);
+    } else if (result.message) {
+      setGenerationEndError(result.message);
+    }
   }
 
   return (
@@ -250,6 +270,26 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
               Weekly Class Days per Program &amp; Year
             </div>
             <WeeklyClassDays programs={programs} value={weeklyDays} onChange={setWeeklyDays} />
+          </div>
+
+          {/* Generation End Time */}
+          <div className={styles.configSection}>
+            <div className={styles.configSectionLabel}>
+              <span className={styles.configSectionIcon}>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
+                </svg>
+              </span>
+              Generation End Time
+            </div>
+            <GenerationEndTimeControl
+              value={generationEndTime}
+              isAdjusting={isAdjustingGenerationEnd}
+              onAdjust={handleAdjustGenerationEndTime}
+            />
+            {generationEndError && (
+              <p className={styles.genEndError}>{generationEndError}</p>
+            )}
           </div>
 
           {/* Notes */}

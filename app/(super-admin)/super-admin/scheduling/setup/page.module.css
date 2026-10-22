@@ -518,228 +518,56 @@
   flex-shrink: 0;
 }
 
-/* ── Option cards (scope + mode) ── */
-.optionGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.optionCard {
-  border: 1.5px solid #dce4ef;
-  border-radius: 10px;
-  padding: 12px 14px;
-  cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
-  background: #fafcff;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  width: 100%;
-}
-
-.optionCard:hover:not([disabled]) {
-  border-color: #4a87d0;
-  background: #eff6ff;
-  box-shadow: 0 0 0 3px rgba(74, 135, 208, 0.08);
-}
-
-.optionCardActive {
-  border-color: #4a87d0;
-  background: #eff6ff;
-  box-shadow: 0 0 0 3px rgba(74, 135, 208, 0.12);
-}
-
-.optionCard[disabled] {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.optionCardHeader {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.optionCardIcon {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  background: #e8edf5;
-  color: #6b7d94;
-  transition: background 120ms ease, color 120ms ease;
-}
-
-.optionCardActive .optionCardIcon {
-  background: #dbeafe;
-  color: #1d4ed8;
-}
-
-.optionCardTitle {
-  font-size: 0.845rem;
-  font-weight: 700;
-  color: #1e2f45;
-  margin: 0;
-}
-
-.optionCardDesc {
-  font-size: 0.78rem;
-  color: #6b7d94;
-  line-height: 1.45;
-  margin: 0;
-}
-
-/* ── Sub-select ── */
-.subSelectGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.subSelectLabel {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #6b7d94;
-}
-
-.subSelectWrap {
-  border: 1.5px solid #dce4ef;
-  border-radius: 9px;
-  background: #ffffff;
-  padding: 0 12px;
-  min-height: 42px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #9aabbc;
-  transition: border-color 100ms ease, box-shadow 100ms ease;
-}
-
-.subSelectWrap:focus-within {
-  border-color: #4a87d0;
-  box-shadow: 0 0 0 3px rgba(74, 135, 208, 0.14);
-  color: #4a87d0;
-}
-
-.subSelect {
-  flex: 1;
-  border: none;
-  background: transparent;
-  color: #1e2f45;
-  font-size: 0.875rem;
-  padding: 10px 0;
-  outline: none;
-  cursor: pointer;
-}
-
-/* ── Section filter panel ── */
-.sectionFilter {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  gap: 16px;
-  background: #f7f9fc;
-  border: 1px solid #e4eaf2;
-  border-radius: 10px;
-  padding: 14px 16px;
-  flex-wrap: wrap;
-}
-
-.sectionFilterGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  flex-shrink: 0;
-}
-
-.sectionFilterGroupFill {
-  flex: 1;
-  min-width: 200px;
-}
-
-.sectionFilterLabel {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #9aabbc;
-}
-
-/* ── Filter chips (department + year) ── */
-.filterChips {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-  min-height: 42px;
-  align-items: center;
-  align-content: center;
-}
-
-.filterChip {
-  height: 30px;
-  padding: 0 13px;
-  border-radius: 7px;
-  border: 1.5px solid #d7deea;
-  background: #ffffff;
-  color: #6b7d94;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 80ms ease, background 80ms ease, color 80ms ease;
-  line-height: 1;
-}
-
-.filterChip:hover {
-  border-color: #4a87d0;
-  background: #eff6ff;
-  color: #1c3356;
-}
-
-.filterChipActive {
-  border-color: #4a87d0;
-  background: #eff6ff;
-  color: #1c3356;
-  font-weight: 700;
-}
-
-.sectionSelectHeader {
+/* ── Generation end time stepper — same shape as Manage's own day-end-time
+   control (DraggableScheduleTable.jsx / page.module.css's .dayEndControl),
+   adapted to this page's card styling. ── */
+.genEndRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+  padding: 12px 14px;
+  background: #fafcff;
+  border: 1.5px solid #dce4ef;
+  border-radius: 10px;
+  flex-wrap: wrap;
 }
 
-.sectionCountBadge {
-  font-size: 11px;
-  font-weight: 700;
-  background: #eff6ff;
-  border: 1px solid #d0e4f7;
-  color: #4a87d0;
-  border-radius: 100px;
-  padding: 2px 8px;
-  white-space: nowrap;
-}
+.genEndLabel { font-size: 0.84rem; color: #4b5568; }
+.genEndLabel strong { color: #1c3356; }
 
-.sectionCountBadgeEmpty {
-  background: #fef2f2;
-  border-color: #fcd5d5;
-  color: #dc2626;
-}
-
-.sectionEmpty {
-  font-size: 0.82rem;
+.genEndHint {
+  display: block;
+  font-size: 0.74rem;
   color: #9aabbc;
-  margin: 0;
-  padding: 10px 12px;
+  margin-top: 2px;
+}
+
+.genEndBtns { display: flex; gap: 6px; }
+
+.genEndBtn {
+  height: 32px;
+  padding: 0 13px;
+  border: 1.5px solid #dce4ef;
+  border-radius: 8px;
   background: #ffffff;
-  border: 1.5px dashed #d7deea;
-  border-radius: 9px;
-  text-align: center;
+  color: #4b5568;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 80ms ease, background 80ms ease, color 80ms ease;
+}
+.genEndBtn:hover:not(:disabled) { border-color: #4a87d0; background: #eff6ff; color: #1c3356; }
+.genEndBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.genEndError {
+  font-size: 0.8rem;
+  color: #dc2626;
+  background: #fef2f2;
+  border: 1px solid #fcd5d5;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 0;
 }
 
 /* ── Notes ── */
@@ -1191,25 +1019,12 @@
     grid-template-columns: 1fr;
   }
 
-  .optionGrid {
-    grid-template-columns: 1fr;
-  }
-
   .stepLabel {
     display: none;
   }
 }
 
 @media (max-width: 640px) {
-  .sectionFilter {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .sectionFilterGroupFill {
-    min-width: 0;
-  }
-
   .pageHeader {
     padding: 14px 16px;
   }
