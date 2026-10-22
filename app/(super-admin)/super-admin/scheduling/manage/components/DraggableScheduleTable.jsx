@@ -87,10 +87,17 @@ function DropCell({ id, baseClass, extraClass, style, onClickDrop, onCellEnter, 
 }
 
 // ── DraggableBlock ────────────────────────────────────────────────────────────
-function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isLocked, isClickSelected, onVenueEdit, onViewSchedule, onClickMove }) {
+function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isLocked, isClickSelected, disableDrag, onVenueEdit, onViewSchedule, onClickMove }) {
   const { setNodeRef, attributes, listeners } = useDraggable({
     id:       entry.id,
-    disabled: isLocked,
+    // Click-move already captured a block via double-click — a second,
+    // overlapping native (press-and-hold) drag starting on top of that
+    // state is exactly the combination that let a block vanish instead of
+    // landing in either place (see handleDragStart's own clickMoveEntry
+    // clear). The two modes are mutually exclusive now: nothing can be
+    // natively dragged while any block is still click-move armed, so they
+    // can never be half-active at the same time.
+    disabled: isLocked || disableDrag,
     data:     { entry },
   });
 
@@ -830,6 +837,7 @@ export default function DraggableScheduleTable({
                 isDragging={isDragging}
                 isPending={isPending}
                 isClickSelected={isClickSelected}
+                disableDrag={isClickMoveActive}
                 onVenueEdit={onVenueEdit}
                 onViewSchedule={onViewSchedule}
                 onClickMove={startClickMove}

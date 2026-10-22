@@ -182,6 +182,19 @@ export default function ManagePanel({
   const [poolToast,      setPoolToast]      = useState(null); // { message }
   const poolToastTimerRef = useRef(null);
 
+  // A setState updater function does NOT run synchronously at the call
+  // site — React only invokes it during the next render — so code right
+  // after a setPooledSubjects(prev => ...) call can't rely on reading
+  // anything that updater decided. This ref is a synchronous mirror kept
+  // current after every render (covers the general case) AND written to
+  // directly, in the same breath as setPooledSubjects, by handleDropToPool
+  // itself (closes the one race that actually matters here: two rapid
+  // drags of different parts of the same split subject into Unscheduled,
+  // where the second call needs to see the pool item the first call just
+  // created before React has had any chance to re-render in between).
+  const pooledSubjectsRef = useRef(pooledSubjects);
+  useEffect(() => { pooledSubjectsRef.current = pooledSubjects; });
+
   // Cleanup toast timers on unmount
   useEffect(() => () => {
     clearTimeout(toastTimerRef.current);
@@ -232,7 +245,11 @@ export default function ManagePanel({
     getPoolItemsForTerm(activeTerm.id)
       .then(items => {
         if (cancelled) return;
-        if (items.length > 0) setPooledSubjects(prev => [...prev, ...items]);
+        // _fromHydration marks an item as loaded from the database rather
+        // than created by something the admin just did this session — see
+        // the staleness-reconciliation effect below for why that
+        // distinction matters.
+        if (items.length > 0) setPooledSubjects(prev => [...prev, ...items.map(item => ({ ...item, _fromHydration: true }))]);
         poolSyncArmedRef.current = true;
       })
       .catch(() => {
@@ -393,6 +410,46 @@ export default function ManagePanel({
         }
       });
   }, [selectedSectionId, activeTerm?.id]);
+
+  // Prune pool items that are stale leftovers from a sync that failed
+  // AFTER their placing save already succeeded (e.g. the duplicate-
+  // poolItemId bug that used to make every schedule_pool_items sync
+  // crash) — the database still says "needs placing" for something
+  // that's actually already fully scheduled.
+  //
+  // Tried comparing a pool item's parts against real grid entries by
+  // subject + session_type + duration first, and that was wrong in a
+  // different, worse way: a split subject's two sessions (or BSHM OJT's
+  // three) are often IDENTICAL in shape — same session_type, same
+  // duration — so a genuinely still-unplaced part and its sibling still
+  // sitting normally on the grid are indistinguishable by shape alone.
+  // That matched the sibling and pruned the brand new pool item the
+  // instant it was created, before it was ever visible — dragging one
+  // part of a split subject out "disappeared" it entirely.
+  //
+  // This only prunes an item when BOTH are true: it came from the
+  // database on page load (_fromHydration), never one created by
+  // something the admin just did this session, AND every part it
+  // tracks is already marked placed in that loaded record. Nothing
+  // happening live in this session can ever satisfy both — a pool item
+  // this session creates never carries _fromHydration, and
+  // autoSaveChange's own cleanup already removes a freshly-resolved item
+  // the moment its own placing save completes — so this can only ever
+  // catch a genuinely orphaned row inherited from a previous, already-
+  // broken session, never something currently in progress.
+  useEffect(() => {
+    if (!selectedSectionId) return;
+    const staleIds = pooledSubjects
+      .filter(item =>
+        item.sectionId === selectedSectionId &&
+        item._fromHydration &&
+        item.parts?.length > 0 &&
+        item.parts.every(p => p.placed)
+      )
+      .map(item => item.poolItemId);
+    if (staleIds.length === 0) return;
+    setPooledSubjects(prev => prev.filter(item => !staleIds.includes(item.poolItemId)));
+  }, [pooledSubjects, selectedSectionId]);
 
   // ── Pre-drag: fetch slot availability map ──────────────────────────────────
   async function handleDragStarted(entry) {
@@ -677,7 +734,24 @@ export default function ManagePanel({
   function markPoolPartPlaced(poolItemId, partId, placed) {
     setPooledSubjects(prev => prev.map(item =>
       item.poolItemId === poolItemId
-        ? { ...item, parts: item.parts.map(p => p.partId === partId ? { ...p, placed } : p) }
+        ? {
+            ...item,
+            // Dropping _fromHydration here is what keeps the staleness
+            // reconciliation effect above from ever seeing this item again —
+            // it matters specifically for the OPTIMISTIC placed:true this
+            // gets called with before a drop's conflict check has actually
+            // resolved. For a single-part item loaded from the database,
+            // that optimistic flag alone used to satisfy "every part
+            // placed," deleting the card outright before the conflict
+            // check could reject the drop and put it back — there was
+            // nothing left to put back into. Once a hydrated item is
+            // actively being placed (successfully or not), its correctness
+            // is already handled by the normal optimistic-update + revert-
+            // on-failure + autoSaveChange-cleanup flow, so it no longer
+            // needs or should be subject to that separate check at all.
+            _fromHydration: false,
+            parts: item.parts.map(p => p.partId === partId ? { ...p, placed } : p),
+          }
         : item
     ));
   }
@@ -853,13 +927,24 @@ export default function ManagePanel({
       return;
     }
 
-    // A pool part that was placed, saved (a save refresh replaces its
-    // synthetic id with a real DB id and drops all the _isPoolPart/
-    // _poolItemId markers, so the branch above no longer recognizes it),
-    // then dragged out again — this must re-merge into its existing pool
-    // item (whichever part is currently marked placed), not spawn a
-    // duplicate card for the same subject.
-    const existingPoolItem = pooledSubjects.find(item =>
+    // Decide which of the three shapes applies — reopening a previously-
+    // placed sibling part, merging a new part into an existing-but-not-yet-
+    // placed pool item, or starting fresh — by reading pooledSubjectsRef,
+    // not the `pooledSubjects` closure or a setState updater's return
+    // value (a setState updater does NOT run synchronously at the call
+    // site — React only invokes it during the next render — so there's no
+    // way to reliably read back what it decided from the very next line;
+    // an earlier version of this function tried exactly that and crashed
+    // with "Cannot read properties of null," since the updater genuinely
+    // hadn't run yet). The ref is read AND written synchronously right
+    // here, which is what actually matters: when both halves of a split
+    // subject get dragged out in quick succession, the second call needs
+    // to see the pool item the first call just created, even though React
+    // hasn't re-rendered in between yet — a closure or state read would
+    // miss it and wrongly start a second, separate item instead of merging
+    // into it (one half vanishing, the other showing the wrong duration).
+    const prevPool = pooledSubjectsRef.current;
+    const existingPoolItem = prevPool.find(item =>
       item.sectionId === entry.section_id && item.subject?.id === entry.subject_id
     );
     // Match by session_type + duration, not just "any placed part" — a
@@ -871,53 +956,31 @@ export default function ManagePanel({
       p.sessionType === entry.session_type &&
       p.durationMinutes === (entry.duration_minutes ?? 0)
     );
+
+    let decision, nextPool;
     if (existingPoolItem && reopenedPart) {
-      setEntries(prev => prev.filter(e => e.id !== entry.id));
-      setPooledSubjects(prev => prev.map(item =>
+      decision = { type: "reopen", poolItemId: existingPoolItem.poolItemId, partId: reopenedPart.partId, before: existingPoolItem };
+      nextPool = prevPool.map(item =>
         item.poolItemId === existingPoolItem.poolItemId
           ? {
               ...item,
               sourceEntryIds: [...new Set([...item.sourceEntryIds, entry.id])],
               // Drop the old room — unscheduling starts the part fresh, so
-              // placing it back anywhere later always does a brand new room
-              // search at that exact day/time instead of first trying the
-              // old room (which can be taken by then) and surfacing a
-              // confusing "room auto-switch" the admin never asked for.
+              // placing it back anywhere later always does a brand new
+              // room search at that exact day/time instead of first
+              // trying the old room (which can be taken by then) and
+              // surfacing a confusing "room auto-switch" never asked for.
               parts: item.parts.map(p => p.partId === reopenedPart.partId
                 ? { ...p, placed: false, venueId: null, venue: null }
                 : p),
             }
           : item
-      ));
-      // "reopen" — this deletes a real, already-saved row, same server
-      // effect as "unschedule". Auto-saved immediately like any other
-      // unschedule (see below) rather than queued for a manual Save click.
-      const ok = await autoSaveChange({
-        type:       "reopen",
-        entryIds:   [entry.id],
-        poolItemId: existingPoolItem.poolItemId,
-        partId:     reopenedPart.partId,
-      });
-      if (!ok) {
-        // Put it back exactly as it was — without this, a save that fails
-        // here (rather than throwing) left the subject showing as pulled
-        // into the pool on screen while the database still had its old,
-        // untouched row, with nothing tracking that mismatch.
-        setEntries(prev => [...prev, entry]);
-        setPooledSubjects(prev => prev.map(item => item.poolItemId === existingPoolItem.poolItemId ? existingPoolItem : item));
-        showPoolToast("Save failed. This subject was not unscheduled. Please try again.");
-      }
-      return;
-    }
-
-    // The subject already has a pool item (its other half was dragged out
-    // separately, earlier), and this entry isn't reopening a placed part —
-    // it's a genuinely new, not-yet-pooled sibling being added in. Merge it
-    // into the SAME card as a new part rather than spawning a duplicate.
-    if (existingPoolItem) {
-      setEntries(prev => prev.filter(e => e.id !== entry.id));
-      // No venueId/venue carried over — same fresh-start reasoning as the
-      // reopen branch above.
+      );
+    } else if (existingPoolItem) {
+      // The subject already has a pool item (its other half was dragged
+      // out separately), and this entry isn't reopening a placed part —
+      // it's a genuinely new, not-yet-pooled sibling. Merge it into the
+      // SAME card as a new part rather than spawning a duplicate.
       const newPart = {
         partId:          crypto.randomUUID(),
         sessionType:     entry.session_type,
@@ -926,70 +989,74 @@ export default function ManagePanel({
         venue:           null,
         placed:          false,
       };
-      setPooledSubjects(prev => prev.map(item =>
+      decision = { type: "merge", poolItemId: existingPoolItem.poolItemId, before: existingPoolItem };
+      nextPool = prevPool.map(item =>
         item.poolItemId === existingPoolItem.poolItemId
-          ? {
-              ...item,
-              sourceEntryIds: [...new Set([...item.sourceEntryIds, entry.id])],
-              parts: [...item.parts, newPart],
-            }
+          ? { ...item, sourceEntryIds: [...new Set([...item.sourceEntryIds, entry.id])], parts: [...item.parts, newPart] }
           : item
-      ));
-      const ok = await autoSaveChange({ type: "unschedule", entryIds: [entry.id], poolItemId: existingPoolItem.poolItemId });
-      if (!ok) {
-        setEntries(prev => [...prev, entry]);
-        setPooledSubjects(prev => prev.map(item => item.poolItemId === existingPoolItem.poolItemId ? existingPoolItem : item));
-        showPoolToast("Save failed. This subject was not unscheduled. Please try again.");
-      }
-      return;
+      );
+    } else {
+      // Nothing pooled for this subject yet — start a fresh pool item with
+      // just this one entry. pattern reflects how many sessions the
+      // subject currently has on the grid overall (used to pick a sensible
+      // label/toggle default), not what gets pulled in — that's this entry
+      // alone. Reading `entries` here (the component's own prop/state, not
+      // the ref) is safe precisely because this branch only runs the FIRST
+      // time a subject is pulled out — by construction nothing else can
+      // have raced ahead of it to mutate entries first.
+      const siblingCount = entries.filter(e => e.subject_id === entry.subject_id).length;
+      const subjectType  = entry.subjects?.subject_type;
+      const pattern = subjectType === "lecture_only"
+        ? (siblingCount >= 2 ? "split" : "single_day")
+        : subjectType === "lecture_lab"
+          ? (siblingCount >= 2 ? "split_lec_lab" : "combined_lec_lab")
+          : subjectType === "ojt"
+            ? "ojt"
+            : "pe";
+      const poolItemId = crypto.randomUUID();
+      decision = { type: "fresh", poolItemId };
+      nextPool = [...prevPool, {
+        poolItemId,
+        subject:    entry.subjects,
+        sectionId:  entry.section_id,
+        teacherId:  entry.teacher_id,
+        teacher:    entry.teachers,
+        pattern,
+        sourceEntryIds: [entry.id],
+        // No venueId/venue carried over — same fresh-start reasoning as
+        // the reopen/merge branches above.
+        parts: [{
+          partId:          crypto.randomUUID(),
+          sessionType:     entry.session_type,
+          durationMinutes: entry.duration_minutes,
+          venueId:         null,
+          venue:           null,
+          placed:          false,
+        }],
+      }];
     }
 
-    // Nothing pooled for this subject yet — start a fresh pool item with
-    // just this one entry. pattern reflects how many sessions the subject
-    // currently has on the grid overall (used to pick a sensible label/
-    // toggle default), not what gets pulled in — that's this entry alone.
-    const siblingCount = entries.filter(e => e.subject_id === entry.subject_id).length;
-    const subjectType   = entry.subjects?.subject_type;
-    const pattern = subjectType === "lecture_only"
-      ? (siblingCount >= 2 ? "split" : "single_day")
-      : subjectType === "lecture_lab"
-        ? (siblingCount >= 2 ? "split_lec_lab" : "combined_lec_lab")
-        : subjectType === "ojt"
-          ? "ojt"
-          : "pe";
-
+    pooledSubjectsRef.current = nextPool;
+    setPooledSubjects(nextPool);
     setEntries(prev => prev.filter(e => e.id !== entry.id));
 
-    const poolItemId = crypto.randomUUID();
-    setPooledSubjects(prev => [...prev, {
-      poolItemId,
-      subject:    entry.subjects,
-      sectionId:  entry.section_id,
-      teacherId:  entry.teacher_id,
-      teacher:    entry.teachers,
-      pattern,
-      sourceEntryIds: [entry.id],
-      // No venueId/venue carried over — same fresh-start reasoning as the
-      // reopen/merge branches above.
-      parts: [{
-        partId:          crypto.randomUUID(),
-        sessionType:     entry.session_type,
-        durationMinutes: entry.duration_minutes,
-        venueId:         null,
-        venue:           null,
-        placed:          false,
-      }],
-    }]);
-
-    // Unscheduling has nothing to review — unlike a drop onto the grid,
-    // pulling a subject out is always unconditionally valid — so save it
-    // immediately instead of queuing it for a manual Save click.
-    const ok = await autoSaveChange({ type: "unschedule", entryIds: [entry.id], poolItemId });
-    if (!ok) {
+    const revert = () => {
       setEntries(prev => [...prev, entry]);
-      setPooledSubjects(prev => prev.filter(item => item.poolItemId !== poolItemId));
+      const reverted = decision.type === "fresh"
+        ? pooledSubjectsRef.current.filter(item => item.poolItemId !== decision.poolItemId)
+        : pooledSubjectsRef.current.map(item => item.poolItemId === decision.poolItemId ? decision.before : item);
+      pooledSubjectsRef.current = reverted;
+      setPooledSubjects(reverted);
       showPoolToast("Save failed. This subject was not unscheduled. Please try again.");
-    }
+    };
+
+    const ok = decision.type === "reopen"
+      ? await autoSaveChange({ type: "reopen", entryIds: [entry.id], poolItemId: decision.poolItemId, partId: decision.partId })
+      // "reopen"/"unschedule" both delete a real row — nothing left to
+      // review, so this auto-saves immediately instead of queuing for a
+      // manual Save click, same as every other pool unschedule.
+      : await autoSaveChange({ type: "unschedule", entryIds: [entry.id], poolItemId: decision.poolItemId });
+    if (!ok) revert();
   }
 
   // Placing a pool part onto the grid — mirrors handleDrop, but the entry

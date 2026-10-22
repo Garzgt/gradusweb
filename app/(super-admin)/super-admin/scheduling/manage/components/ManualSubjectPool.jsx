@@ -16,18 +16,47 @@ const FIXED_PATTERN_LABEL = {
   ojt:              "OJT",
 };
 
+// Dispatches to one of two components rather than conditionally skipping
+// useDraggable inside a single one (not allowed — hooks can't be called
+// conditionally). That distinction is what actually matters here: a
+// *disabled* useDraggable still registers its id with dnd-kit's shared drag
+// context, and while a part is placed, the real grid block it was
+// optimistically turned into briefly carries that exact same id (see
+// handlePoolPlace's syntheticId in ManagePanel.jsx) — two components
+// simultaneously claiming one id. Rendering a plain, non-hook div instead
+// of a merely-disabled draggable button while placed means nothing is
+// registered to collide with, and the problem this caused (hold-drag
+// silently stops working, only for the one part that went through a
+// place-then-unschedule-again cycle, fixed only by a full page refresh —
+// i.e. dnd-kit's own internal registry got corrupted, not anything in
+// pooledSubjects) can't happen anymore.
 function PoolPart({ item, part, onArmPart, armedPartId }) {
-  const isArmed   = armedPartId === part.partId;
-  const isPlaced  = part.placed;
-  const durLabel  = part.durationMinutes >= 60
+  if (part.placed) {
+    return (
+      <button
+        type="button"
+        className={`${styles.poolPartChip} ${styles.poolPartChipPlaced}`}
+        disabled
+        title="Already placed on the grid"
+      >
+        Placed
+      </button>
+    );
+  }
+  return <DraggablePoolPart item={item} part={part} onArmPart={onArmPart} armedPartId={armedPartId} />;
+}
+
+function DraggablePoolPart({ item, part, onArmPart, armedPartId }) {
+  const isArmed  = armedPartId === part.partId;
+  const durLabel = part.durationMinutes >= 60
     ? `${(part.durationMinutes / 60).toFixed(part.durationMinutes % 60 === 0 ? 0 : 1)}h`
     : `${part.durationMinutes}m`;
 
   // Same payload either way: a plain click arms it (click a grid cell next
-  // to place), or — new — pressing and dragging it straight onto the grid
-  // places it in one gesture, mirroring how an already-placed block is
-  // moved. useDraggable's own activation distance is what lets a plain
-  // click still fire onClick below instead of starting a drag (same combo
+  // to place), or pressing and dragging it straight onto the grid places it
+  // in one gesture, mirroring how an already-placed block is moved.
+  // useDraggable's own activation distance is what lets a plain click still
+  // fire onClick below instead of starting a drag (same combo
   // DraggableBlock already relies on for its own click vs. drag split).
   const payload = {
     id:               part.partId,
@@ -48,9 +77,8 @@ function PoolPart({ item, part, onArmPart, armedPartId }) {
   };
 
   const { setNodeRef, attributes, listeners } = useDraggable({
-    id:       part.partId,
-    disabled: isPlaced,
-    data:     { part: payload },
+    id:   part.partId,
+    data: { part: payload },
   });
 
   return (
@@ -59,12 +87,11 @@ function PoolPart({ item, part, onArmPart, armedPartId }) {
       {...attributes}
       {...listeners}
       type="button"
-      className={`${styles.poolPartChip} ${isArmed ? styles.poolPartChipArmed : ""} ${isPlaced ? styles.poolPartChipPlaced : ""}`}
-      disabled={isPlaced}
+      className={`${styles.poolPartChip} ${isArmed ? styles.poolPartChipArmed : ""}`}
       onClick={() => onArmPart(payload)}
-      title={isPlaced ? "Already placed on the grid" : `Drag onto the grid, or click then click a grid cell (${durLabel})`}
+      title={`Drag onto the grid, or click then click a grid cell (${durLabel})`}
     >
-      {isPlaced ? "Placed" : durLabel}
+      {durLabel}
     </button>
   );
 }
