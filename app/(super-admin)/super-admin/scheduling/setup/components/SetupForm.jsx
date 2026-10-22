@@ -3,8 +3,6 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import styles from "../page.module.css";
-import ScopeSelector from "./ScopeSelector";
-import RegenerationModeSelector from "./RegenerationModeSelector";
 import WeeklyClassDays from "./WeeklyClassDays";
 import { saveWeeklyClassDayCapsAction } from "../actions/weeklyClassDaysActions";
 
@@ -95,7 +93,7 @@ function IconArrow() {
 }
 
 /* ── Component ── */
-export default function SetupForm({ activeTerm, readiness, programs, sections, latestLog, initialWeeklyDays: dbWeeklyDays }) {
+export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays }) {
   const router = useRouter();
   // Weekly Class Days is sourced from the database, scoped to this term —
   // not from the shared localStorage cache — so each semester keeps its own
@@ -103,28 +101,13 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
   const initialWeeklyDays = mergeWeeklyDaysWithDefaults(dbWeeklyDays ?? {}, programs);
 
   /* All state reads from localStorage on first mount via lazy initializers */
-  const [scope,             setScope]             = useState(() => boot().scope             ?? "full");
-  const [mode,              setMode]              = useState(() => boot().mode              ?? "full");
-  const [selectedProgramId, setSelectedProgramId] = useState(() => boot().selectedProgramId ?? "");
-  const [selectedSectionId, setSelectedSectionId] = useState(() => boot().selectedSectionId ?? "");
   const [notes,             setNotes]             = useState(() => boot().notes             ?? "");
   const [weeklyDays,        setWeeklyDays]        = useState(() => initialWeeklyDays);
-  const [filterProgram,     setFilterProgram]     = useState(() => boot().filterProgram     ?? "");
-  const [filterYear,        setFilterYear]        = useState(() => boot().filterYear        ?? null);
 
   /* Persist all config to localStorage whenever anything changes */
   useEffect(() => {
-    writeCache({
-      scope,
-      mode,
-      selectedProgramId,
-      selectedSectionId,
-      notes,
-      weeklyDays,
-      filterProgram,
-      filterYear,
-    });
-  }, [scope, mode, selectedProgramId, selectedSectionId, notes, weeklyDays, filterProgram, filterYear]);
+    writeCache({ notes, weeklyDays });
+  }, [notes, weeklyDays]);
 
   const termId = activeTerm?.id ?? null;
 
@@ -167,45 +150,24 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
     running: "Running…",        pending: "Queued",
   };
 
-  /* Proceed */
+  /* Proceed — generation is always full schedule / full regeneration now
+     (see generateActions.js's startGeneration), so there's nothing scope-
+     or mode-related left to pass through the URL. */
   function handleProceed() {
     if (criticalFailed || !termId) return;
 
-    writeCache({
-      scope,
-      mode,
-      selectedProgramId,
-      selectedSectionId,
-      notes,
-      weeklyDays,
-      filterProgram,
-      filterYear,
-    });
+    writeCache({ notes, weeklyDays });
 
-    const p = new URLSearchParams({ scope, mode });
-    if (scope === "per_program" && selectedProgramId) p.set("programId", selectedProgramId);
-    if (scope === "per_section" && selectedSectionId) p.set("sectionId", selectedSectionId);
+    const p = new URLSearchParams();
     if (notes.trim()) p.set("notes", notes.trim());
-    router.push(`/super-admin/scheduling/generate?${p.toString()}`);
+    const qs = p.toString();
+    router.push(`/super-admin/scheduling/generate${qs ? `?${qs}` : ""}`);
   }
 
   function handleReset() {
-    setScope("full");
-    setMode("full");
-    setSelectedProgramId("");
-    setSelectedSectionId("");
     setNotes("");
     setWeeklyDays(buildDefaultWeeklyDays(programs));
-    setFilterProgram("");
-    setFilterYear(null);
   }
-
-  /* Section filter computed values */
-  const filteredSections = sections.filter((s) => {
-    if (filterProgram && s.programs?.code !== filterProgram) return false;
-    if (filterYear !== null && s.year_level !== filterYear) return false;
-    return true;
-  });
 
   return (
     <div className={styles.page}>
@@ -274,128 +236,6 @@ export default function SetupForm({ activeTerm, readiness, programs, sections, l
         </div>
 
         <div className={styles.configBody}>
-
-          {/* Scope */}
-          <div className={styles.configSection}>
-            <div className={styles.configSectionLabel}>
-              <span className={styles.configSectionIcon}>
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" />
-                </svg>
-              </span>
-              Generation Scope
-            </div>
-            <ScopeSelector value={scope} onChange={setScope} disabled={!termId} />
-
-            {scope === "per_program" && (
-              <div className={styles.subSelectGroup}>
-                <span className={styles.subSelectLabel}>Select Program</span>
-                <div className={styles.subSelectWrap}>
-                  <select className={styles.subSelect} value={selectedProgramId} onChange={(e) => setSelectedProgramId(e.target.value)}>
-                    <option value="">— All programs —</option>
-                    {programs.map((p) => (
-                      <option key={p.id} value={p.id}>{p.code} — {p.name}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            )}
-
-            {scope === "per_section" && (
-              <div className={styles.sectionFilter}>
-
-                {/* Department chips — uses full programs prop so all programs appear */}
-                <div className={styles.sectionFilterGroup}>
-                  <span className={styles.sectionFilterLabel}>Department</span>
-                  <div className={styles.filterChips}>
-                    <button
-                      type="button"
-                      className={`${styles.filterChip} ${filterProgram === "" ? styles.filterChipActive : ""}`}
-                      onClick={() => { setFilterProgram(""); setSelectedSectionId(""); }}
-                    >
-                      All
-                    </button>
-                    {programs.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        className={`${styles.filterChip} ${filterProgram === p.code ? styles.filterChipActive : ""}`}
-                        onClick={() => { setFilterProgram(filterProgram === p.code ? "" : p.code); setSelectedSectionId(""); }}
-                      >
-                        {p.code}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Year level chips */}
-                <div className={styles.sectionFilterGroup}>
-                  <span className={styles.sectionFilterLabel}>Year Level</span>
-                  <div className={styles.filterChips}>
-                    <button
-                      type="button"
-                      className={`${styles.filterChip} ${filterYear === null ? styles.filterChipActive : ""}`}
-                      onClick={() => { setFilterYear(null); setSelectedSectionId(""); }}
-                    >
-                      All
-                    </button>
-                    {[1, 2, 3, 4].map((yr) => (
-                      <button
-                        key={yr}
-                        type="button"
-                        className={`${styles.filterChip} ${filterYear === yr ? styles.filterChipActive : ""}`}
-                        onClick={() => { setFilterYear(filterYear === yr ? null : yr); setSelectedSectionId(""); }}
-                      >
-                        Year {yr}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Section select */}
-                <div className={`${styles.sectionFilterGroup} ${styles.sectionFilterGroupFill}`}>
-                  <div className={styles.sectionSelectHeader}>
-                    <span className={styles.sectionFilterLabel}>Section</span>
-                    <span className={`${styles.sectionCountBadge} ${filteredSections.length === 0 ? styles.sectionCountBadgeEmpty : ""}`}>
-                      {filteredSections.length} found
-                    </span>
-                  </div>
-                  {filteredSections.length > 0 ? (
-                    <div className={styles.subSelectWrap}>
-                      <select
-                        className={styles.subSelect}
-                        value={selectedSectionId}
-                        onChange={(e) => setSelectedSectionId(e.target.value)}
-                      >
-                        <option value="">— Select a section —</option>
-                        {filteredSections.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.section_code} · Year {s.year_level} ({s.programs?.code ?? "—"})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : (
-                    <p className={styles.sectionEmpty}>No sections match the selected filters.</p>
-                  )}
-                </div>
-
-              </div>
-            )}
-          </div>
-
-          {/* Mode */}
-          <div className={styles.configSection}>
-            <div className={styles.configSectionLabel}>
-              <span className={styles.configSectionIcon}>
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 .49-3.51" />
-                </svg>
-              </span>
-              Regeneration Mode
-            </div>
-            <RegenerationModeSelector value={mode} onChange={setMode} disabled={!termId} />
-          </div>
 
           {/* Weekly Class Days */}
           <div className={styles.configSection}>

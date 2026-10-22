@@ -137,13 +137,12 @@ export default function GeneratePanel({
     try {
       const sectionDayCapRules = getSectionDayCapRulesFromSetupCache();
 
-      const result = await startGeneration({
-        scope,
-        mode,
-        programId:  scope === "per_program" ? (programId  ?? undefined) : undefined,
-        sectionId:  scope === "per_section" ? (sectionId  ?? undefined) : undefined,
-        notes,
-      });
+      // Generation is always full schedule / full regeneration now —
+      // startGeneration no longer accepts scope/mode/programId/sectionId
+      // at all (see generateActions.js); scope/mode here are display-only
+      // props that always resolve to "full" since Setup no longer sends
+      // anything else.
+      const result = await startGeneration({ notes });
       const newJob = {
         id: result.logId,
         status: "pending",
@@ -164,7 +163,6 @@ export default function GeneratePanel({
         body: JSON.stringify({
           logId: result.logId,
           termId: result.termId,
-          sectionId: scope === "per_section" ? sectionId : undefined,
           sectionDayCapRules,
         }),
       }).catch(() => {});

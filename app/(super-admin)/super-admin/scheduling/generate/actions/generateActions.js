@@ -1,26 +1,12 @@
 "use server";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 
-/* ── DB enum value maps ── */
-const SCOPE_TO_DB = {
-  full:        "whole_term",
-  per_program: "program",
-  per_section: "single_section",
-};
-
-// full_regeneration is only valid for whole_term scope.
-// For per_section / per_program, "full" means replace_section.
-function resolveModeToDb(mode, scope) {
-  if (mode === "full" && scope !== "full") return "replace_section";
-  const map = {
-    full:     "full_regeneration",
-    scoped:   "generate_unscheduled",
-    targeted: "replace_section",
-  };
-  return map[mode] ?? mode;
-}
-
-/* Normalize a log row from DB enum values to UI-friendly values */
+/* Normalize a log row from DB enum values to UI-friendly values. The
+   non-"full" scope/mode values (program, single_section, multiple_sections,
+   year_level, generate_unscheduled, replace_section) can still appear in
+   OLDER rows from before generation was locked to full schedule / full
+   regeneration — kept here so Recent Runs still renders their history
+   correctly, even though nothing can produce them going forward. */
 function normalizeLog(log) {
   if (!log) return null;
   const statusMap  = { completed: "done", cancelled: "failed" };
@@ -34,7 +20,12 @@ function normalizeLog(log) {
   };
 }
 
-export async function startGeneration({ scope, mode, programId, sectionId, notes }) {
+// Generation is always a full-schedule, full-regeneration run — the earlier
+// per-program/per-section scopes and the scoped/targeted regeneration modes
+// were removed from the Setup page's UI on request, and this is the
+// matching backend guarantee: no caller can request anything narrower than
+// "whole_term" / "full_regeneration" no matter what gets passed in.
+export async function startGeneration({ notes } = {}) {
   const { data: term, error: termError } = await supabaseAdmin
     .from("academic_terms")
     .select("id")
@@ -45,28 +36,15 @@ export async function startGeneration({ scope, mode, programId, sectionId, notes
   if (termError) throw termError;
   if (!term) throw new Error("No active academic term found.");
 
-  const dbScope = SCOPE_TO_DB[scope] ?? scope;
-  const dbMode  = resolveModeToDb(mode, scope);
-
-  if (scope === "per_section" && !sectionId) {
-    throw new Error("Select a section before starting generation.");
-  }
-
-  const insertData = {
-    term_id:           term.id,
-    scope:             dbScope,
-    regeneration_mode: dbMode,
-    status:            "pending",
-    notes:             notes || null,
-  };
-
-  if (scope === "per_program" && programId) {
-    insertData.program_id = programId;
-  }
-
   const { data: log, error: logError } = await supabaseAdmin
     .from("schedule_generation_logs")
-    .insert(insertData)
+    .insert({
+      term_id:           term.id,
+      scope:             "whole_term",
+      regeneration_mode: "full_regeneration",
+      status:            "pending",
+      notes:             notes || null,
+    })
     .select("id")
     .single();
 
