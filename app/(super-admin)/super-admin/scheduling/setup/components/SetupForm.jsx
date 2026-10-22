@@ -5,8 +5,10 @@ import Link from "next/link";
 import styles from "../page.module.css";
 import WeeklyClassDays from "./WeeklyClassDays";
 import GenerationEndTimeControl from "./GenerationEndTimeControl";
+import TeachersFollowEndTimeToggle from "./TeachersFollowEndTimeToggle";
 import { saveWeeklyClassDayCapsAction } from "../actions/weeklyClassDaysActions";
 import { adjustGenerationEndTime } from "../actions/generationEndTimeActions";
+import { setTeachersFollowEndTime } from "../actions/teachersFollowEndTimeActions";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 const YEAR_LEVELS = [1, 2, 3, 4];
@@ -95,7 +97,7 @@ function IconArrow() {
 }
 
 /* ── Component ── */
-export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime }) {
+export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialIgnoreTeacherWindowEnd }) {
   const router = useRouter();
   // Weekly Class Days is sourced from the database, scoped to this term —
   // not from the shared localStorage cache — so each semester keeps its own
@@ -111,6 +113,11 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
   const [generationEndTime,          setGenerationEndTime]          = useState(initialGenerationEndTime ?? "17:30");
   const [isAdjustingGenerationEnd,   setIsAdjustingGenerationEnd]   = useState(false);
   const [generationEndError,         setGenerationEndError]         = useState(null);
+
+  // Live, reversible generation-time rule — not a rewrite of
+  // teacher_availability rows. See lib/schedulingHours.js.
+  const [teachersFollowEndTime,      setTeachersFollowEndTimeState] = useState(Boolean(initialIgnoreTeacherWindowEnd));
+  const [isSavingTeachersFollow,     setIsSavingTeachersFollow]     = useState(false);
 
   /* Persist all config to localStorage whenever anything changes */
   useEffect(() => {
@@ -186,6 +193,17 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
       setGenerationEndTime(result.generationEndTime);
     } else if (result.message) {
       setGenerationEndError(result.message);
+    }
+  }
+
+  async function handleToggleTeachersFollowEndTime(nextValue) {
+    setIsSavingTeachersFollow(true);
+    // Optimistic — reverted below only if the save actually fails.
+    setTeachersFollowEndTimeState(nextValue);
+    const result = await setTeachersFollowEndTime(nextValue);
+    setIsSavingTeachersFollow(false);
+    if (!result?.success) {
+      setTeachersFollowEndTimeState(!nextValue);
     }
   }
 
@@ -290,6 +308,11 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
             {generationEndError && (
               <p className={styles.genEndError}>{generationEndError}</p>
             )}
+            <TeachersFollowEndTimeToggle
+              checked={teachersFollowEndTime}
+              isSaving={isSavingTeachersFollow}
+              onChange={handleToggleTeachersFollowEndTime}
+            />
           </div>
 
           {/* Notes */}

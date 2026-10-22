@@ -570,6 +570,61 @@
   margin: 0;
 }
 
+/* ── Teachers Follow Generation End Time toggle — same row shape as
+   .genEndRow above, with a checkbox-driven switch instead of steppers.
+   Toggle visuals copied from system-settings/page.module.css's
+   .toggleSwitch/.toggleInput/.toggleTrack for visual consistency across
+   the admin app (CSS Modules are scoped per file, so the classes are
+   duplicated here rather than shared). ── */
+.teacherEndToggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: #fafcff;
+  border: 1.5px solid #dce4ef;
+  border-radius: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.teacherEndToggleInfo { flex: 1; min-width: 220px; }
+.teacherEndToggleLabel { font-size: 0.84rem; color: #1c3356; font-weight: 600; }
+.teacherEndToggleHint {
+  display: block;
+  font-size: 0.74rem;
+  color: #9aabbc;
+  margin-top: 2px;
+  max-width: 480px;
+}
+
+.toggleSwitch { position: relative; width: 40px; height: 23px; flex-shrink: 0; }
+.toggleInput { position: absolute; opacity: 0; width: 0; height: 0; }
+.toggleTrack {
+  position: absolute;
+  inset: 0;
+  background: #cbd5e1;
+  border-radius: 100px;
+  cursor: pointer;
+  transition: background 0.18s;
+}
+.toggleTrack::before {
+  content: "";
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  left: 3px;
+  top: 3px;
+  background: #ffffff;
+  border-radius: 50%;
+  transition: transform 0.18s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+.toggleInput:checked + .toggleTrack { background: #3b82f6; }
+.toggleInput:checked + .toggleTrack::before { transform: translateX(17px); }
+.toggleInput:disabled + .toggleTrack { opacity: 0.5; cursor: not-allowed; }
+
 /* ── Notes ── */
 .notesField {
   width: 100%;
