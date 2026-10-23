@@ -1,25 +1,19 @@
 import styles from "./loading.module.css";
 
-function SkeletonVenueCard() {
+function SkeletonRow() {
   return (
-    <div className={styles.venueCard}>
-      <div className={styles.venueCardBody}>
-        <div className={`${styles.shimmer} ${styles.venueIconBox}`} />
-        <div className={styles.venueInfoLines}>
-          <div className={`${styles.shimmer} ${styles.cellLine}`} style={{ width: "70%" }} />
-          <div className={`${styles.shimmer} ${styles.cellLineSm}`} style={{ width: "50%" }} />
-          <div className={`${styles.shimmer} ${styles.cellLineSm}`} style={{ width: "38%" }} />
+    <tr>
+      <td><div className={`${styles.shimmer} ${styles.cellLine}`} style={{ width: "65%" }} /></td>
+      <td><div className={`${styles.shimmer} ${styles.cellBadge}`} /></td>
+      <td><div className={`${styles.shimmer} ${styles.cellBadge}`} style={{ width: 36 }} /></td>
+      <td><div className={`${styles.shimmer} ${styles.cellBadge}`} style={{ width: 70 }} /></td>
+      <td>
+        <div className={styles.rowActions}>
+          <div className={`${styles.shimmer} ${styles.actionBtn}`} />
+          <div className={`${styles.shimmer} ${styles.actionBtn}`} />
         </div>
-      </div>
-      <div className={styles.venueCardFooter}>
-        <div className={`${styles.shimmer} ${styles.footerBadge}`} />
-        <div className={styles.footerActions}>
-          <div className={`${styles.shimmer} ${styles.footerBtn}`} />
-          <div className={`${styles.shimmer} ${styles.footerBtn}`} />
-          <div className={`${styles.shimmer} ${styles.footerBtn}`} />
-        </div>
-      </div>
-    </div>
+      </td>
+    </tr>
   );
 }
 
@@ -29,10 +23,14 @@ export default function Loading() {
       <div className={`${styles.shimmer} ${styles.headerCard}`} />
       <div className={`${styles.shimmer} ${styles.filterCard}`} />
 
-      <div className={styles.venueGrid}>
-        {Array.from({ length: 8 }).map((_, i) => (
-          <SkeletonVenueCard key={i} />
-        ))}
+      <div className={styles.tableCard}>
+        <table className={styles.table}>
+          <tbody>
+            {Array.from({ length: 8 }).map((_, i) => (
+              <SkeletonRow key={i} />
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

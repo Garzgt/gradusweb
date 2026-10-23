@@ -7,6 +7,7 @@ import {
   deleteVenue,
   toggleVenueActive,
   setVenueAllowedPrograms,
+  getVenueAvailabilityForSlot,
 } from "../services/venueService";
 
 export async function createVenueAction(payload) {
@@ -52,5 +53,16 @@ export async function toggleVenueActiveAction(id, isActive) {
     return { success: true };
   } catch (err) {
     return { success: false, message: err.message ?? "Failed to update venue status." };
+  }
+}
+
+// Pure read, no mutation — no revalidatePath needed, unlike every action above.
+export async function getVenueAvailabilityForSlotAction({ termId, dayOfWeek, startTime, endTime }) {
+  try {
+    if (!termId) return { success: false, message: "No active term.", venues: [] };
+    const venues = await getVenueAvailabilityForSlot({ termId, dayOfWeek, startTime, endTime });
+    return { success: true, venues };
+  } catch (err) {
+    return { success: false, message: err.message ?? "Failed to check availability.", venues: [] };
   }
 }

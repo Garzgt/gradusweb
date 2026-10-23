@@ -371,87 +371,56 @@
   background: #f1f3fa;
 }
 
-/* ── Venue grid ── */
-.venueGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 10px;
-}
-
-/* ── Venue card ── */
-.venueCard {
+/* ── Venue table ── */
+.tableCard {
   background: #ffffff;
   border: 1px solid #e4eaf2;
   border-radius: 10px;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-  transition: box-shadow 120ms ease, border-color 120ms ease;
+  overflow-x: auto;
 }
 
-.venueCard:hover {
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.09);
-  border-color: #c4d2e6;
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 620px;
 }
 
-.venueCardBody {
-  padding: 18px 18px 14px;
-  flex: 1;
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
+.table th {
+  background: #f7f9fc;
+  border-bottom: 1px solid #e4eaf2;
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9aabbc;
+  white-space: nowrap;
 }
 
-.venueIconBox {
-  width: 42px;
-  height: 42px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: #f1f5f9;
-  border: 1px solid #e4eaf2;
-  color: #4a87d0;
+.table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #f0f3f7;
+  font-size: 0.85rem;
+  color: #2c3e50;
+  vertical-align: middle;
 }
 
-.venueInfo {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
+.table tbody tr:last-child td { border-bottom: none; }
+.table tbody tr:hover td { background: #fafbfd; }
 
-.venueName {
-  font-size: 0.92rem;
+.venueNameCell {
   font-weight: 700;
   color: #1e2f45;
-  line-height: 1.35;
-  word-break: break-word;
-  margin: 0;
-}
-
-.venueTypeLabel {
-  font-size: 0.8rem;
-  color: #6b7d94;
-  margin: 0;
-  line-height: 1.4;
-}
-
-/* ── Card footer ── */
-.venueCardFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-  border-top: 1px solid #f0f3f7;
-  background: #fafbfd;
+  font-size: 0.88rem;
 }
 
 .venueActions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 5px;
 }
 
@@ -467,10 +436,30 @@
   white-space: nowrap;
 }
 
-.typeTagLecture,
-.typeTagLab,
-.typeTagOpenArea,
-.typeTagOffCampus,
+.typeTagLecture {
+  background: #eff6ff;
+  border: 1px solid #d0e4f7;
+  color: #2b6fa0;
+}
+
+.typeTagLab {
+  background: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  color: #6d28d9;
+}
+
+.typeTagOpenArea {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+}
+
+.typeTagOffCampus {
+  background: #fff7ed;
+  border: 1px solid #fde8c0;
+  color: #b45309;
+}
+
 .typeTagDefault {
   background: #f1f5f9;
   border: 1px solid #e4eaf2;
@@ -518,17 +507,6 @@
   flex-shrink: 0;
 }
 
-/* ── Card action rail (kept for compatibility) ── */
-.cardActionRail {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
-  padding: 8px 14px;
-  background: #fafbfd;
-  border-top: 1px solid #f0f3f7;
-}
-
 .iconActionBtn {
   width: 30px;
   height: 30px;
@@ -560,11 +538,6 @@
 
 .iconActionBtnDanger:hover {
   background: #fee2e2;
-}
-
-.actionIcon {
-  width: 14px;
-  height: 14px;
 }
 
 /* ── Empty state ── */
@@ -1241,6 +1214,31 @@
   cursor: not-allowed;
 }
 
+.pageHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.btnSecondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #ffffff;
+  color: #1c3356;
+  border: 1.5px solid #c7d4e6;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 80ms ease, border-color 80ms ease;
+  white-space: nowrap;
+}
+.btnSecondary:hover:not(:disabled) { background: #f5f8fc; border-color: #8fabce; }
+.btnSecondary:disabled { opacity: 0.55; cursor: not-allowed; }
+
 .btnSubmit {
   background: #1c3356;
   color: #ffffff;
@@ -1300,10 +1298,6 @@
     margin-left: 0;
   }
 
-  .venueGrid {
-    grid-template-columns: 1fr;
-  }
-
   .formGrid {
     grid-template-columns: 1fr;
   }
@@ -1313,6 +1307,7 @@
   }
 
   .btnPrimary,
+  .btnSecondary,
   .btnCancel,
   .btnSubmit,
   .btnDanger {
@@ -1333,4 +1328,218 @@
     font-size: 10px;
     padding: 2px 7px;
   }
+}
+
+/* ─────────────────────────────────────────────
+   Find Room Availability modal  (fa = find availability)
+───────────────────────────────────────────── */
+
+.faPanel {
+  background: #ffffff;
+  border-radius: 14px;
+  width: min(720px, 95vw);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.20);
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.faDayRow { display: flex; gap: 8px; }
+
+.faDayChip {
+  flex: 1;
+  height: 40px;
+  border-radius: 10px;
+  border: 1.5px solid #dce4ef;
+  background: #fafcff;
+  color: #4b5568;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+.faDayChip:hover:not(.faDayChipActive) { border-color: #a0b8d8; background: #f0f6ff; color: #2b6fa0; }
+.faDayChipActive {
+  border-color: #4a87d0;
+  background: #1c3356;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(28, 51, 86, 0.28);
+}
+
+.faTimeRow { display: flex; align-items: center; gap: 10px; }
+.faTimeSelectWrap { position: relative; flex: 1; min-width: 0; }
+.faTimeSep { font-size: 0.8rem; font-weight: 600; color: #9aabbc; flex-shrink: 0; }
+
+.faPrompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 20px;
+  color: #9aabbc;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.faPromptIcon { color: #c7d4e6; }
+
+.faSpinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid #e4eaf2;
+  border-top-color: #4a87d0;
+  border-radius: 50%;
+  animation: faSpin 700ms linear infinite;
+}
+@keyframes faSpin { to { transform: rotate(360deg); } }
+
+.faSummaryBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f7f9fc;
+  border: 1px solid #e4eaf2;
+  border-radius: 9px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: #4b5568;
+}
+.faSummaryBar strong { color: #1c3356; }
+
+.faSummaryBarTrack {
+  width: 110px;
+  height: 6px;
+  border-radius: 100px;
+  background: #e4eaf2;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.faSummaryBarFill {
+  height: 100%;
+  background: #16a34a;
+  border-radius: 100px;
+  transition: width 200ms ease;
+}
+
+.faGroup { margin-bottom: 18px; }
+.faGroup:last-child { margin-bottom: 0; }
+
+.faGroupHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7a93b0;
+  margin-bottom: 10px;
+}
+
+.faGroupDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.faGroupCount {
+  color: #c2cedd;
+  font-weight: 700;
+}
+
+.faCardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  /* Each card hugs its own content height instead of stretching to match
+     the tallest card in its row — a card with no conflicts shouldn't carry
+     a block of dead space just because its row neighbor has a long list. */
+  align-items: start;
+}
+
+.faCard {
+  border: 1.5px solid #e4eaf2;
+  border-radius: 10px;
+  padding: 13px 14px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.04);
+}
+.faCardBusy { background: #fafbfc; }
+
+.faCardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.faCardHeadText { min-width: 0; }
+
+.faCardName {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #1e2f45;
+  margin: 0 0 6px 0;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.faCardMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.faCardSubtype {
+  font-size: 0.70rem;
+  font-weight: 600;
+  color: #9aabbc;
+  line-height: 1;
+}
+
+.faStatusAvail,
+.faStatusBusy {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 100px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.faStatusAvail { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+.faStatusBusy  { background: #fef2f2; color: #dc2626; border: 1px solid #fcd5d5; }
+
+.faConflictList {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e4eaf2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.faConflictRow { display: flex; flex-direction: column; gap: 1px; }
+
+.faConflictSubject {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #1e2f45;
+}
+
+.faConflictDetail {
+  font-size: 0.70rem;
+  color: #9aabbc;
+}
+
+@media (max-width: 560px) {
+  .faDayRow { flex-wrap: wrap; }
+  .faDayChip { flex: 1 1 30%; }
+  .faCardGrid { grid-template-columns: 1fr; }
 }

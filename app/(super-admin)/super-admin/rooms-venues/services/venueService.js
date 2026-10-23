@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
+import { isTimeOverlap } from "../../../../../lib/scheduling/timeSlotUtils";
 
 // venue_program_restrictions is scoped per term — each semester keeps its own
 // independent "Allowed Programs" configuration per venue. Fetched as a
@@ -102,4 +103,72 @@ export async function toggleVenueActive(id, isActive) {
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
     .eq("id", id);
   if (error) throw error;
+}
+
+function formatTeacherName(t) {
+  if (!t) return "Unassigned";
+  return [t.first_name, t.middle_name, t.last_name].filter(Boolean).join(" ");
+}
+
+// "Find Room Availability" — every active venue, tagged with whether it's
+// free for the given day+time window this term, and (if not) exactly what's
+// occupying it. Deliberately NOT subject/program-eligibility filtered like
+// Manage's own getAvailableVenues (manageActions.js) — this answers "is this
+// room physically free," a broader question than "is this room usable for
+// subject X," useful for ad-hoc requests unrelated to any one subject.
+// Off-campus venues are excluded entirely — this feature is for checking
+// physical, on-campus rooms, not external sites.
+export async function getVenueAvailabilityForSlot({ termId, dayOfWeek, startTime, endTime }) {
+  if (!termId) return [];
+
+  const [{ data: venues, error: venuesErr }, { data: entries, error: entriesErr }] = await Promise.all([
+    supabaseAdmin
+      .from("venues")
+      .select("id, name, venue_type, venue_subtype")
+      .eq("is_active", true)
+      .neq("venue_type", "off_campus")
+      .order("name"),
+    supabaseAdmin
+      .from("schedule_entries")
+      .select(`
+        venue_id, start_time, end_time,
+        subjects!subject_id(subject_code, title, color_hex),
+        sections!section_id(section_code, programs(code)),
+        teachers!teacher_id(first_name, middle_name, last_name)
+      `)
+      .eq("term_id", termId)
+      .eq("day_of_week", dayOfWeek),
+  ]);
+  if (venuesErr) throw venuesErr;
+  if (entriesErr) throw entriesErr;
+
+  const conflictsByVenue = new Map();
+  for (const e of entries ?? []) {
+    if (!e.venue_id || !isTimeOverlap(startTime, endTime, e.start_time, e.end_time)) continue;
+    const list = conflictsByVenue.get(e.venue_id) ?? [];
+    list.push({
+      subjectCode: e.subjects?.subject_code ?? "—",
+      subjectTitle: e.subjects?.title ?? "",
+      colorHex: e.subjects?.color_hex ?? null,
+      sectionCode: e.sections?.section_code ?? "—",
+      programCode: e.sections?.programs?.code ?? "",
+      teacherName: formatTeacherName(e.teachers),
+      startTime: e.start_time,
+      endTime: e.end_time,
+    });
+    conflictsByVenue.set(e.venue_id, list);
+  }
+  for (const list of conflictsByVenue.values()) list.sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+  return (venues ?? []).map((v) => {
+    const conflicts = conflictsByVenue.get(v.id) ?? [];
+    return {
+      id: v.id,
+      name: v.name,
+      venue_type: v.venue_type,
+      venue_subtype: v.venue_subtype,
+      isAvailable: conflicts.length === 0,
+      conflicts,
+    };
+  });
 }

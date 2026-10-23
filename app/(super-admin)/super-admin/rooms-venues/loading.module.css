@@ -33,77 +33,46 @@
   border-radius: 10px;
 }
 
-/* ── Venue grid skeleton ── */
-.venueGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 10px;
-}
-
-.venueCard {
+/* ── Table skeleton ── */
+.tableCard {
   background: #ffffff;
   border: 1px solid #e4eaf2;
   border-radius: 10px;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
 }
 
-.venueCardBody {
-  padding: 18px 18px 14px;
-  flex: 1;
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
+.table {
+  width: 100%;
+  border-collapse: collapse;
 }
 
-.venueIconBox {
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
-  flex-shrink: 0;
+.table td {
+  padding: 14px;
+  border-bottom: 1px solid #f0f3f7;
 }
 
-.venueInfoLines {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
+.table tr:last-child td { border-bottom: none; }
 
 .cellLine {
-  height: 12px;
+  height: 14px;
   border-radius: 4px;
 }
 
-.cellLineSm {
-  height: 10px;
-  border-radius: 4px;
-}
-
-.venueCardFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-  border-top: 1px solid #f0f3f7;
-  background: #fafbfd;
-}
-
-.footerBadge {
+.cellBadge {
   height: 22px;
-  width: 60px;
+  width: 90px;
   border-radius: 100px;
 }
 
-.footerActions {
+.rowActions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 5px;
 }
 
-.footerBtn {
+.actionBtn {
   width: 30px;
   height: 30px;
   border-radius: 7px;
@@ -114,18 +83,10 @@
   .headerCard {
     height: 148px;
   }
-
-  .venueGrid {
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  }
 }
 
 @media (max-width: 640px) {
   .headerCard {
     height: 178px;
-  }
-
-  .venueGrid {
-    grid-template-columns: 1fr;
   }
 }
