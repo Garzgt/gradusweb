@@ -6,6 +6,7 @@ import {
   deleteAssignmentAction,
   updateAssignmentAction,
   getSectionsForCoverageAction,
+  updateTeacherLoadLimitsAction,
 } from "../actions/assignmentActions";
 import styles from "../page.module.css";
 
@@ -53,6 +54,10 @@ export default function AssignmentList({
   const [sectionsTermId, setSectionsTermId] = useState(initialSectionsTermId);
   const [roomPopover, setRoomPopover] = useState(null); // { assignmentId, subject, rect, currentVenueId }
   const [savingIds, setSavingIds] = useState(new Set());
+  const [editingLoadLimits, setEditingLoadLimits] = useState(false);
+  const [editHours, setEditHours] = useState("");
+  const [editUnits, setEditUnits] = useState("");
+  const [savingLoadLimits, setSavingLoadLimits] = useState(false);
 
   useEffect(() => {
     if (!selectedTermId || selectedTermId === sectionsTermId) return;
@@ -292,6 +297,50 @@ export default function AssignmentList({
     }
   }
 
+  function startEditLoadLimits() {
+    if (!focusedTeacher) return;
+    setEditHours(focusedTeacher.max_teaching_hours != null ? String(focusedTeacher.max_teaching_hours) : "");
+    setEditUnits(String(focusedTeacher.max_load_units));
+    setEditingLoadLimits(true);
+  }
+
+  function cancelEditLoadLimits() {
+    setEditingLoadLimits(false);
+  }
+
+  async function saveLoadLimits() {
+    if (!focusedTeacher) return;
+
+    const unitsNum = Number(editUnits);
+    if (!Number.isFinite(unitsNum) || unitsNum <= 0 || unitsNum > 99) {
+      setToast({ message: "Max load units must be between 1 and 99.", type: "error" });
+      return;
+    }
+
+    let hoursNum = null;
+    if (editHours.trim() !== "") {
+      hoursNum = Number(editHours);
+      if (!Number.isFinite(hoursNum) || hoursNum <= 0 || hoursNum > 80) {
+        setToast({ message: "Max teaching hours must be between 1 and 80, or blank for the default.", type: "error" });
+        return;
+      }
+    }
+
+    setSavingLoadLimits(true);
+    const result = await updateTeacherLoadLimitsAction(focusedTeacher.id, {
+      max_teaching_hours: hoursNum,
+      max_load_units: unitsNum,
+    });
+    setSavingLoadLimits(false);
+
+    if (result.success) {
+      setEditingLoadLimits(false);
+      setToast({ message: "Load limits updated.", type: "success" });
+    } else {
+      setToast({ message: result.message || "Failed to update load limits.", type: "error" });
+    }
+  }
+
   // Dept chips: DB programs + any orphaned tags in teacher data
   const deptCodes = useMemo(() => {
     const codes = new Set(programs.map((p) => p.code));
@@ -325,7 +374,10 @@ export default function AssignmentList({
     return ta.reduce((sum, a) => sum + assignmentTeachingHours(a), 0);
   }
 
+  // Per-teacher override (teachers.max_teaching_hours) wins when set; otherwise
+  // falls back to the employment-type default from the gear-icon policy.
   function getTeachingHoursLimit(teacher) {
+    if (teacher.max_teaching_hours != null) return Number(teacher.max_teaching_hours);
     return teacher.employment_type === "full_time"
       ? policies.maxTeachingHoursFullTime
       : policies.maxTeachingHoursPartTime;
@@ -381,11 +433,13 @@ export default function AssignmentList({
   function handleManage(teacherId) {
     setFocusedTeacherId(teacherId);
     setShowAdd(false);
+    setEditingLoadLimits(false);
   }
 
   function handleBack() {
     setFocusedTeacherId(null);
     setShowAdd(false);
+    setEditingLoadLimits(false);
   }
 
   const hasFilters = search !== "" || deptFilter !== "";
@@ -459,43 +513,116 @@ export default function AssignmentList({
           {/* Load summary card */}
           {focusedAssignments.length > 0 && (
             <div className={styles.loadSummaryCard}>
-              <div className={styles.loadSummaryBlock}>
-                <span className={styles.loadSummaryLabel}>Teaching Hours / Week</span>
-                <span className={styles.loadSummaryValue}>
-                  {focusedTeachingHours}
-                  <span className={styles.loadSummaryMax}> / {focusedLimit} hrs</span>
-                </span>
-                <div className={styles.loadBarTrack}>
-                  <div
-                    className={`${styles.loadBarFill} ${
-                      focusedTeachingHours >= focusedLimit
-                        ? styles.loadBarFull
-                        : focusedTeachingHours / focusedLimit >= 0.8
-                        ? styles.loadBarHigh
-                        : styles.loadBarOk
-                    }`}
-                    style={{ width: `${Math.min(100, (focusedTeachingHours / focusedLimit) * 100)}%` }}
-                  />
+              {editingLoadLimits ? (
+                <div className={styles.loadEditActions}>
+                  <button
+                    type="button"
+                    className={styles.loadEditCancelBtn}
+                    onClick={cancelEditLoadLimits}
+                    disabled={savingLoadLimits}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.loadEditSaveBtn}
+                    onClick={saveLoadLimits}
+                    disabled={savingLoadLimits}
+                  >
+                    {savingLoadLimits ? "Saving…" : "Save"}
+                  </button>
                 </div>
-              </div>
-              <div className={styles.loadSummaryDivider} />
-              <div className={styles.loadSummaryBlock}>
-                <span className={styles.loadSummaryLabel}>Credit Units</span>
-                <span className={styles.loadSummaryValue}>
-                  {focusedCreditUnits.toFixed(1)}
-                  <span className={styles.loadSummaryMax}> / {focusedTeacher.max_load_units} units</span>
-                </span>
-                <div className={styles.loadBarTrack}>
-                  <div
-                    className={`${styles.loadBarFill} ${
-                      focusedCreditUnits >= focusedTeacher.max_load_units
-                        ? styles.loadBarFull
-                        : focusedCreditUnits / focusedTeacher.max_load_units >= 0.8
-                        ? styles.loadBarHigh
-                        : styles.loadBarOk
-                    }`}
-                    style={{ width: `${Math.min(100, (focusedCreditUnits / focusedTeacher.max_load_units) * 100)}%` }}
-                  />
+              ) : (
+                <button
+                  type="button"
+                  className={styles.loadEditBtn}
+                  onClick={startEditLoadLimits}
+                  title="Edit this teacher's hour and unit limits"
+                >
+                  <PencilIcon />
+                  Edit Limits
+                </button>
+              )}
+
+              <div className={styles.loadSummaryRow}>
+                <div className={styles.loadSummaryBlock}>
+                  <span className={styles.loadSummaryLabel}>
+                    Teaching Hours / Week
+                    {!editingLoadLimits && focusedTeacher.max_teaching_hours != null && (
+                      <span title="This teacher has a custom hour limit"> (custom)</span>
+                    )}
+                  </span>
+                  {editingLoadLimits ? (
+                    <div className={styles.loadEditRow}>
+                      <span className={styles.loadSummaryValue}>{focusedTeachingHours}</span>
+                      <span className={styles.loadSummaryMax}>/</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={80}
+                        className={styles.loadEditInput}
+                        placeholder={focusedTeacher.employment_type === "full_time" ? "34" : "18"}
+                        value={editHours}
+                        onChange={(e) => setEditHours(e.target.value)}
+                        disabled={savingLoadLimits}
+                      />
+                      <span className={styles.loadSummaryMax}>hrs</span>
+                    </div>
+                  ) : (
+                    <span className={styles.loadSummaryValue}>
+                      {focusedTeachingHours}
+                      <span className={styles.loadSummaryMax}> / {focusedLimit} hrs</span>
+                    </span>
+                  )}
+                  <div className={styles.loadBarTrack}>
+                    <div
+                      className={`${styles.loadBarFill} ${
+                        focusedTeachingHours >= focusedLimit
+                          ? styles.loadBarFull
+                          : focusedTeachingHours / focusedLimit >= 0.8
+                          ? styles.loadBarHigh
+                          : styles.loadBarOk
+                      }`}
+                      style={{ width: `${Math.min(100, (focusedTeachingHours / focusedLimit) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+                <div className={styles.loadSummaryDivider} />
+                <div className={styles.loadSummaryBlock}>
+                  <span className={styles.loadSummaryLabel}>Credit Units</span>
+                  {editingLoadLimits ? (
+                    <div className={styles.loadEditRow}>
+                      <span className={styles.loadSummaryValue}>{focusedCreditUnits.toFixed(1)}</span>
+                      <span className={styles.loadSummaryMax}>/</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={99}
+                        className={styles.loadEditInput}
+                        value={editUnits}
+                        onChange={(e) => setEditUnits(e.target.value)}
+                        disabled={savingLoadLimits}
+                      />
+                      <span className={styles.loadSummaryMax}>units</span>
+                    </div>
+                  ) : (
+                    <span className={styles.loadSummaryValue}>
+                      {focusedCreditUnits.toFixed(1)}
+                      <span className={styles.loadSummaryMax}> / {focusedTeacher.max_load_units} units</span>
+                    </span>
+                  )}
+                  <div className={styles.loadBarTrack}>
+                    <div
+                      className={`${styles.loadBarFill} ${
+                        focusedCreditUnits >= focusedTeacher.max_load_units
+                          ? styles.loadBarFull
+                          : focusedCreditUnits / focusedTeacher.max_load_units >= 0.8
+                          ? styles.loadBarHigh
+                          : styles.loadBarOk
+                      }`}
+                      style={{ width: `${Math.min(100, (focusedCreditUnits / focusedTeacher.max_load_units) * 100)}%` }}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -1050,6 +1177,15 @@ function StepperArrowIcon({ direction }) {
       style={direction === "up" ? { transform: "rotate(180deg)" } : undefined}
     >
       <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
+function PencilIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
     </svg>
   );
 }

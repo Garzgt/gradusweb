@@ -22,6 +22,7 @@ export default function TeacherForm({ teacher, programs = [], onCancel, onSucces
     employment_type:  teacher?.employment_type ?? "full_time",
     max_teaching_days: teacher?.max_teaching_days ?? 6,
     max_load_units:   teacher?.max_load_units ?? 24,
+    max_teaching_hours: teacher?.max_teaching_hours ?? null,
     department:       teacher?.department_tags?.[0] ?? "",
     is_active:        teacher?.is_active ?? true,
   });
@@ -57,6 +58,11 @@ export default function TeacherForm({ teacher, programs = [], onCancel, onSucces
     const units = Number(fields.max_load_units);
     if (isNaN(units) || units < 1 || units > 99)
       errs.max_load_units = "Must be 1–99.";
+    if (fields.max_teaching_hours !== null && fields.max_teaching_hours !== "") {
+      const hrs = Number(fields.max_teaching_hours);
+      if (isNaN(hrs) || hrs <= 0 || hrs > 80)
+        errs.max_teaching_hours = "Must be 1–80, or blank to use the default.";
+    }
     return errs;
   }
 
@@ -74,6 +80,9 @@ export default function TeacherForm({ teacher, programs = [], onCancel, onSucces
       employment_type:   fields.employment_type,
       max_teaching_days: Number(fields.max_teaching_days),
       max_load_units:    Number(fields.max_load_units),
+      max_teaching_hours: fields.max_teaching_hours === null || fields.max_teaching_hours === ""
+        ? null
+        : Number(fields.max_teaching_hours),
       department_tags:   fields.department ? [fields.department] : [],
       is_active:         fields.is_active,
     };
@@ -248,6 +257,28 @@ export default function TeacherForm({ teacher, programs = [], onCancel, onSucces
                 <p className={styles.stepperHint}>units per term (1–99)</p>
                 {errors.max_load_units && <span className={styles.fieldError}>{errors.max_load_units}</span>}
               </div>
+            </div>
+
+            {/* Max teaching hours — optional per-teacher override */}
+            <div className={styles.formField} style={{ marginTop: 14 }}>
+              <label className={styles.formLabel}>
+                Max Teaching Hours / Week <span className={styles.opt}>optional override</span>
+              </label>
+              <input
+                className={`${styles.inputV2} ${errors.max_teaching_hours ? styles.inputError : ""}`}
+                type="number"
+                min={1}
+                max={80}
+                placeholder={`Default: ${fields.employment_type === "full_time" ? 34 : 18} hrs/week`}
+                value={fields.max_teaching_hours ?? ""}
+                onChange={(e) =>
+                  set("max_teaching_hours", e.target.value === "" ? null : Number(e.target.value))
+                }
+                disabled={submitting}
+              />
+              {errors.max_teaching_hours && (
+                <span className={styles.fieldError}>{errors.max_teaching_hours}</span>
+              )}
             </div>
           </div>
 

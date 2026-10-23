@@ -14,7 +14,7 @@ export async function getTerms() {
 export async function getTeachersSimple() {
   const { data, error } = await supabaseAdmin
     .from("teachers")
-    .select("id, first_name, middle_name, last_name, employee_no, employment_type, max_load_units, department_tags, is_active")
+    .select("id, first_name, middle_name, last_name, employee_no, employment_type, max_load_units, max_teaching_hours, department_tags, is_active")
     .order("last_name", { ascending: true });
   if (error) throw new Error(error.message);
   return data ?? [];
@@ -116,6 +116,37 @@ export async function createAssignment({ teacher_id, subject_id, term_id }) {
       term_id,
       program_id: subjectRow?.program_id ?? null,
     });
+
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}
+
+// Teacher-level load limits, edited inline from the Load Summary card.
+// max_teaching_hours is nullable (null = use the 34/18 employment-type
+// default); max_load_units is NOT NULL on the teachers table.
+export async function updateTeacherLoadLimits(id, { max_teaching_hours, max_load_units } = {}) {
+  const patch = {};
+
+  if (max_teaching_hours !== undefined) {
+    if (max_teaching_hours !== null && (!Number.isFinite(max_teaching_hours) || max_teaching_hours <= 0 || max_teaching_hours > 80)) {
+      return { success: false, message: "Max teaching hours must be between 1 and 80, or blank for the default." };
+    }
+    patch.max_teaching_hours = max_teaching_hours;
+  }
+
+  if (max_load_units !== undefined) {
+    if (!Number.isFinite(max_load_units) || max_load_units <= 0 || max_load_units > 99) {
+      return { success: false, message: "Max load units must be between 1 and 99." };
+    }
+    patch.max_load_units = max_load_units;
+  }
+
+  if (Object.keys(patch).length === 0) return { success: true };
+
+  const { error } = await supabaseAdmin
+    .from("teachers")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("id", id);
 
   if (error) return { success: false, message: error.message };
   return { success: true };

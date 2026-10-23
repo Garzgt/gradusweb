@@ -4,7 +4,7 @@ export async function getTeacherPageData() {
   const [teachersResult, programsResult] = await Promise.all([
     supabaseAdmin
       .from("teachers")
-      .select("id, employee_no, first_name, middle_name, last_name, employment_type, max_teaching_days, max_load_units, department_tags, is_active, created_at")
+      .select("id, employee_no, first_name, middle_name, last_name, employment_type, max_teaching_days, max_load_units, max_teaching_hours, department_tags, is_active, created_at")
       .order("last_name", { ascending: true }),
     supabaseAdmin
       .from("programs")
@@ -19,7 +19,7 @@ export async function getTeacherPageData() {
 export async function getTeachers() {
   const { data, error } = await supabaseAdmin
     .from("teachers")
-    .select("id, employee_no, first_name, middle_name, last_name, employment_type, max_teaching_days, max_load_units, department_tags, is_active, created_at")
+    .select("id, employee_no, first_name, middle_name, last_name, employment_type, max_teaching_days, max_load_units, max_teaching_hours, department_tags, is_active, created_at")
     .order("last_name", { ascending: true });
   if (error) throw error;
   return data ?? [];
