@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getVenueScheduleData, VENUE_TYPE_LABEL } from "../../../../../../lib/reports/scheduleData";
+import { getVenueScheduleDataByIds } from "../../../../../../lib/reports/scheduleData";
 import { buildPreviewHtml } from "../../../../../../lib/reports/htmlBuilder";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 import { getDayEndTime } from "../../../../../../lib/schedulingHours.js";
@@ -7,11 +7,11 @@ import { getDayEndTime } from "../../../../../../lib/schedulingHours.js";
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const venueType = searchParams.get("venueType");
+    const venueIds = (searchParams.get("venueIds") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
     const termId    = searchParams.get("termId");
 
-    if (!venueType || !termId) {
-      return new NextResponse("<p>venueType and termId are required</p>", { status: 400, headers: { "Content-Type": "text/html" } });
+    if (venueIds.length === 0 || !termId) {
+      return new NextResponse("<p>venueIds and termId are required</p>", { status: 400, headers: { "Content-Type": "text/html" } });
     }
 
     const { data: term } = await supabaseAdmin
@@ -21,10 +21,10 @@ export async function GET(request) {
       .single();
 
     const [venues, dayEndTime] = await Promise.all([
-      getVenueScheduleData(venueType, termId),
+      getVenueScheduleDataByIds(venueIds, termId),
       getDayEndTime(),
     ]);
-    const html = buildPreviewHtml({ type: "venue", entities: venues, term, programCode: venueType, dayEndTime });
+    const html = buildPreviewHtml({ type: "venue", entities: venues, term, dayEndTime });
 
     return new NextResponse(html, {
       status: 200,

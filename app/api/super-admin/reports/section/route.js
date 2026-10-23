@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSectionScheduleData } from "../../../../../lib/reports/scheduleData";
+import { getSectionScheduleDataByIds } from "../../../../../lib/reports/scheduleData";
 import { buildSectionScheduleWorkbook } from "../../../../../lib/reports/excelBuilder";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { getDayEndTime } from "../../../../../lib/schedulingHours.js";
@@ -7,11 +7,11 @@ import { getDayEndTime } from "../../../../../lib/schedulingHours.js";
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const programId = searchParams.get("programId");
-    const termId    = searchParams.get("termId");
+    const sectionIds = (searchParams.get("sectionIds") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    const termId      = searchParams.get("termId");
 
-    if (!programId || !termId) {
-      return NextResponse.json({ error: "programId and termId are required" }, { status: 400 });
+    if (sectionIds.length === 0 || !termId) {
+      return NextResponse.json({ error: "sectionIds and termId are required" }, { status: 400 });
     }
 
     const { data: term, error: tErr } = await supabaseAdmin
@@ -21,23 +21,20 @@ export async function GET(request) {
       .single();
     if (tErr) throw tErr;
 
-    const { data: program, error: pErr } = await supabaseAdmin
-      .from("programs")
-      .select("id, code, name")
-      .eq("id", programId)
-      .single();
-    if (pErr) throw pErr;
-
     const [sections, dayEndTime] = await Promise.all([
-      getSectionScheduleData(programId, termId),
+      getSectionScheduleDataByIds(sectionIds, termId),
       getDayEndTime(),
     ]);
+    if (sections.length === 0) {
+      return NextResponse.json({ error: "None of the selected sections could be found for this term." }, { status: 404 });
+    }
     const workbook  = await buildSectionScheduleWorkbook(sections, term, dayEndTime);
     const buffer    = await workbook.xlsx.writeBuffer();
 
-    const slug     = (program?.code ?? programId).replace(/[^A-Za-z0-9]/g, "");
     const sySlug   = (term?.school_year ?? "").replace(/[^A-Za-z0-9]/g, "");
-    const filename = `section-schedule-${slug}-${sySlug}.xlsx`;
+    const filename = sections.length === 1
+      ? `section-schedule-${sections[0].section_code.replace(/[^A-Za-z0-9]/g, "")}-${sySlug}.xlsx`
+      : `section-schedule-${sections.length}sections-${sySlug}.xlsx`;
 
     return new NextResponse(buffer, {
       status: 200,

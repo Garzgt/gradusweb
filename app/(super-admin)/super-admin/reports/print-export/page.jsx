@@ -1,11 +1,14 @@
-import { getActiveTerm, getPrograms } from "../../../../../lib/reports/scheduleData";
+import { getActiveTerm, getPrograms, getSectionsForPicker, getTeachersForPicker, getVenuesForPicker } from "../../../../../lib/reports/scheduleData";
 import ExportOptions from "./components/ExportOptions";
 import styles from "./page.module.css";
 
 export default async function PrintExportPage() {
-  const [activeTerm, programs] = await Promise.all([
-    getActiveTerm(),
+  const activeTerm = await getActiveTerm();
+  const [programs, sections, teachers, venues] = await Promise.all([
     getPrograms(),
+    getSectionsForPicker(activeTerm?.id ?? null),
+    getTeachersForPicker(),
+    getVenuesForPicker(),
   ]);
 
   return (
@@ -41,7 +44,7 @@ export default async function PrintExportPage() {
         </div>
       )}
 
-      <ExportOptions activeTerm={activeTerm} programs={programs} />
+      <ExportOptions activeTerm={activeTerm} programs={programs} sections={sections} teachers={teachers} venues={venues} />
     </div>
   );
 }

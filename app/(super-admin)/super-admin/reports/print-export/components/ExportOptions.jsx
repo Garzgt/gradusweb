@@ -1,12 +1,9 @@
 "use client";
 import { useState } from "react";
+import SectionPickerModal from "./SectionPickerModal";
+import TeacherPickerModal from "./TeacherPickerModal";
+import VenuePickerModal from "./VenuePickerModal";
 import styles from "../page.module.css";
-
-const VENUE_TYPES = [
-  { value: "lecture",   label: "Lecture Rooms" },
-  { value: "lab",       label: "Laboratory Rooms" },
-  { value: "open_area", label: "Open Areas" },
-];
 
 function DownloadIcon() {
   return (
@@ -28,6 +25,14 @@ function Spinner() {
   return <span className={styles.spinner} />;
 }
 
+function ChevronRightIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="9 6 15 12 9 18"/>
+    </svg>
+  );
+}
+
 async function triggerDownload(url, fallbackName) {
   const res = await fetch(url);
   if (!res.ok) {
@@ -47,15 +52,18 @@ async function triggerDownload(url, fallbackName) {
   URL.revokeObjectURL(objUrl);
 }
 
-export default function ExportOptions({ programs, activeTerm }) {
+export default function ExportOptions({ programs, activeTerm, sections = [], teachers = [], venues = [] }) {
   const termId    = activeTerm?.id ?? "";
   const semLabel  = activeTerm
     ? `${activeTerm.semester === 1 ? "1st" : "2nd"} Semester — A.Y. ${activeTerm.school_year}`
     : "No active term";
 
-  const [secProgram,  setSecProgram]  = useState("");
-  const [tchProgram,  setTchProgram]  = useState("");
-  const [venueType,   setVenueType]   = useState("");
+  const [selectedSectionIds, setSelectedSectionIds] = useState(new Set());
+  const [showSectionPicker,  setShowSectionPicker]  = useState(false);
+  const [selectedTeacherIds, setSelectedTeacherIds] = useState(new Set());
+  const [showTeacherPicker,  setShowTeacherPicker]  = useState(false);
+  const [selectedVenueIds,   setSelectedVenueIds]   = useState(new Set());
+  const [showVenuePicker,    setShowVenuePicker]    = useState(false);
   const [busy, setBusy] = useState({});
 
   function setOne(key, val) { setBusy(b => ({ ...b, [key]: val })); }
@@ -97,38 +105,49 @@ export default function ExportOptions({ programs, activeTerm }) {
         </div>
 
         <div className={styles.exportField}>
-          <label className={styles.exportLabel}>Department</label>
-          <select
-            className={styles.exportSelect}
-            value={secProgram}
-            onChange={e => setSecProgram(e.target.value)}
+          <label className={styles.exportLabel}>Sections</label>
+          <button
+            type="button"
+            className={styles.exportPickerBtn}
+            disabled={noTerm}
+            onClick={() => setShowSectionPicker(true)}
           >
-            <option value="">Select department…</option>
-            {programs.map(p => (
-              <option key={p.id} value={p.id}>{p.code} — {p.name}</option>
-            ))}
-          </select>
+            {selectedSectionIds.size > 0
+              ? `${selectedSectionIds.size} section${selectedSectionIds.size !== 1 ? "s" : ""} selected`
+              : "Select sections…"}
+            <ChevronRightIcon />
+          </button>
         </div>
 
         <div className={styles.exportActions}>
           <button
             className={styles.btnExcel}
-            disabled={!secProgram || noTerm || busy.secXl}
-            onClick={() => downloadExcel("section", { programId: secProgram, termId }, "secXl")}
+            disabled={selectedSectionIds.size === 0 || noTerm || busy.secXl}
+            onClick={() => downloadExcel("section", { sectionIds: [...selectedSectionIds].join(","), termId }, "secXl")}
           >
             {busy.secXl ? <Spinner /> : <DownloadIcon />}
             Excel
           </button>
           <button
             className={styles.btnPdf}
-            disabled={!secProgram || noTerm}
-            onClick={() => openPreview("section", { programId: secProgram, termId })}
+            disabled={selectedSectionIds.size === 0 || noTerm}
+            onClick={() => openPreview("section", { sectionIds: [...selectedSectionIds].join(","), termId })}
           >
             <PrintIcon />
             PDF Preview
           </button>
         </div>
       </div>
+
+      {showSectionPicker && (
+        <SectionPickerModal
+          sections={sections}
+          programs={programs}
+          selectedIds={selectedSectionIds}
+          onConfirm={(ids) => { setSelectedSectionIds(new Set(ids)); setShowSectionPicker(false); }}
+          onCancel={() => setShowSectionPicker(false)}
+        />
+      )}
 
       {/* ── Teacher Schedule ── */}
       <div className={styles.exportCard}>
@@ -145,38 +164,49 @@ export default function ExportOptions({ programs, activeTerm }) {
         </div>
 
         <div className={styles.exportField}>
-          <label className={styles.exportLabel}>Department</label>
-          <select
-            className={styles.exportSelect}
-            value={tchProgram}
-            onChange={e => setTchProgram(e.target.value)}
+          <label className={styles.exportLabel}>Teachers</label>
+          <button
+            type="button"
+            className={styles.exportPickerBtn}
+            disabled={noTerm}
+            onClick={() => setShowTeacherPicker(true)}
           >
-            <option value="">Select department…</option>
-            {programs.map(p => (
-              <option key={p.id} value={p.id}>{p.code} — {p.name}</option>
-            ))}
-          </select>
+            {selectedTeacherIds.size > 0
+              ? `${selectedTeacherIds.size} teacher${selectedTeacherIds.size !== 1 ? "s" : ""} selected`
+              : "Select teachers…"}
+            <ChevronRightIcon />
+          </button>
         </div>
 
         <div className={styles.exportActions}>
           <button
             className={styles.btnExcel}
-            disabled={!tchProgram || noTerm || busy.tchXl}
-            onClick={() => downloadExcel("teacher", { programId: tchProgram, termId }, "tchXl")}
+            disabled={selectedTeacherIds.size === 0 || noTerm || busy.tchXl}
+            onClick={() => downloadExcel("teacher", { teacherIds: [...selectedTeacherIds].join(","), termId }, "tchXl")}
           >
             {busy.tchXl ? <Spinner /> : <DownloadIcon />}
             Excel
           </button>
           <button
             className={styles.btnPdf}
-            disabled={!tchProgram || noTerm}
-            onClick={() => openPreview("teacher", { programId: tchProgram, termId })}
+            disabled={selectedTeacherIds.size === 0 || noTerm}
+            onClick={() => openPreview("teacher", { teacherIds: [...selectedTeacherIds].join(","), termId })}
           >
             <PrintIcon />
             PDF Preview
           </button>
         </div>
       </div>
+
+      {showTeacherPicker && (
+        <TeacherPickerModal
+          teachers={teachers}
+          programs={programs}
+          selectedIds={selectedTeacherIds}
+          onConfirm={(ids) => { setSelectedTeacherIds(new Set(ids)); setShowTeacherPicker(false); }}
+          onCancel={() => setShowTeacherPicker(false)}
+        />
+      )}
 
       {/* ── Room & Venue Schedule ── */}
       <div className={styles.exportCard}>
@@ -193,38 +223,48 @@ export default function ExportOptions({ programs, activeTerm }) {
         </div>
 
         <div className={styles.exportField}>
-          <label className={styles.exportLabel}>Venue Type</label>
-          <select
-            className={styles.exportSelect}
-            value={venueType}
-            onChange={e => setVenueType(e.target.value)}
+          <label className={styles.exportLabel}>Rooms</label>
+          <button
+            type="button"
+            className={styles.exportPickerBtn}
+            disabled={noTerm}
+            onClick={() => setShowVenuePicker(true)}
           >
-            <option value="">Select venue…</option>
-            {VENUE_TYPES.map(vt => (
-              <option key={vt.value} value={vt.value}>{vt.label}</option>
-            ))}
-          </select>
+            {selectedVenueIds.size > 0
+              ? `${selectedVenueIds.size} room${selectedVenueIds.size !== 1 ? "s" : ""} selected`
+              : "Select rooms…"}
+            <ChevronRightIcon />
+          </button>
         </div>
 
         <div className={styles.exportActions}>
           <button
             className={styles.btnExcel}
-            disabled={!venueType || noTerm || busy.venXl}
-            onClick={() => downloadExcel("venue", { venueType, termId }, "venXl")}
+            disabled={selectedVenueIds.size === 0 || noTerm || busy.venXl}
+            onClick={() => downloadExcel("venue", { venueIds: [...selectedVenueIds].join(","), termId }, "venXl")}
           >
             {busy.venXl ? <Spinner /> : <DownloadIcon />}
             Excel
           </button>
           <button
             className={styles.btnPdf}
-            disabled={!venueType || noTerm}
-            onClick={() => openPreview("venue", { venueType, termId })}
+            disabled={selectedVenueIds.size === 0 || noTerm}
+            onClick={() => openPreview("venue", { venueIds: [...selectedVenueIds].join(","), termId })}
           >
             <PrintIcon />
             PDF Preview
           </button>
         </div>
       </div>
+
+      {showVenuePicker && (
+        <VenuePickerModal
+          venues={venues}
+          selectedIds={selectedVenueIds}
+          onConfirm={(ids) => { setSelectedVenueIds(new Set(ids)); setShowVenuePicker(false); }}
+          onCancel={() => setShowVenuePicker(false)}
+        />
+      )}
 
     </div>
   );

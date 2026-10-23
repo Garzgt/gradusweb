@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getVenueScheduleData, VENUE_TYPE_LABEL } from "../../../../../lib/reports/scheduleData";
+import { getVenueScheduleDataByIds } from "../../../../../lib/reports/scheduleData";
 import { buildVenueScheduleWorkbook } from "../../../../../lib/reports/excelBuilder";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { getDayEndTime } from "../../../../../lib/schedulingHours.js";
@@ -7,11 +7,11 @@ import { getDayEndTime } from "../../../../../lib/schedulingHours.js";
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const venueType = searchParams.get("venueType");
+    const venueIds = (searchParams.get("venueIds") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
     const termId    = searchParams.get("termId");
 
-    if (!venueType || !termId) {
-      return NextResponse.json({ error: "venueType and termId are required" }, { status: 400 });
+    if (venueIds.length === 0 || !termId) {
+      return NextResponse.json({ error: "venueIds and termId are required" }, { status: 400 });
     }
 
     const { data: term, error: tErr } = await supabaseAdmin
@@ -21,17 +21,20 @@ export async function GET(request) {
       .single();
     if (tErr) throw tErr;
 
-    const typeLabel = VENUE_TYPE_LABEL[venueType] ?? venueType;
     const [venues, dayEndTime] = await Promise.all([
-      getVenueScheduleData(venueType, termId),
+      getVenueScheduleDataByIds(venueIds, termId),
       getDayEndTime(),
     ]);
-    const workbook  = await buildVenueScheduleWorkbook(venues, term, typeLabel, dayEndTime);
+    if (venues.length === 0) {
+      return NextResponse.json({ error: "None of the selected rooms could be found." }, { status: 404 });
+    }
+    const workbook  = await buildVenueScheduleWorkbook(venues, term, dayEndTime);
     const buffer    = await workbook.xlsx.writeBuffer();
 
-    const slug     = venueType.replace(/[^A-Za-z0-9]/g, "_");
     const sySlug   = (term?.school_year ?? "").replace(/[^A-Za-z0-9]/g, "");
-    const filename = `venue-schedule-${slug}-${sySlug}.xlsx`;
+    const filename = venues.length === 1
+      ? `venue-schedule-${venues[0].name.replace(/[^A-Za-z0-9]/g, "")}-${sySlug}.xlsx`
+      : `venue-schedule-${venues.length}rooms-${sySlug}.xlsx`;
 
     return new NextResponse(buffer, {
       status: 200,

@@ -70,6 +70,26 @@
 .exportSelect:focus { outline: none; border-color: #4a87d0; box-shadow: 0 0 0 3px rgba(74,135,208,0.14); }
 .exportSelect:disabled { opacity: 0.5; cursor: not-allowed; }
 
+.pickerSearchInput {
+  width: 100%; height: 38px; padding: 0 10px; border-radius: 8px;
+  border: 1.5px solid #d7deea; background: #fff;
+  font-size: 0.855rem; color: #1e2f45;
+  transition: border-color 80ms ease;
+}
+.pickerSearchInput::placeholder { color: #b0bbc9; }
+.pickerSearchInput:focus { outline: none; border-color: #4a87d0; box-shadow: 0 0 0 3px rgba(74,135,208,0.14); }
+
+.exportPickerBtn {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 10px; border-radius: 8px;
+  border: 1.5px solid #d7deea; background: #fff;
+  font-size: 0.855rem; color: #1e2f45; font-weight: 500; cursor: pointer;
+  transition: border-color 80ms ease, background 80ms ease;
+}
+.exportPickerBtn:hover:not(:disabled) { border-color: #a0b8d8; background: #fafcff; }
+.exportPickerBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+.exportPickerBtn svg { color: #9aabbc; flex-shrink: 0; }
+
 /* ── Action buttons ── */
 .exportActions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
 
@@ -99,3 +119,157 @@
   animation: spin 0.6s linear infinite; flex-shrink: 0;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Section picker modal ── */
+.pickerOverlay {
+  position: fixed; inset: 0; background: rgba(8,12,22,0.55);
+  display: grid; place-items: center; z-index: 200; padding: 18px;
+}
+
+.pickerModal {
+  background: #fff; border-radius: 14px; width: min(760px, 94vw);
+  height: min(760px, calc(100vh - 36px));
+  box-shadow: 0 16px 48px rgba(0,0,0,0.20);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+
+.pickerHeader {
+  padding: 18px 20px; display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; flex-shrink: 0; border-bottom: 1px solid #eef1f7;
+}
+.pickerHeaderLeft { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pickerIcon {
+  width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
+  display: grid; place-items: center; background: #eff6ff; color: #2563eb;
+}
+.pickerTitle { font-size: 0.95rem; font-weight: 800; color: #1e2f45; margin: 0 0 2px; }
+.pickerSub   { font-size: 0.8rem; color: #7b8fa4; margin: 0; }
+.pickerClose {
+  width: 30px; height: 30px; display: grid; place-items: center;
+  border-radius: 8px; border: 1px solid #e4eaf2; background: #f8fafc;
+  color: #6b7d94; cursor: pointer; flex-shrink: 0;
+  transition: background 80ms ease;
+}
+.pickerClose:hover { background: #f1f3fa; }
+
+.pickerBody {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+
+/* Mode switch — By Department / By Section, both feed the same selection */
+.pickerModeTabs {
+  display: flex; gap: 4px; padding: 4px; background: #f1f5f9; border-radius: 9px;
+}
+.pickerModeTab {
+  flex: 1; padding: 8px 12px; border-radius: 7px; border: none; background: transparent;
+  font-size: 0.82rem; font-weight: 700; color: #6b7d94; cursor: pointer;
+  transition: background 100ms ease, color 100ms ease, box-shadow 100ms ease;
+}
+.pickerModeTab:hover { color: #1e2f45; }
+.pickerModeTabActive {
+  background: #fff; color: #1c3356; box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+}
+
+/* Basket — always the full current selection, grouped by department */
+.pickerBasket {
+  flex-shrink: 0; max-height: 160px; overflow-y: auto;
+  border: 1.5px solid #d0e4f7; background: #f5f9ff; border-radius: 10px; padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.pickerBasketHeader {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 0.8rem; font-weight: 700; color: #1c3356;
+}
+.pickerClearLink {
+  border: none; background: transparent; color: #4a87d0; font-size: 0.78rem;
+  font-weight: 600; cursor: pointer; padding: 2px 4px;
+}
+.pickerClearLink:hover { color: #1c3356; text-decoration: underline; }
+.pickerBasketItems { display: flex; flex-wrap: wrap; gap: 6px; }
+.pickerBasketItem {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: #fff; border: 1px solid #d0e4f7; border-radius: 7px;
+  padding: 4px 6px 4px 10px; font-size: 0.8rem; font-weight: 600; color: #1e2f45;
+}
+.pickerBasketItemFull { background: #eff6ff; border-color: #a0c4ea; color: #1c3356; }
+.pickerBasketItemRemove {
+  display: grid; place-items: center; width: 16px; height: 16px;
+  border: none; background: #eef2fa; color: #6b7d94; border-radius: 50%; cursor: pointer;
+}
+.pickerBasketItemRemove:hover { background: #dbeafe; color: #1c3356; }
+
+.pickerFilters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pickerFilterField { display: flex; flex-direction: column; gap: 6px; }
+.pickerFilterLabel { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #9aabbc; }
+
+.pickerPrompt {
+  flex: 1; min-height: 180px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  padding: 28px 16px; color: #7b8fa4;
+}
+.pickerPromptIcon { color: #c3d2e6; margin-bottom: 8px; }
+.pickerPromptText { font-size: 0.85rem; margin: 0; max-width: 360px; line-height: 1.5; }
+
+.pickerListHeader {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 0.8rem; font-weight: 600; color: #6b7d94;
+}
+.pickerSelectAllBtn {
+  border: none; background: transparent; color: #4a87d0; font-size: 0.78rem;
+  font-weight: 700; cursor: pointer; padding: 2px 4px;
+}
+.pickerSelectAllBtn:hover { color: #1c3356; text-decoration: underline; }
+
+.pickerScroll {
+  display: flex; flex-direction: column; gap: 5px;
+  flex: 1; min-height: 180px; overflow-y: auto; padding-right: 2px;
+}
+
+.pickerSectionRow {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; text-align: left; padding: 9px 12px; border-radius: 8px;
+  border: 1.5px solid #e4eaf2; background: #fff;
+  font-size: 0.86rem; font-weight: 600; color: #1e2f45; cursor: pointer;
+  transition: border-color 100ms ease, background 100ms ease;
+}
+.pickerSectionRow:hover { border-color: #a0b8d8; background: #fafcff; }
+.pickerSectionRowActive { border-color: #4a87d0; background: #eff6ff; }
+.pickerSectionRowMain { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pickerRowYearTag {
+  font-size: 0.72rem; font-weight: 600; color: #7b8fa4; white-space: nowrap; flex-shrink: 0;
+}
+
+.pickerCheckboxOff, .pickerCheckboxOn, .pickerCheckboxPartial {
+  width: 18px; height: 18px; border-radius: 5px; flex-shrink: 0;
+  display: grid; place-items: center;
+}
+.pickerCheckboxOff { border: 1.5px solid #c7d4e5; background: #fff; }
+.pickerCheckboxOn  { border: 1.5px solid #1c3356; background: #1c3356; color: #fff; }
+.pickerCheckboxPartial { border: 1.5px solid #4a87d0; background: #eff6ff; color: #4a87d0; }
+
+.pickerFooter {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 20px; border-top: 1px solid #eef1f7; flex-shrink: 0; background: #fff;
+}
+.pickerFooterCount { font-size: 0.8rem; color: #6b7d94; font-weight: 500; }
+.pickerFooterActions { display: flex; gap: 8px; }
+
+.pickerCancelBtn {
+  padding: 8px 16px; border-radius: 8px; font-size: 0.82rem; font-weight: 600;
+  background: #f8fafc; border: 1px solid #e4eaf2; color: #6b7d94; cursor: pointer;
+  transition: background 80ms ease;
+}
+.pickerCancelBtn:hover { background: #f1f3fa; }
+
+.pickerApplyBtn {
+  padding: 8px 18px; border-radius: 8px; font-size: 0.82rem; font-weight: 700;
+  background: #1c3356; color: #fff; border: none; cursor: pointer;
+  transition: background 80ms ease;
+}
+.pickerApplyBtn:hover:not(:disabled) { background: #253f66; }
+.pickerApplyBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (max-width: 480px) {
+  .pickerFilters { grid-template-columns: 1fr; }
+}

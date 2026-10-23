@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getTeacherScheduleData } from "../../../../../lib/reports/scheduleData";
+import { getTeacherScheduleDataByIds } from "../../../../../lib/reports/scheduleData";
 import { buildTeacherScheduleWorkbook } from "../../../../../lib/reports/excelBuilder";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { getDayEndTime } from "../../../../../lib/schedulingHours.js";
@@ -7,11 +7,11 @@ import { getDayEndTime } from "../../../../../lib/schedulingHours.js";
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const programId = searchParams.get("programId");
-    const termId    = searchParams.get("termId");
+    const teacherIds = (searchParams.get("teacherIds") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    const termId      = searchParams.get("termId");
 
-    if (!programId || !termId) {
-      return NextResponse.json({ error: "programId and termId are required" }, { status: 400 });
+    if (teacherIds.length === 0 || !termId) {
+      return NextResponse.json({ error: "teacherIds and termId are required" }, { status: 400 });
     }
 
     const { data: term, error: tErr } = await supabaseAdmin
@@ -21,23 +21,20 @@ export async function GET(request) {
       .single();
     if (tErr) throw tErr;
 
-    const { data: program, error: pErr } = await supabaseAdmin
-      .from("programs")
-      .select("id, code, name")
-      .eq("id", programId)
-      .single();
-    if (pErr) throw pErr;
-
     const [teachers, dayEndTime] = await Promise.all([
-      getTeacherScheduleData(programId, termId),
+      getTeacherScheduleDataByIds(teacherIds, termId),
       getDayEndTime(),
     ]);
-    const workbook = await buildTeacherScheduleWorkbook(teachers, term, program?.code ?? "", dayEndTime);
+    if (teachers.length === 0) {
+      return NextResponse.json({ error: "None of the selected teachers could be found." }, { status: 404 });
+    }
+    const workbook = await buildTeacherScheduleWorkbook(teachers, term, dayEndTime);
     const buffer   = await workbook.xlsx.writeBuffer();
 
-    const slug     = (program?.code ?? programId).replace(/[^A-Za-z0-9]/g, "");
     const sySlug   = (term?.school_year ?? "").replace(/[^A-Za-z0-9]/g, "");
-    const filename = `teacher-schedule-${slug}-${sySlug}.xlsx`;
+    const filename = teachers.length === 1
+      ? `teacher-schedule-${teachers[0].last_name.replace(/[^A-Za-z0-9]/g, "")}-${sySlug}.xlsx`
+      : `teacher-schedule-${teachers.length}teachers-${sySlug}.xlsx`;
 
     return new NextResponse(buffer, {
       status: 200,
