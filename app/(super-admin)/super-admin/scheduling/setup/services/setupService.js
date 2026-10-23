@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 import { getWeeklyClassDayCaps } from "./weeklyClassDaysService";
-import { getGenerationDayEndTime, getIgnoreTeacherWindowEnd } from "../../../../../../lib/schedulingHours";
+import { getGenerationDayEndTime, getIgnoreTeacherWindowEnd, getEarlyDayCutoffEnabled, getEarlyDayCutoffTime } from "../../../../../../lib/schedulingHours";
 
 export const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
@@ -99,10 +99,18 @@ export async function getSetupPageData() {
       : Promise.resolve({ data: null, error: null }),
   ]);
 
-  const [initialWeeklyDays, initialGenerationEndTime, initialIgnoreTeacherWindowEnd] = await Promise.all([
+  const [
+    initialWeeklyDays,
+    initialGenerationEndTime,
+    initialIgnoreTeacherWindowEnd,
+    initialEarlyDayCutoffEnabled,
+    initialEarlyDayCutoffTime,
+  ] = await Promise.all([
     getWeeklyClassDayCaps(termId),
     getGenerationDayEndTime(),
     getIgnoreTeacherWindowEnd(),
+    getEarlyDayCutoffEnabled(),
+    getEarlyDayCutoffTime(),
   ]);
 
   return {
@@ -122,5 +130,7 @@ export async function getSetupPageData() {
     initialWeeklyDays,
     initialGenerationEndTime,
     initialIgnoreTeacherWindowEnd,
+    initialEarlyDayCutoffEnabled,
+    initialEarlyDayCutoffTime,
   };
 }

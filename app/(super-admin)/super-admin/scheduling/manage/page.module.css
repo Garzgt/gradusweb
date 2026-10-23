@@ -1351,6 +1351,21 @@
 .venuePopItemActive { background: #eff6ff !important; }
 .venuePopItemName { font-size: 0.82rem; font-weight: 600; color: #1e2f45; line-height: 1.2; }
 .venuePopItemType { font-size: 0.70rem; font-weight: 600; color: #9aabbc; margin-top: 1px; }
+/* "Assigned" — officially on this subject's Teacher Subject Assignments,
+   not just department-tagged. Shown inline next to the department tags so
+   it doesn't compete with the availability badge on the row's right side. */
+.venuePopItemAssignedTag {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 100px;
+  background: #eff6ff;
+  color: #4a87d0;
+  border: 1px solid #bfdbfe;
+  vertical-align: middle;
+}
 .venuePopItemBadge {
   font-size: 0.68rem; font-weight: 700; padding: 2px 7px;
   border-radius: 100px; white-space: nowrap; flex-shrink: 0;

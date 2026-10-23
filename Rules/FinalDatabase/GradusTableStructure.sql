@@ -697,6 +697,8 @@ CREATE TABLE public.scheduling_day_settings (
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   generation_end_time time without time zone NOT NULL DEFAULT '17:30:00'::time without time zone CHECK (generation_end_time >= '17:30:00'::time without time zone AND generation_end_time <= '21:00:00'::time without time zone),
   ignore_teacher_window_end boolean NOT NULL DEFAULT false,
+  early_day_cutoff_enabled boolean NOT NULL DEFAULT false,
+  early_day_cutoff_time time without time zone NOT NULL DEFAULT '15:00:00'::time without time zone CHECK (early_day_cutoff_time >= '10:00:00'::time without time zone AND early_day_cutoff_time <= '21:00:00'::time without time zone),
   CONSTRAINT scheduling_day_settings_pkey PRIMARY KEY (id)
 );
 CREATE TABLE public.schedule_pool_items (

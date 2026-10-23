@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { runScheduleGeneration } from "../../../../../lib/scheduling/engine";
-import { getGenerationDayEndTime, getIgnoreTeacherWindowEnd } from "../../../../../lib/schedulingHours";
+import { getGenerationDayEndTime, getIgnoreTeacherWindowEnd, getEarlyDayCutoffEnabled, getEarlyDayCutoffTime } from "../../../../../lib/schedulingHours";
 
 // Was hard-capped at 60s on Hobby; current Vercel docs say Hobby now allows
 // up to 300s via Fluid Compute (enabled by default). Testing 120s here to
@@ -76,9 +76,11 @@ export async function POST(request) {
     // Fetched here, server-side, rather than trusted from the request body —
     // same trust boundary as scope/regeneration_mode just above, which are
     // also re-read from the DB rather than the client payload.
-    const [scheduleEnd, ignoreTeacherWindowEnd] = await Promise.all([
+    const [scheduleEnd, ignoreTeacherWindowEnd, earlyDayCutoffEnabled, earlyDayCutoffTime] = await Promise.all([
       getGenerationDayEndTime(),
       getIgnoreTeacherWindowEnd(),
+      getEarlyDayCutoffEnabled(),
+      getEarlyDayCutoffTime(),
     ]);
 
     // Run the engine
@@ -92,6 +94,8 @@ export async function POST(request) {
       strategy,
       scheduleEnd,
       ignoreTeacherWindowEnd,
+      earlyDayCutoffEnabled,
+      earlyDayCutoffTime,
       sectionDayCapRules: payloadSectionDayCapRules,
     });
 

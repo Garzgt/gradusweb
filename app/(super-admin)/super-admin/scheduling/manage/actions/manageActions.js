@@ -176,6 +176,11 @@ export async function getPoolCandidateTeachers({ termId, subjectId }) {
       teacherId:  teacher.id,
       teacher,
       atCapacity: maxSections != null && currentSections >= maxSections,
+      // Officially assigned to teach THIS subject per Teacher Subject
+      // Assignments (teacher_subject_assignments), not just department-
+      // tagged — maxSectionsByTeacher is keyed exactly by teachers who have
+      // such a row for this subject+term, so this is free, no extra query.
+      isAssigned: maxSectionsByTeacher.has(teacher.id),
     };
   });
 
@@ -235,6 +240,7 @@ export async function getPoolCandidateTeachers({ termId, subjectId }) {
       teacher:        c.teacher,
       departmentTags: c.teacher.department_tags ?? [],
       atCapacity:     c.atCapacity,
+      isAssigned:     c.isAssigned,
       hasOpenTime,
       // Raw per-day windows/bookings, not just the single hasOpenTime
       // boolean above — lets the picker UI check "is this teacher free

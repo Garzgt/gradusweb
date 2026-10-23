@@ -15,10 +15,7 @@ export default function TeachersFollowEndTimeToggle({ checked, isSaving, onChang
           Teachers Follow Generation End Time
         </span>
         <span className={styles.teacherEndToggleHint}>
-          When on, every teacher&apos;s own configured end time is ignored during
-          generation — classes can be placed for any teacher up to the
-          Generation End Time above. Their start time and breaks are still
-          fully enforced.
+          Lets classes run past a teacher&apos;s own end time. Start time &amp; breaks still apply.
         </span>
       </div>
       <label className={styles.toggleSwitch} htmlFor="teachers-follow-end-time">

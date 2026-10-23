@@ -518,19 +518,47 @@
   flex-shrink: 0;
 }
 
-/* ── Generation end time stepper — same shape as Manage's own day-end-time
-   control (DraggableScheduleTable.jsx / page.module.css's .dayEndControl),
-   adapted to this page's card styling. ── */
-.genEndRow {
+/* ── Generation Settings panel — Generation End Time, Teachers Follow
+   Generation End Time, and Early Start/Early End all live here as rows of
+   one unified panel (single border, thin dividers between rows) instead of
+   three separate floating cards — reads as one cohesive control group. ── */
+.genTimePanel {
+  border: 1.5px solid #dce4ef;
+  border-radius: 10px;
+  background: #fafcff;
+  overflow: hidden;
+}
+.genTimePanel > *:not(:last-child) {
+  border-bottom: 1px solid #e4eaf2;
+}
+
+.genEndRow,
+.teacherEndToggleRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 12px 14px;
-  background: #fafcff;
-  border: 1.5px solid #dce4ef;
-  border-radius: 10px;
   flex-wrap: wrap;
+}
+
+/* Early Start's right-hand cluster: cutoff stepper (only rendered while
+   enabled, so it adds no clutter when off) + the toggle, as one group —
+   keeps .teacherEndToggleRow's label-left/controls-right split intact
+   with exactly two direct children. */
+.teacherEndToggleRight {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.cutoffInline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 18px;
+  border-right: 1px solid #dce4ef;
 }
 
 .genEndLabel { font-size: 0.84rem; color: #4b5568; }
@@ -570,25 +598,6 @@
   margin: 0;
 }
 
-/* ── Teachers Follow Generation End Time toggle — same row shape as
-   .genEndRow above, with a checkbox-driven switch instead of steppers.
-   Toggle visuals copied from system-settings/page.module.css's
-   .toggleSwitch/.toggleInput/.toggleTrack for visual consistency across
-   the admin app (CSS Modules are scoped per file, so the classes are
-   duplicated here rather than shared). ── */
-.teacherEndToggleRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
-  background: #fafcff;
-  border: 1.5px solid #dce4ef;
-  border-radius: 10px;
-  margin-top: 10px;
-  flex-wrap: wrap;
-}
-
 .teacherEndToggleInfo { flex: 1; min-width: 220px; }
 .teacherEndToggleLabel { font-size: 0.84rem; color: #1c3356; font-weight: 600; }
 .teacherEndToggleHint {
@@ -596,7 +605,6 @@
   font-size: 0.74rem;
   color: #9aabbc;
   margin-top: 2px;
-  max-width: 480px;
 }
 
 .toggleSwitch { position: relative; width: 40px; height: 23px; flex-shrink: 0; }

@@ -6,9 +6,11 @@ import styles from "../page.module.css";
 import WeeklyClassDays from "./WeeklyClassDays";
 import GenerationEndTimeControl from "./GenerationEndTimeControl";
 import TeachersFollowEndTimeToggle from "./TeachersFollowEndTimeToggle";
+import EarlyStartEarlyEndControl from "./EarlyStartEarlyEndControl";
 import { saveWeeklyClassDayCapsAction } from "../actions/weeklyClassDaysActions";
 import { adjustGenerationEndTime } from "../actions/generationEndTimeActions";
 import { setTeachersFollowEndTime } from "../actions/teachersFollowEndTimeActions";
+import { setEarlyDayCutoffEnabled, adjustEarlyDayCutoffTime } from "../actions/earlyDayCutoffActions";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 const YEAR_LEVELS = [1, 2, 3, 4];
@@ -97,7 +99,7 @@ function IconArrow() {
 }
 
 /* ── Component ── */
-export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialIgnoreTeacherWindowEnd }) {
+export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialIgnoreTeacherWindowEnd, initialEarlyDayCutoffEnabled, initialEarlyDayCutoffTime }) {
   const router = useRouter();
   // Weekly Class Days is sourced from the database, scoped to this term —
   // not from the shared localStorage cache — so each semester keeps its own
@@ -118,6 +120,12 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
   // teacher_availability rows. See lib/schedulingHours.js.
   const [teachersFollowEndTime,      setTeachersFollowEndTimeState] = useState(Boolean(initialIgnoreTeacherWindowEnd));
   const [isSavingTeachersFollow,     setIsSavingTeachersFollow]     = useState(false);
+
+  const [earlyDayCutoffEnabled,         setEarlyDayCutoffEnabledState]      = useState(Boolean(initialEarlyDayCutoffEnabled));
+  const [isSavingEarlyDayCutoffEnabled, setIsSavingEarlyDayCutoffEnabled]   = useState(false);
+  const [earlyDayCutoffTime,            setEarlyDayCutoffTime]              = useState(initialEarlyDayCutoffTime ?? "15:00");
+  const [isAdjustingEarlyDayCutoff,     setIsAdjustingEarlyDayCutoff]       = useState(false);
+  const [earlyDayCutoffError,           setEarlyDayCutoffError]             = useState(null);
 
   /* Persist all config to localStorage whenever anything changes */
   useEffect(() => {
@@ -204,6 +212,28 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
     setIsSavingTeachersFollow(false);
     if (!result?.success) {
       setTeachersFollowEndTimeState(!nextValue);
+    }
+  }
+
+  async function handleToggleEarlyDayCutoffEnabled(nextValue) {
+    setIsSavingEarlyDayCutoffEnabled(true);
+    setEarlyDayCutoffEnabledState(nextValue);
+    const result = await setEarlyDayCutoffEnabled(nextValue);
+    setIsSavingEarlyDayCutoffEnabled(false);
+    if (!result?.success) {
+      setEarlyDayCutoffEnabledState(!nextValue);
+    }
+  }
+
+  async function handleAdjustEarlyDayCutoffTime(deltaMinutes) {
+    setEarlyDayCutoffError(null);
+    setIsAdjustingEarlyDayCutoff(true);
+    const result = await adjustEarlyDayCutoffTime(deltaMinutes);
+    setIsAdjustingEarlyDayCutoff(false);
+    if (result.success) {
+      setEarlyDayCutoffTime(result.earlyDayCutoffTime);
+    } else if (result.message) {
+      setEarlyDayCutoffError(result.message);
     }
   }
 
@@ -298,21 +328,32 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
                   <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
                 </svg>
               </span>
-              Generation End Time
+              Generation Settings
             </div>
-            <GenerationEndTimeControl
-              value={generationEndTime}
-              isAdjusting={isAdjustingGenerationEnd}
-              onAdjust={handleAdjustGenerationEndTime}
-            />
-            {generationEndError && (
-              <p className={styles.genEndError}>{generationEndError}</p>
+            <div className={styles.genTimePanel}>
+              <GenerationEndTimeControl
+                value={generationEndTime}
+                isAdjusting={isAdjustingGenerationEnd}
+                onAdjust={handleAdjustGenerationEndTime}
+              />
+              <TeachersFollowEndTimeToggle
+                checked={teachersFollowEndTime}
+                isSaving={isSavingTeachersFollow}
+                onChange={handleToggleTeachersFollowEndTime}
+              />
+              <EarlyStartEarlyEndControl
+                enabled={earlyDayCutoffEnabled}
+                isSavingToggle={isSavingEarlyDayCutoffEnabled}
+                onToggle={handleToggleEarlyDayCutoffEnabled}
+                cutoffTime={earlyDayCutoffTime}
+                isAdjustingCutoff={isAdjustingEarlyDayCutoff}
+                onAdjustCutoff={handleAdjustEarlyDayCutoffTime}
+                ceilingTime={generationEndTime}
+              />
+            </div>
+            {(generationEndError || earlyDayCutoffError) && (
+              <p className={styles.genEndError}>{generationEndError || earlyDayCutoffError}</p>
             )}
-            <TeachersFollowEndTimeToggle
-              checked={teachersFollowEndTime}
-              isSaving={isSavingTeachersFollow}
-              onChange={handleToggleTeachersFollowEndTime}
-            />
           </div>
 
           {/* Notes */}

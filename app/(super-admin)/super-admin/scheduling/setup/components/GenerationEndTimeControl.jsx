@@ -19,7 +19,7 @@ export default function GenerationEndTimeControl({ value, isAdjusting, onAdjust 
       <span className={styles.genEndLabel}>
         Generation ends at <strong>{fmt12(value)}</strong>
         <span className={styles.genEndHint}>
-          Raising this also raises Manage&apos;s own end time if it&apos;s currently lower.
+          Raising it also raises Manage&apos;s end time, if lower.
         </span>
       </span>
       <div className={styles.genEndBtns}>

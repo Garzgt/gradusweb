@@ -2,7 +2,11 @@ import { getSetupPageData } from "./services/setupService";
 import SetupFormWrapper from "./components/SetupFormWrapper";
 
 export default async function SetupPage() {
-  const { activeTerm, readiness, programs, sections, latestLog, initialWeeklyDays, initialGenerationEndTime, initialIgnoreTeacherWindowEnd } = await getSetupPageData();
+  const {
+    activeTerm, readiness, programs, sections, latestLog,
+    initialWeeklyDays, initialGenerationEndTime, initialIgnoreTeacherWindowEnd,
+    initialEarlyDayCutoffEnabled, initialEarlyDayCutoffTime,
+  } = await getSetupPageData();
 
   return (
     <SetupFormWrapper
@@ -14,6 +18,8 @@ export default async function SetupPage() {
       initialWeeklyDays={initialWeeklyDays}
       initialGenerationEndTime={initialGenerationEndTime}
       initialIgnoreTeacherWindowEnd={initialIgnoreTeacherWindowEnd}
+      initialEarlyDayCutoffEnabled={initialEarlyDayCutoffEnabled}
+      initialEarlyDayCutoffTime={initialEarlyDayCutoffTime}
     />
   );
 }

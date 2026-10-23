@@ -376,6 +376,11 @@ export default function PoolTeacherPopover({ state, termId, dayEndTime, onSelect
                 <div className={styles.venuePopItemName}>{teacher.teacher.last_name}, {teacher.teacher.first_name}</div>
                 <div className={styles.venuePopItemType}>
                   {teacher.departmentTags.join(", ") || "—"}
+                  {teacher.isAssigned && (
+                    <span className={styles.venuePopItemAssignedTag} title="Officially assigned to teach this subject">
+                      Assigned
+                    </span>
+                  )}
                 </div>
               </div>
               <span className={`${styles.venuePopItemBadge} ${
