@@ -38,6 +38,7 @@ CREATE TABLE public.teachers (
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  max_teaching_hours numeric CHECK (max_teaching_hours IS NULL OR max_teaching_hours > 0::numeric AND max_teaching_hours <= 80::numeric),
   CONSTRAINT teachers_pkey PRIMARY KEY (id),
   CONSTRAINT teachers_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(user_id)
 );
@@ -717,4 +718,15 @@ CREATE TABLE public.schedule_pool_items (
   CONSTRAINT schedule_pool_items_section_id_fkey FOREIGN KEY (section_id) REFERENCES public.sections(id),
   CONSTRAINT schedule_pool_items_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id),
   CONSTRAINT schedule_pool_items_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.teachers(id)
+);
+CREATE TABLE public.report_signatories (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  label text NOT NULL,
+  name text NOT NULL,
+  title text NOT NULL DEFAULT ''::text,
+  signature_url text,
+  display_order integer NOT NULL,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT report_signatories_pkey PRIMARY KEY (id)
 );

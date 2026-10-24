@@ -1,14 +1,18 @@
 import { getActiveTerm, getPrograms, getSectionsForPicker, getTeachersForPicker, getVenuesForPicker } from "../../../../../lib/reports/scheduleData";
+import { getSignatories } from "../../../../../lib/reports/signatoriesService";
 import ExportOptions from "./components/ExportOptions";
 import styles from "./page.module.css";
 
 export default async function PrintExportPage() {
   const activeTerm = await getActiveTerm();
-  const [programs, sections, teachers, venues] = await Promise.all([
+  const [programs, sections, teachers, venues, signatories] = await Promise.all([
     getPrograms(),
     getSectionsForPicker(activeTerm?.id ?? null),
     getTeachersForPicker(),
     getVenuesForPicker(),
+    // Tolerates the report_signatories table not existing yet mid-rollout —
+    // the rest of the page still works, the Signatories section just shows empty.
+    getSignatories().catch((err) => { console.error("getSignatories failed:", err.message); return []; }),
   ]);
 
   return (
@@ -44,7 +48,7 @@ export default async function PrintExportPage() {
         </div>
       )}
 
-      <ExportOptions activeTerm={activeTerm} programs={programs} sections={sections} teachers={teachers} venues={venues} />
+      <ExportOptions activeTerm={activeTerm} programs={programs} sections={sections} teachers={teachers} venues={venues} signatories={signatories} />
     </div>
   );
 }

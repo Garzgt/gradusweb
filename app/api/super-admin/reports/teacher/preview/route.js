@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getTeacherScheduleDataByIds } from "../../../../../../lib/reports/scheduleData";
+import { getSignatories } from "../../../../../../lib/reports/signatoriesService";
 import { buildPreviewHtml } from "../../../../../../lib/reports/htmlBuilder";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 import { getDayEndTime } from "../../../../../../lib/schedulingHours.js";
@@ -20,11 +21,12 @@ export async function GET(request) {
       .eq("id", termId)
       .single();
 
-    const [teachers, dayEndTime] = await Promise.all([
+    const [teachers, dayEndTime, signatories] = await Promise.all([
       getTeacherScheduleDataByIds(teacherIds, termId),
       getDayEndTime(),
+      getSignatories().catch(() => []),
     ]);
-    const html = buildPreviewHtml({ type: "teacher", entities: teachers, term, dayEndTime });
+    const html = buildPreviewHtml({ type: "teacher", entities: teachers, term, dayEndTime, signatories });
 
     return new NextResponse(html, {
       status: 200,

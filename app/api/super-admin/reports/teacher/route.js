@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getTeacherScheduleDataByIds } from "../../../../../lib/reports/scheduleData";
+import { getSignatories } from "../../../../../lib/reports/signatoriesService";
 import { buildTeacherScheduleWorkbook } from "../../../../../lib/reports/excelBuilder";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { getDayEndTime } from "../../../../../lib/schedulingHours.js";
@@ -21,14 +22,15 @@ export async function GET(request) {
       .single();
     if (tErr) throw tErr;
 
-    const [teachers, dayEndTime] = await Promise.all([
+    const [teachers, dayEndTime, signatories] = await Promise.all([
       getTeacherScheduleDataByIds(teacherIds, termId),
       getDayEndTime(),
+      getSignatories().catch(() => []),
     ]);
     if (teachers.length === 0) {
       return NextResponse.json({ error: "None of the selected teachers could be found." }, { status: 404 });
     }
-    const workbook = await buildTeacherScheduleWorkbook(teachers, term, dayEndTime);
+    const workbook = await buildTeacherScheduleWorkbook(teachers, term, dayEndTime, signatories);
     const buffer   = await workbook.xlsx.writeBuffer();
 
     const sySlug   = (term?.school_year ?? "").replace(/[^A-Za-z0-9]/g, "");

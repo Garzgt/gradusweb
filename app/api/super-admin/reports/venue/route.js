@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getVenueScheduleDataByIds } from "../../../../../lib/reports/scheduleData";
+import { getSignatories } from "../../../../../lib/reports/signatoriesService";
 import { buildVenueScheduleWorkbook } from "../../../../../lib/reports/excelBuilder";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { getDayEndTime } from "../../../../../lib/schedulingHours.js";
@@ -21,14 +22,15 @@ export async function GET(request) {
       .single();
     if (tErr) throw tErr;
 
-    const [venues, dayEndTime] = await Promise.all([
+    const [venues, dayEndTime, signatories] = await Promise.all([
       getVenueScheduleDataByIds(venueIds, termId),
       getDayEndTime(),
+      getSignatories().catch(() => []),
     ]);
     if (venues.length === 0) {
       return NextResponse.json({ error: "None of the selected rooms could be found." }, { status: 404 });
     }
-    const workbook  = await buildVenueScheduleWorkbook(venues, term, dayEndTime);
+    const workbook  = await buildVenueScheduleWorkbook(venues, term, dayEndTime, signatories);
     const buffer    = await workbook.xlsx.writeBuffer();
 
     const sySlug   = (term?.school_year ?? "").replace(/[^A-Za-z0-9]/g, "");

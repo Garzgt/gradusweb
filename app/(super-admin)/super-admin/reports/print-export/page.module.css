@@ -133,6 +133,15 @@
   display: flex; flex-direction: column; overflow: hidden;
 }
 
+/* Lets a <form> sit between .pickerModal and .pickerBody/.pickerFooter
+   without breaking the flex chain those rely on for internal scrolling —
+   without this, a modal using height:auto (like the signatory form) clips
+   overflow instead of scrolling, since .pickerBody's flex:1/min-height:0
+   has no effect unless its immediate parent is itself a flex container. */
+.pickerFormFlex {
+  display: flex; flex-direction: column; flex: 1; min-height: 0;
+}
+
 .pickerHeader {
   padding: 18px 20px; display: flex; align-items: center; justify-content: space-between;
   gap: 14px; flex-shrink: 0; border-bottom: 1px solid #eef1f7;
@@ -273,3 +282,148 @@
 @media (max-width: 480px) {
   .pickerFilters { grid-template-columns: 1fr; }
 }
+
+/* ── Signatories summary banner (above the export cards) ── */
+.sigBanner {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  background: #fff; border: 1px solid #e4eaf2; border-radius: 10px;
+  padding: 13px 16px; flex-wrap: wrap;
+}
+.sigBannerLeft { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sigBannerIcon {
+  width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0;
+  display: grid; place-items: center; background: #eff6ff; color: #2563eb;
+}
+.sigBannerTitle { font-size: 0.875rem; font-weight: 700; color: #1e2f45; margin: 0; }
+.sigBannerSub { font-size: 0.8rem; color: #7b8fa4; margin: 1px 0 0; }
+.sigBannerBtn {
+  padding: 8px 16px; border-radius: 8px; font-size: 0.82rem; font-weight: 700;
+  background: #f7f9fc; border: 1.5px solid #d7deea; color: #1e2f45; cursor: pointer;
+  transition: background 80ms ease, border-color 80ms ease; white-space: nowrap;
+}
+.sigBannerBtn:hover { background: #eef2fa; border-color: #b0c0d8; }
+
+/* ── Signatory form fields ── */
+.pickerTextarea {
+  width: 100%; padding: 8px 10px; border-radius: 8px; resize: vertical;
+  border: 1.5px solid #d7deea; background: #fff; font-family: inherit;
+  font-size: 0.855rem; color: #1e2f45; line-height: 1.4;
+  transition: border-color 80ms ease;
+}
+.pickerTextarea::placeholder { color: #b0bbc9; }
+.pickerTextarea:focus { outline: none; border-color: #4a87d0; box-shadow: 0 0 0 3px rgba(74,135,208,0.14); }
+.sigFieldError { font-size: 12px; color: #c0392b; margin-top: 2px; }
+.sigReq { color: #dc2626; }
+.sigHint { font-size: 0.74rem; color: #9aabbc; margin-top: 4px; }
+
+/* Draw-signature pad */
+.sigPadWrap { display: flex; flex-direction: column; gap: 6px; }
+.sigPadCanvasWrap {
+  position: relative; height: 150px; border-radius: 9px;
+  border: 1.5px dashed #c7d4e5; background: #fafcff; overflow: hidden;
+}
+.sigCanvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  background: transparent; touch-action: none; cursor: crosshair;
+}
+.sigPadBaseline {
+  position: absolute; left: 14%; right: 14%; bottom: 34%; height: 1px;
+  background: #d7deea; pointer-events: none;
+}
+.sigPadFooter { display: flex; align-items: center; justify-content: space-between; }
+
+/* Existing / selected signature preview */
+.sigExistingWrap {
+  display: flex; align-items: center; gap: 14px;
+  border: 1.5px solid #e4eaf2; border-radius: 9px; padding: 10px 14px; background: #fafcff;
+}
+.sigExistingImg { height: 56px; max-width: 160px; object-fit: contain; }
+.sigExistingActions { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+
+/* Live preview — mirrors the actual exported signature block's structure
+   (label, signature, name, title) so a mismatch shows up here instead of
+   only after a full export round-trip. */
+.sigPreviewCard {
+  border: 1.5px solid #e4eaf2; border-radius: 10px; padding: 14px 16px;
+  background: #f9fbfd;
+}
+.sigPreviewHeading {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+  color: #9aabbc; margin: 0 0 10px;
+}
+.sigPreviewBlock { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.sigPreviewTag { font-size: 0.8rem; color: #4b5568; }
+.sigPreviewSigRow {
+  min-height: 52px; max-width: 100%; display: flex;
+  align-items: center; justify-content: center; margin: 2px 0;
+}
+.sigPreviewImg { max-height: 52px; max-width: 100%; object-fit: contain; }
+.sigPreviewNoSig { font-size: 0.74rem; color: #c3d2e6; font-style: italic; }
+.sigPreviewName { font-size: 0.86rem; font-weight: 700; color: #1e2f45; }
+.sigPreviewTitleLine { font-size: 0.78rem; color: #6b7d94; }
+.sigPreviewEmpty { color: #c3d2e6; font-style: italic; font-weight: 400; }
+
+/* ── Signatory list rows ── */
+.sigList { display: flex; flex-direction: column; gap: 8px; }
+.sigRow {
+  display: flex; align-items: center; gap: 12px;
+  border: 1.5px solid #e4eaf2; border-radius: 10px; padding: 10px 12px;
+}
+.sigRowReorder { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+.sigReorderBtn {
+  width: 22px; height: 18px; display: grid; place-items: center;
+  border: 1px solid #e4eaf2; border-radius: 5px; background: #f8fafc;
+  color: #6b7d94; cursor: pointer; padding: 0;
+  transition: background 80ms ease;
+}
+.sigReorderBtn:hover:not(:disabled) { background: #eef2fa; color: #1c3356; }
+.sigReorderBtn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.sigThumb {
+  width: 44px; height: 44px; border-radius: 9px; flex-shrink: 0;
+  display: grid; place-items: center; background: #f1f5f9; border: 1px solid #e4eaf2;
+  color: #c3d2e6; overflow: hidden;
+}
+.sigThumbImg { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+
+.sigRowInfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sigRowLabel { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #9aabbc; }
+.sigRowName { font-size: 0.88rem; font-weight: 700; color: #1e2f45; }
+.sigRowTitleText { font-size: 0.78rem; color: #7b8fa4; }
+
+.sigRowActions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.iconActionBtn {
+  width: 30px; height: 30px; display: grid; place-items: center;
+  border-radius: 7px; cursor: pointer; transition: background 80ms ease;
+  flex-shrink: 0; background: #eff6ff; border: 1px solid #d0e4f7; color: #4a87d0;
+}
+.iconActionBtn:hover { background: #dbeafe; }
+.iconActionBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+.iconActionBtnDanger { background: #fef2f2; border: 1px solid #fcd5d5; color: #dc2626; }
+.iconActionBtnDanger:hover { background: #fee2e2; }
+
+/* ── Delete confirm ── */
+.sigDeleteDialog {
+  background: #fff; border-radius: 12px; padding: 22px; width: min(400px, 92vw);
+  box-shadow: 0 16px 48px rgba(0,0,0,0.20);
+}
+.sigDeleteTitle { font-size: 1rem; font-weight: 800; color: #1e2f45; margin: 0 0 8px; }
+.sigDeleteBody { font-size: 0.85rem; color: #6b7d94; line-height: 1.5; margin: 0 0 18px; }
+.sigDeleteActions { display: flex; justify-content: flex-end; gap: 8px; }
+.sigDeleteConfirmBtn {
+  padding: 8px 16px; border-radius: 8px; font-size: 0.82rem; font-weight: 700;
+  background: #dc2626; color: #fff; border: none; cursor: pointer;
+  transition: background 80ms ease;
+}
+.sigDeleteConfirmBtn:hover { background: #b91c1c; }
+
+/* ── Toast ── */
+.toast {
+  position: fixed; top: 24px; right: 24px; z-index: 300;
+  min-width: 260px; max-width: 380px;
+  background: #fff; border-radius: 10px; padding: 12px 16px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.14);
+  border-left: 4px solid #16a34a;
+}
+.toastError { border-left-color: #dc2626; }
+.toastMessage { font-size: 0.85rem; font-weight: 500; color: #1e2f45; }

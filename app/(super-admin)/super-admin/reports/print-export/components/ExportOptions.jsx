@@ -3,6 +3,7 @@ import { useState } from "react";
 import SectionPickerModal from "./SectionPickerModal";
 import TeacherPickerModal from "./TeacherPickerModal";
 import VenuePickerModal from "./VenuePickerModal";
+import SignatoryManagerModal from "./SignatoryManagerModal";
 import styles from "../page.module.css";
 
 function DownloadIcon() {
@@ -33,6 +34,15 @@ function ChevronRightIcon() {
   );
 }
 
+function SignatureIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 17c2-4 4-6 6-4s1 5 3 5 2-6 4-8 3 2 5 2" />
+      <path d="M3 21h18" />
+    </svg>
+  );
+}
+
 async function triggerDownload(url, fallbackName) {
   const res = await fetch(url);
   if (!res.ok) {
@@ -52,7 +62,7 @@ async function triggerDownload(url, fallbackName) {
   URL.revokeObjectURL(objUrl);
 }
 
-export default function ExportOptions({ programs, activeTerm, sections = [], teachers = [], venues = [] }) {
+export default function ExportOptions({ programs, activeTerm, sections = [], teachers = [], venues = [], signatories = [] }) {
   const termId    = activeTerm?.id ?? "";
   const semLabel  = activeTerm
     ? `${activeTerm.semester === 1 ? "1st" : "2nd"} Semester — A.Y. ${activeTerm.school_year}`
@@ -64,6 +74,7 @@ export default function ExportOptions({ programs, activeTerm, sections = [], tea
   const [showTeacherPicker,  setShowTeacherPicker]  = useState(false);
   const [selectedVenueIds,   setSelectedVenueIds]   = useState(new Set());
   const [showVenuePicker,    setShowVenuePicker]    = useState(false);
+  const [showSignatoryManager, setShowSignatoryManager] = useState(false);
   const [busy, setBusy] = useState({});
 
   function setOne(key, val) { setBusy(b => ({ ...b, [key]: val })); }
@@ -88,7 +99,32 @@ export default function ExportOptions({ programs, activeTerm, sections = [], tea
   const noTerm = !termId;
 
   return (
-    <div className={styles.exportGrid}>
+    <>
+      <div className={styles.sigBanner}>
+        <div className={styles.sigBannerLeft}>
+          <span className={styles.sigBannerIcon}><SignatureIcon /></span>
+          <div>
+            <p className={styles.sigBannerTitle}>Signatories</p>
+            <p className={styles.sigBannerSub}>
+              {signatories.length > 0
+                ? `${signatories.length} ${signatories.length === 1 ? "person" : "people"} shown at the bottom of every export`
+                : "None configured — exports will show blank signature lines"}
+            </p>
+          </div>
+        </div>
+        <button type="button" className={styles.sigBannerBtn} onClick={() => setShowSignatoryManager(true)}>
+          Manage
+        </button>
+      </div>
+
+      {showSignatoryManager && (
+        <SignatoryManagerModal
+          signatories={signatories}
+          onClose={() => setShowSignatoryManager(false)}
+        />
+      )}
+
+      <div className={styles.exportGrid}>
 
       {/* ── Section Schedule ── */}
       <div className={styles.exportCard}>
@@ -266,6 +302,7 @@ export default function ExportOptions({ programs, activeTerm, sections = [], tea
         />
       )}
 
-    </div>
+      </div>
+    </>
   );
 }
