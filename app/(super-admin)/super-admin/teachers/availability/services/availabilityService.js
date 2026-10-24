@@ -85,6 +85,32 @@ export async function clearTeacherTermAvailability(teacherId, termId) {
   return { success: true };
 }
 
+// Bulk-clears every break across every day for one teacher+term — distinct
+// from deleteAvailabilityBreak (one break) and clearTeacherTermAvailability
+// (whole-day slots). teacher_availability_breaks has no teacher_id/term_id
+// of its own (only availability_id), so this resolves this term's slot ids
+// first, then deletes every break scoped to any of them in one query.
+export async function clearTeacherTermBreaks(teacherId, termId) {
+  if (!teacherId || !termId) return { success: false, message: "Teacher and term are required." };
+
+  const { data: slots, error: slotsErr } = await supabaseAdmin
+    .from("teacher_availability")
+    .select("id")
+    .eq("teacher_id", teacherId)
+    .eq("term_id", termId);
+  if (slotsErr) return { success: false, message: slotsErr.message };
+
+  const slotIds = (slots ?? []).map((s) => s.id);
+  if (slotIds.length === 0) return { success: true };
+
+  const { error } = await supabaseAdmin
+    .from("teacher_availability_breaks")
+    .delete()
+    .in("availability_id", slotIds);
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}
+
 export async function getAllBreaks() {
   const { data, error } = await supabaseAdmin
     .from("teacher_availability_breaks")

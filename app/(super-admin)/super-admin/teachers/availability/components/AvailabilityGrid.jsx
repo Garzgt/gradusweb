@@ -5,7 +5,7 @@ import AvailabilityForm from "./AvailabilityForm";
 import BulkAvailabilityForm from "./BulkAvailabilityForm";
 import BreaksForm from "./BreaksForm";
 import BulkBreakForm from "./BulkBreakForm";
-import { deleteAvailabilitySlotAction, clearTeacherTermAvailabilityAction } from "../actions/availabilityActions";
+import { deleteAvailabilitySlotAction, clearTeacherTermAvailabilityAction, clearTeacherTermBreaksAction } from "../actions/availabilityActions";
 import styles from "../page.module.css";
 
 const DAYS = [
@@ -47,9 +47,12 @@ function countDaysSet(availability, teacherId, termId) {
 export default function AvailabilityGrid({ teachers, terms, availability, breaks = [], programs = [] }) {
   const [search, setSearch]         = useState("");
   const [deptFilter, setDeptFilter] = useState("");
-  const [selectedTermId, setSelectedTermId] = useState(
-    () => terms.find((t) => t.is_active)?.id ?? terms[0]?.id ?? ""
-  );
+  // Always the active term — no picker, so this can never be changed to a
+  // different term. No terms[0] fallback either: if there's no active term,
+  // there's nothing to manage here rather than silently landing on an
+  // arbitrary one.
+  const activeTerm = terms.find((t) => t.is_active) ?? null;
+  const selectedTermId = activeTerm?.id ?? "";
   const [page, setPage]             = useState(1);
   const [focusedTeacherId, setFocusedTeacherId] = useState(null);
   const [showAdd, setShowAdd]       = useState(false);
@@ -58,6 +61,7 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
   const [openBreaksDay, setOpenBreaksDay] = useState(null);
   const [showBulkBreak, setShowBulkBreak] = useState(false);
   const [showConfirmClear, setShowConfirmClear] = useState(false);
+  const [showConfirmClearBreaks, setShowConfirmClearBreaks] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [toast, setToast]           = useState(null);
 
@@ -96,9 +100,8 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
   const rangeEnd      = Math.min(effectivePage * PAGE_SIZE, filteredTeachers.length);
 
   const focusedTeacher = teachers.find((t) => t.id === focusedTeacherId);
-  const selectedTerm   = terms.find((t) => t.id === selectedTermId);
-  const termLabel = selectedTerm
-    ? `${selectedTerm.school_year} — ${selectedTerm.semester === 1 ? "1st" : "2nd"} Semester`
+  const termLabel = activeTerm
+    ? `${activeTerm.school_year} — ${activeTerm.semester === 1 ? "1st" : "2nd"} Semester`
     : "";
 
   const focusedSlots = useMemo(() => {
@@ -131,6 +134,13 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
 
   const openBreaksSlot = openBreaksDay != null ? slotByDay[openBreaksDay] : null;
   const openBreaksList = openBreaksSlot ? (breaksByAvailabilityId[openBreaksSlot.id] ?? []) : [];
+
+  // Every break across every day for the focused teacher+term — the global
+  // counterpart to the per-day "Clear All Breaks" inside BreaksForm.jsx.
+  const focusedBreaks = useMemo(
+    () => focusedSlots.flatMap((s) => breaksByAvailabilityId[s.id] ?? []),
+    [focusedSlots, breaksByAvailabilityId]
+  );
 
   // Days with hours already set this term — the only valid targets for a bulk break
   const bulkBreakDays = useMemo(() => {
@@ -187,6 +197,16 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
       setToast({ message: "All slots cleared.", type: "success" });
     } else {
       setToast({ message: result.message || "Failed to clear.", type: "error" });
+    }
+  }
+
+  async function handleClearAllBreaks() {
+    setShowConfirmClearBreaks(false);
+    const result = await clearTeacherTermBreaksAction(focusedTeacherId, selectedTermId);
+    if (result.success) {
+      setToast({ message: "All breaks cleared.", type: "success" });
+    } else {
+      setToast({ message: result.message || "Failed to clear breaks.", type: "error" });
     }
   }
 
@@ -411,22 +431,6 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
 
             <div className={styles.detailSpacer} />
 
-            <div className={`${styles.filterSelectWrap} ${styles.filterSelectWide}`}>
-              <select
-                className={styles.filterSelect}
-                value={selectedTermId}
-                onChange={(e) => setSelectedTermId(e.target.value)}
-              >
-                <option value="">— Select term —</option>
-                {terms.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.school_year} — {t.semester === 1 ? "1st" : "2nd"} Sem{t.is_active ? " (Active)" : ""}
-                  </option>
-                ))}
-              </select>
-              <span className={styles.filterSelectIcon}><ChevronDownIcon /></span>
-            </div>
-
             {selectedTermId && (
               <div className={styles.detailActions}>
                 <button
@@ -435,6 +439,14 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
                   disabled={focusedSlots.length === 0}
                 >
                   <TrashIcon /> Clear All
+                </button>
+                <button
+                  className={styles.btnSecondary}
+                  onClick={() => setShowConfirmClearBreaks(true)}
+                  disabled={focusedBreaks.length === 0}
+                  title={focusedBreaks.length === 0 ? "No breaks set this term" : undefined}
+                >
+                  <ClockIcon /> Clear All Breaks
                 </button>
                 <button
                   className={styles.btnSecondary}
@@ -467,9 +479,9 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
           {!selectedTermId ? (
             <div className={styles.emptyState}>
               <span className={styles.emptyIcon}><CalendarIcon /></span>
-              <h2 className={styles.emptyTitle}>Select a term</h2>
+              <h2 className={styles.emptyTitle}>No active term</h2>
               <p className={styles.emptyBody}>
-                Choose an academic term above to view and edit this teacher&apos;s weekly availability.
+                Activate an academic term to view and edit this teacher&apos;s weekly availability.
               </p>
             </div>
           ) : (
@@ -622,6 +634,36 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
                 style={{ background: "#dc2626", color: "#fff", border: "none" }}
               >
                 Yes, Clear All
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm clear breaks */}
+      {showConfirmClearBreaks && (
+        <div className={styles.dialogOverlay}>
+          <div className={styles.dialog}>
+            <div className={styles.dialogDangerHeader}>
+              <span className={styles.dialogDangerIcon}><ClockIcon /></span>
+              <div>
+                <h2 className={styles.dialogTitle}>Clear All Breaks?</h2>
+                <p style={{ fontSize: "0.82rem", color: "#6b7d94", margin: "4px 0 0 0" }}>
+                  {focusedTeacher?.last_name}, {focusedTeacher?.first_name} · {termLabel}
+                </p>
+              </div>
+            </div>
+            <p className={styles.dialogBodyWarning}>
+              This will permanently remove all {focusedBreaks.length} break{focusedBreaks.length !== 1 ? "s" : ""} across every day for this teacher in the selected term. Their day/time slots themselves are not affected. This cannot be undone.
+            </p>
+            <div className={styles.dialogActions}>
+              <button className={styles.btnCancel} onClick={() => setShowConfirmClearBreaks(false)}>Cancel</button>
+              <button
+                className={styles.btnDanger}
+                onClick={handleClearAllBreaks}
+                style={{ background: "#dc2626", color: "#fff", border: "none" }}
+              >
+                Yes, Clear All Breaks
               </button>
             </div>
           </div>
