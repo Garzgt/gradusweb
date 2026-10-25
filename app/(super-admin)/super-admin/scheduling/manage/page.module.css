@@ -826,6 +826,32 @@
   outline: 2px dashed #4a87d0 !important;
   outline-offset: -1px;
 }
+/* Mid-autoSaveChange — a thin indeterminate loading line along the
+   block's bottom edge. Track/fill colors are set inline per-block (a
+   lightened version of that subject's own color), so only the shape and
+   motion live here. */
+.blockSavingBar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 11;
+}
+.blockSavingBarFill {
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 40%;
+  height: 100%;
+  animation: blockSavingSlide 1.1s ease-in-out infinite;
+}
+@keyframes blockSavingSlide {
+  0%   { left: -40%; }
+  100% { left: 100%; }
+}
 .blockLocked {
   cursor: default !important;
   opacity: 0.9;
@@ -922,6 +948,15 @@
   outline: 1px solid rgba(8,145,178,0.35);
   outline-offset: -1px;
 }
+/* Shown on every cell while the color-guide fetch is still in flight —
+   deliberately lower-weight than any real signal above (lower alpha,
+   thinner outline), so it reads as "uncertain," not another confident
+   outcome. Same palette as .loadingSpinner (#4a87d0). */
+.bgAvailPending {
+  background: rgba(74,135,208,0.14) !important;
+  outline: 1px solid rgba(74,135,208,0.30);
+  outline-offset: -1px;
+}
 
 /* ── Drop zone visual states (hover — overrides bgAvail) ── */
 .dropZoneValid {
@@ -951,6 +986,14 @@
 .dropZoneRoomUnavailable {
   background: rgba(8,145,178,0.40) !important;
   outline: 2.5px solid #0891b2;
+  outline-offset: -1px;
+  z-index: 1;
+}
+/* Hovered-cell counterpart to .bgAvailPending — same "uncertain, not a
+   real outcome" weighting relative to the hover-state colors above. */
+.dropZonePending {
+  background: rgba(74,135,208,0.32) !important;
+  outline: 2.5px solid #4a87d0;
   outline-offset: -1px;
   z-index: 1;
 }
@@ -1039,6 +1082,7 @@
 .dragTooltipBlocked   { background: #200e0e; border-color: rgba(220,38,38,0.40); }
 .dragTooltipTeacherRoomOk  { background: #1c1430; border-color: rgba(139,92,246,0.40); }
 .dragTooltipRoomUnavailable { background: #0a2127; border-color: rgba(8,145,178,0.40); }
+.dragTooltipChecking  { background: #0d1b2e; border-color: rgba(74,135,208,0.38); }
 
 /* Icon badge */
 .dragTooltipIcon {
@@ -1057,6 +1101,15 @@
 .dragTooltipIconBlocked { background: rgba(220,38,38,0.22);   color: #f87171; }
 .dragTooltipIconTeacherRoomOk   { background: rgba(139,92,246,0.22); color: #c4b5fd; }
 .dragTooltipIconRoomUnavailable { background: rgba(8,145,178,0.22); color: #67e8f9; }
+.dragTooltipSpinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(74,135,208,0.35);
+  border-top-color: #4a87d0;
+  animation: mSpin 0.7s linear infinite;
+  flex-shrink: 0;
+}
 
 /* Text */
 .dragTooltipBody {
@@ -1107,6 +1160,25 @@
   margin-bottom: 0;
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(255,255,255,0.09);
+}
+.dragLegendLoading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(147,197,253,0.85);
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.09);
+}
+.dragLegendSpinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(74,135,208,0.35);
+  border-top-color: #4a87d0;
+  animation: mSpin 0.7s linear infinite;
+  flex-shrink: 0;
 }
 .dragLegendItem {
   display: flex;

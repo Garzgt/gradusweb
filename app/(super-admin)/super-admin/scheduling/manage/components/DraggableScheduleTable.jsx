@@ -87,7 +87,7 @@ function DropCell({ id, baseClass, extraClass, style, onClickDrop, onCellEnter, 
 }
 
 // ── DraggableBlock ────────────────────────────────────────────────────────────
-function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isLocked, isClickSelected, disableDrag, onVenueEdit, onViewSchedule, onClickMove }) {
+function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isSaving, isLocked, isClickSelected, disableDrag, onVenueEdit, onViewSchedule, onClickMove }) {
   const { setNodeRef, attributes, listeners } = useDraggable({
     id:       entry.id,
     // Click-move already captured a block via double-click — a second,
@@ -131,6 +131,7 @@ function DraggableBlock({ entry, gridRow, gridColumn, isDragging, isPending, isL
         entry={entry}
         style={{ flex: 1, alignSelf: "stretch" }}
         isPending={isPending}
+        isSaving={isSaving}
         isLocked={isLocked}
         onVenueEdit={onVenueEdit}
         onViewSchedule={onViewSchedule}
@@ -171,12 +172,15 @@ function DragGhost({ entry }) {
 export default function DraggableScheduleTable({
   entries,
   pendingChanges,
+  savingEntryIds,    // Set<string> | undefined — entry ids currently mid-autoSaveChange
   onDrop,
   onVenueEdit,
   onViewSchedule,    // (entry, rect) => void — open the view-teacher/room-schedule popover
   availabilityMap,   // { slots: { "day-startRow": { status, currentVenueFree } }, preciseFacts: { "day-startRow": { teacherBlocked, sectionBusy } } } | null
+  isDragAvailabilityLoading, // boolean — true while availabilityMap's fetch is still in flight for the active drag
   onDragStarted,     // (entry) => void
   onDragEnded,       // () => void
+  onDropRejectedWhileLoading, // () => void — a drop/click-place was attempted before availabilityMap finished loading
   pooledSubjects,    // [{ poolItemId, subject, pattern, parts: [...] }]
   onDropToPool,      // (entry) => void — native drag ended on the pool zone
   onInvalidPoolDrop, // () => void — wrong subject type dropped on the pool zone
@@ -482,12 +486,20 @@ export default function DraggableScheduleTable({
     // matching comment for the same fix applied to the cell color.
 
     const slotInfo         = availabilityMap?.slots?.[`${overDay}-${overRow}`] ?? null;
-    const status           = slotInfo?.status ?? "available";
+    // While the color-guide fetch is still in flight, never fall back to
+    // "available" — that silently shows a confident green signal the
+    // server hasn't actually confirmed yet. An explicit "checking" status
+    // is honest about not knowing instead.
+    const status           = isDragAvailabilityLoading ? "checking" : (slotInfo?.status ?? "available");
     const currentVenueFree = slotInfo?.currentVenueFree ?? true;
     const venueName        = activeEntry.venues?.name ?? null;
     const timeRange        = `${fmt12(start)} – ${fmt12(end)}`;
 
     // Each variant returns: { state, icon, iconClass, bgClass, main, sub }
+    if (status === "checking") {
+      return { state: "checking", isSpinner: true, bgClass: styles.dragTooltipChecking,
+               main: "Checking availability…", sub: timeRange };
+    }
     if (status === "conflict-teacher-roomok") {
       return { state: "teacher-roomok", icon: "⚠", iconClass: styles.dragTooltipIconTeacherRoomOk, bgClass: styles.dragTooltipTeacherRoomOk,
                main: "Teacher has a class here — but a room is free", sub: timeRange };
@@ -520,7 +532,7 @@ export default function DraggableScheduleTable({
     const sub = currentVenueFree && venueName ? venueName : (venueName ? "Auto-assign room" : null);
     return { state: "available",  icon: "✓", iconClass: styles.dragTooltipIconAvail,   bgClass: styles.dragTooltipAvailable,
              main: timeRange,     sub };
-  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime]);
+  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime, isDragAvailabilityLoading]);
 
   // ── Hover ghost info ──────────────────────────────────────────────────────
   // The ghost renders ON TOP of cells (z-index 3), so its own color must
@@ -537,9 +549,11 @@ export default function DraggableScheduleTable({
     const newStart = rowToTime(overRow);
     const newEnd   = addMinsToTime(newStart, durMins);
     if (toMins(newEnd) > toMins(dayEndTime)) return null;
-    const slotStatus = availabilityMap?.slots?.[`${overDay}-${overRow}`]?.status ?? "available";
+    // Same "don't default to available while still loading" fix as tooltipInfo.
+    const slotStatus = isDragAvailabilityLoading ? "checking" : (availabilityMap?.slots?.[`${overDay}-${overRow}`]?.status ?? "available");
     if (slotStatus === "overflow") return null;
 
+    const isChecking       = slotStatus === "checking";
     const isTeacherRoomOk  = slotStatus === "conflict-teacher-roomok" || slotStatus === "conflict-teacher-unavail-roomok";
     const isRoomUnavail    = slotStatus === "conflict-room";
     const isHardBlock      = !isTeacherRoomOk && !isRoomUnavail &&
@@ -549,19 +563,21 @@ export default function DraggableScheduleTable({
     return {
       gridRow:      `${overRow} / span ${rowSpan}`,
       gridColumn:   overDay + 1,
-      color:        isTeacherRoomOk ? "rgba(139,92,246,0.52)"
+      color:        isChecking      ? "rgba(74,135,208,0.42)"
+                  : isTeacherRoomOk ? "rgba(139,92,246,0.52)"
                   : isRoomUnavail   ? "rgba(8,145,178,0.52)"
                   : isHardBlock     ? "rgba(220,38,38,0.52)"
                   : isRoomSwitch    ? "rgba(217,119,6,0.55)"
                   : colorForSubject(activeEntry.subjects).bg,
-      borderColor:  isTeacherRoomOk ? "#8b5cf6"
+      borderColor:  isChecking      ? "#4a87d0"
+                  : isTeacherRoomOk ? "#8b5cf6"
                   : isRoomUnavail   ? "#0891b2"
                   : isHardBlock     ? "#dc2626"
                   : isRoomSwitch    ? "#d97706"
                   : "rgba(0,0,0,0.30)",
       borderStyle:  (isTeacherRoomOk || isRoomUnavail || isHardBlock || isRoomSwitch) ? "solid" : "dashed",
     };
-  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime]);
+  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime, isDragAvailabilityLoading]);
 
   // ── Click-to-move handlers ────────────────────────────────────────────────
   function startClickMove(entry) {
@@ -592,6 +608,15 @@ export default function DraggableScheduleTable({
     const newEndTime   = addMinsToTime(newStartTime, durMins);
 
     if (toMins(newEndTime) > toMins(dayEndTime)) return;
+
+    // Same gate as handleDragEnd — but deliberately does NOT cancel the
+    // armed click-move: the item stays armed so the admin can just click
+    // again a moment later, instead of having to re-arm it from scratch
+    // just to retry.
+    if (isDragAvailabilityLoading) {
+      onDropRejectedWhileLoading?.();
+      return;
+    }
 
     // A pool part being placed for the first time — no prior position to
     // compare against, and it goes through onPlacePoolPart (insert), not
@@ -674,6 +699,21 @@ export default function DraggableScheduleTable({
 
     if (toMins(newEndTime) > toMins(dayEndTime)) return;
 
+    // Reject the drop outright if the color-guide fetch hasn't resolved
+    // yet — checkDropConflicts/checkNewEntryConflicts at save time already
+    // guarantee nothing invalid can be PERMANENTLY placed even without
+    // this, but letting the drop through here would silently skip the one
+    // signal (the per-cell color guide) the admin was actually looking at
+    // while deciding where to drop. All drag-active state was already
+    // reset above, so the block visually "snaps back" for free — entries
+    // was never mutated here, so there's nothing left to revert. Not
+    // applied to the drop-to-unschedule branch above: unscheduling has
+    // nothing to do with the color guide.
+    if (isDragAvailabilityLoading) {
+      onDropRejectedWhileLoading?.();
+      return;
+    }
+
     // A pool part placed for the first time — no prior position to compare
     // against, and it goes through onPlacePoolPart (insert), not onDrop
     // (update an existing entry). Mirrors handleClickDrop's same branch.
@@ -754,7 +794,9 @@ export default function DraggableScheduleTable({
 
                 // For the hover span, use the START ROW's server status for every cell in the span.
                 // This prevents sub-rows showing red when the valid start row is venue-conflict (orange).
-                const hoverServerStatus = overStartInfo?.status ?? "available";
+                // Same "don't default to available while loading" fix as tooltipInfo/hoverGhost — this
+                // is a SEPARATE code path from those two, easy to miss, so it needs the identical guard.
+                const hoverServerStatus = isDragAvailabilityLoading ? "checking" : (overStartInfo?.status ?? "available");
                 // "overflow" — the dragged block wouldn't fit before day end starting here —
                 // gets the purple "teacher-roomok" look in the static guide (bgStatus below),
                 // but once actually hovered it's a real hard stop (the drop will be rejected),
@@ -767,11 +809,19 @@ export default function DraggableScheduleTable({
 
                 let activeClass;
                 if (isHovered) {
-                  if (hoverIsTeacherRoomOk)                                            activeClass = styles.dropZoneTeacherRoomOk;
+                  // "checking" only pre-empts the real-signal branches below when there's no
+                  // already-known client-side conflict (dz, computed instantly with no server
+                  // dependency) — a genuine same-section overlap is true information and should
+                  // still win over "we don't know yet," same priority order the non-loading
+                  // chain below already gives it relative to the other branches.
+                  if (hoverServerStatus === "checking" && dz !== "conflict")           activeClass = styles.dropZonePending;
+                  else if (hoverIsTeacherRoomOk)                                       activeClass = styles.dropZoneTeacherRoomOk;
                   else if (hoverIsRoomUnavail)                                         activeClass = styles.dropZoneRoomUnavailable;
                   else if (dz === "conflict" || hoverHardBlocked || hoverIsOverflow)   activeClass = styles.dropZoneConflict;
                   else if (hoverServerStatus === "venue-conflict")                     activeClass = styles.dropZoneWarn;
                   else                                                                 activeClass = styles.dropZoneValid;
+                } else if (isDragAvailabilityLoading) {
+                  activeClass = styles.bgAvailPending;
                 } else {
                   if (bgStatus === "available")                                          activeClass = styles.bgAvailFree;
                   else if (bgStatus === "venue-conflict")                                activeClass = styles.bgAvailVenueConflict;
@@ -825,6 +875,7 @@ export default function DraggableScheduleTable({
             const isLocked        = entry.schedule_status === "published";
             const isDragging      = entry.id === activeId;
             const isPending       = pendingIds.has(entry.id);
+            const isEntrySaving   = savingEntryIds?.has(entry.id) ?? false;
             const isClickSelected = clickMoveEntry?.id === entry.id;
 
             return (
@@ -836,6 +887,7 @@ export default function DraggableScheduleTable({
                 isLocked={isLocked}
                 isDragging={isDragging}
                 isPending={isPending}
+                isSaving={isEntrySaving}
                 isClickSelected={isClickSelected}
                 disableDrag={isClickMoveActive}
                 onVenueEdit={onVenueEdit}
@@ -911,9 +963,13 @@ export default function DraggableScheduleTable({
                 top:  Math.max(8, cursorPos.y - 62),
               }}
             >
-              <span className={`${styles.dragTooltipIcon} ${tooltipInfo.iconClass}`}>
-                {tooltipInfo.icon}
-              </span>
+              {tooltipInfo.isSpinner ? (
+                <span className={styles.dragTooltipSpinner} />
+              ) : (
+                <span className={`${styles.dragTooltipIcon} ${tooltipInfo.iconClass}`}>
+                  {tooltipInfo.icon}
+                </span>
+              )}
               <div className={styles.dragTooltipBody}>
                 <span className={styles.dragTooltipMain}>{tooltipInfo.main}</span>
                 {tooltipInfo.sub && (
@@ -926,6 +982,13 @@ export default function DraggableScheduleTable({
           {/* Drag legend */}
           <div className={styles.dragLegend}>
             <div className={styles.dragLegendTitle}>Drop Guide</div>
+
+            {isDragAvailabilityLoading && (
+              <div className={styles.dragLegendLoading}>
+                <span className={styles.dragLegendSpinner} />
+                Checking availability…
+              </div>
+            )}
 
             <div className={styles.dragLegendItem}>
               <span className={styles.dragLegendSwatch} style={{ background: "rgba(21,128,61,0.55)", border: "2px solid #16a34a" }} />

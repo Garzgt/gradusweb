@@ -23,6 +23,18 @@ export function colorForSubject(subject) {
   return { bg, border: bg, text: getContrastText(bg) };
 }
 
+// Mixes a hex color toward white by `amount` (0-1) — used to derive the
+// saving indicator's colors from the subject's own color instead of a
+// fixed palette, so it always reads as "this subject's block," just lighter.
+function lightenHexColor(hexColor, amount) {
+  const hex = normalizeHexColor(hexColor).slice(1);
+  const r   = Number.parseInt(hex.slice(0, 2), 16);
+  const g   = Number.parseInt(hex.slice(2, 4), 16);
+  const b   = Number.parseInt(hex.slice(4, 6), 16);
+  const mix = (channel) => Math.round(channel + (255 - channel) * amount);
+  return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`;
+}
+
 // Timetable block teacher label — up to 2 initials + last name, e.g.
 // "V. Maniago" (Vernon Maniago), "M.P Gonzales" (Maria Pamela Gonzales —
 // first_name alone is 2 words, middle_name is not also added on top of
@@ -55,6 +67,7 @@ export default function ScheduleBlock({
   style,
   onClick,
   isPending,
+  isSaving,
   isLocked,
   onVenueEdit,
   onViewSchedule,
@@ -98,6 +111,24 @@ export default function ScheduleBlock({
       title={`${entry.subjects?.title ?? "—"} · ${entry.start_time}–${entry.end_time}${isLocked ? " · Published (locked)" : ""}`}
     >
       {hasConflict && <span className={styles.blockConflictDot} />}
+
+      {/* Saving indicator — a thin indeterminate loading line along the
+          block's bottom edge, shown while this exact entry's drop/
+          placement is mid-autoSaveChange. Colored from the subject's own
+          color rather than a fixed palette, just lightened, so it still
+          reads as "this subject," only paler. */}
+      {isSaving && (
+        <span
+          className={styles.blockSavingBar}
+          style={{ backgroundColor: lightenHexColor(color.bg, 0.75) }}
+          aria-hidden="true"
+        >
+          <span
+            className={styles.blockSavingBarFill}
+            style={{ backgroundColor: lightenHexColor(color.bg, 0.3) }}
+          />
+        </span>
+      )}
 
       {/* Published lock badge */}
       {isLocked && (

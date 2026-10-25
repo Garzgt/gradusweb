@@ -1,4 +1,6 @@
 "use client";
+/* eslint-disable react-hooks/set-state-in-effect */
+
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import styles from "../page.module.css";
@@ -152,6 +154,27 @@ export default function ManagePanel({
   const [pendingChanges, setPendingChanges] = useState([]);
   const [isSaving,       setIsSaving]       = useState(false);
   const [saveError,      setSaveError]      = useState(null);
+  // Entry ids currently mid-autoSaveChange — lets the specific block(s)
+  // being saved show their own loading effect, instead of only the
+  // page-wide isSaving flag the floating save bar already shows.
+  const [savingEntryIds, setSavingEntryIds] = useState(() => new Set());
+  // Two autoSaveChange calls can overlap (e.g. dragging a second subject to
+  // Unscheduled before the first one's save+refetch round trip has
+  // returned, on a slow connection) and their getEntriesForSection refetches
+  // can resolve out of order. Without a sequence guard, the EARLIER call's
+  // slower refetch can land last and overwrite the newer, more-current
+  // entries with a stale snapshot — visibly un-deleting/un-moving something
+  // that actually saved fine. appliedEntriesSeqRef only ever moves forward:
+  // a refetch is applied only if no later-started call's refetch already
+  // landed. Mirrors dragRequestIdRef's "ignore the superseded one" pattern.
+  const entriesSaveSeqRef   = useRef(0);
+  const appliedEntriesSeqRef = useRef(0);
+  // Synchronous mirror of pendingChanges, same reasoning as
+  // pooledSubjectsRef below — autoSaveChange reads/writes this instead of
+  // the closed-over pendingChanges state so two overlapping calls can't
+  // undo each other's pending-change cleanup with a stale snapshot.
+  const pendingChangesRef = useRef(pendingChanges);
+  useEffect(() => { pendingChangesRef.current = pendingChanges; });
 
   // Venue edit popover
   const [venuePopover, setVenuePopover] = useState(null);
@@ -171,6 +194,16 @@ export default function ManagePanel({
 
   // Drag availability map (fetched on drag start)
   const [dragAvailability, setDragAvailability] = useState(null);
+  // True from the instant a drag/click-to-move begins until the fetch
+  // above actually resolves or fails — distinct from dragAvailability
+  // being null, since that stays null for the whole gap too. Gates
+  // DraggableScheduleTable's drop handlers against completing a placement
+  // before the color guide has loaded (see handleDragStarted below), and
+  // drives the "checking…" visuals instead of a misleading default.
+  const [isDragAvailabilityLoading, setIsDragAvailabilityLoading] = useState(false);
+  // Invalidates a cancelled drag's late-resolving fetch so it can't clobber
+  // a newer drag's own in-flight loading state (see handleDragStarted).
+  const dragRequestIdRef = useRef(0);
 
   // Room change toast
   const [roomChangeToast, setRoomChangeToast] = useState(null);
@@ -372,6 +405,7 @@ export default function ManagePanel({
     setDeleteFeedback(null);
     setDeleteError(null);
     setDragAvailability(null);
+    setIsDragAvailabilityLoading(false);
     setRoomChangeToast(null);
     setPoolToast(null);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -454,7 +488,9 @@ export default function ManagePanel({
   // ── Pre-drag: fetch slot availability map ──────────────────────────────────
   async function handleDragStarted(entry) {
     setDragAvailability(null);
-    if (!activeTerm?.id || !entry) return;
+    if (!activeTerm?.id || !entry) { setIsDragAvailabilityLoading(false); return; }
+    const requestId = ++dragRequestIdRef.current;
+    setIsDragAvailabilityLoading(true);
     try {
       // A pool part has no real DB row of its own (entry.id is synthetic) —
       // exclude its pool item's actual source rows instead, which are still
@@ -478,14 +514,24 @@ export default function ManagePanel({
         requiredVenueSubtype: entry.subjects?.required_venue_subtype ?? null,
         durationMinutes: entry.duration_minutes ?? 30,
       });
+      // Superseded by a newer drag started after this one was cancelled —
+      // a stale resolution must not overwrite that newer drag's own state.
+      if (dragRequestIdRef.current !== requestId) return;
       setDragAvailability(map);
     } catch {
       // Silently fail — grid just shows no availability hints
+    } finally {
+      if (dragRequestIdRef.current === requestId) setIsDragAvailabilityLoading(false);
     }
   }
 
   function handleDragEnded() {
     setDragAvailability(null);
+    setIsDragAvailabilityLoading(false);
+  }
+
+  function handleDropRejectedWhileLoading() {
+    showPoolToast("Still checking availability — try again in a moment.");
   }
 
   function showRoomChangeToast(fromName, toName) {
@@ -694,18 +740,28 @@ export default function ManagePanel({
   // flow, completely unchanged.
   async function autoSaveChange(change, poolItemId = null) {
     if (!activeTerm?.id) return false;
+    const mySeq     = ++entriesSaveSeqRef.current;
+    const changeIds = changeIdsOf(change);
+    setSavingEntryIds(prev => new Set([...prev, ...changeIds]));
     setIsSaving(true);
     try {
       await batchSaveEntryMoves({ termId: activeTerm.id, moves: [pendingChangeToMove(change)] });
 
       const entryData = await getEntriesForSection(selectedSectionId, activeTerm.id);
-      setEntries(entryData);
-      setSavedEntries(entryData);
+      // Only apply if no later-started autoSaveChange call's refetch has
+      // already landed — see entriesSaveSeqRef's comment above.
+      if (mySeq > appliedEntriesSeqRef.current) {
+        appliedEntriesSeqRef.current = mySeq;
+        setEntries(entryData);
+        setSavedEntries(entryData);
+      }
 
       // Drop any stale pending record this save supersedes (e.g. the same
-      // entry had an earlier unsaved move queued up).
-      const changeIds = changeIdsOf(change);
-      const remaining = pendingChanges.filter(p => !changeIdsOf(p).some(id => changeIds.includes(id)));
+      // entry had an earlier unsaved move queued up). Reads/writes the ref
+      // mirror, not the closed-over pendingChanges state, so this can't
+      // lose a concurrent call's own cleanup to a stale snapshot either.
+      const remaining = pendingChangesRef.current.filter(p => !changeIdsOf(p).some(id => changeIds.includes(id)));
+      pendingChangesRef.current = remaining;
       setPendingChanges(remaining);
 
       if (poolItemId) {
@@ -726,6 +782,11 @@ export default function ManagePanel({
       return false;
     } finally {
       setIsSaving(false);
+      setSavingEntryIds(prev => {
+        const next = new Set(prev);
+        changeIds.forEach(id => next.delete(id));
+        return next;
+      });
     }
   }
 
@@ -1742,13 +1803,16 @@ export default function ManagePanel({
                 <DraggableScheduleTable
                   entries={entries}
                   pendingChanges={pendingChanges}
+                  savingEntryIds={savingEntryIds}
                   onDrop={handleDrop}
                   onVenueEdit={handleVenueEdit}
                   onViewSchedule={handleViewSchedule}
                   onViewTeacherSchedule={handleViewTeacherSchedule}
                   availabilityMap={dragAvailability}
+                  isDragAvailabilityLoading={isDragAvailabilityLoading}
                   onDragStarted={handleDragStarted}
                   onDragEnded={handleDragEnded}
+                  onDropRejectedWhileLoading={handleDropRejectedWhileLoading}
                   pooledSubjects={visiblePooledSubjects}
                   onDropToPool={handleDropToPool}
                   onInvalidPoolDrop={handleInvalidPoolDrop}
