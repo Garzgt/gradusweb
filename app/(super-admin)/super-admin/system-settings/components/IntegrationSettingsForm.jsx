@@ -5,7 +5,7 @@ import styles from "../page.module.css";
 const INFO = [
   { key: "Application",    value: "GRADUS" },
   { key: "Full Name",      value: "Gradual Academic Scheduling System" },
-  { key: "Version",        value: <span className={styles.versionTag}>v1.0.0</span> },
+  { key: "Version",        value: <span className={styles.versionTag}>v1.3.5</span> },
   { key: "Status",         value: <span className={styles.buildTag}>Production</span> },
   { key: "Institution",    value: "Pampanga State University (PSU)" },
   { key: "Campus",         value: "Sto. Tomas, Pampanga" },

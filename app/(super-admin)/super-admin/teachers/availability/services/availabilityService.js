@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
-import { isTimeOverlap } from "../../../../../../lib/scheduling/timeSlotUtils.js";
+import { isTimeOverlap, timeToMinutes } from "../../../../../../lib/scheduling/timeSlotUtils.js";
 
 export async function getProgramsSimple() {
   const { data, error } = await supabaseAdmin
@@ -139,14 +139,39 @@ export async function createAvailabilityBreak({ availability_id, start_time, end
 
   const { data: existing, error: exErr } = await supabaseAdmin
     .from("teacher_availability_breaks")
-    .select("start_time, end_time")
+    .select("id, start_time, end_time")
     .eq("availability_id", availability_id);
   if (exErr) return { success: false, message: exErr.message };
 
-  const overlaps = (existing ?? []).some((b) =>
+  // An exact duplicate (same start AND end, down to the minute) isn't a
+  // real conflict — it's the same break already set, most often hit when
+  // Multi-Day Break is re-applied over days that already have it (e.g. the
+  // admin widens the day selection and resubmits). Treat it as a no-op
+  // success rather than an overlap failure. timeToMinutes, not raw string
+  // comparison — DB rows round-trip as "HH:MM:SS" while the form only ever
+  // sends "HH:MM".
+  const alreadyExists = (existing ?? []).some(
+    (b) => timeToMinutes(b.start_time) === timeToMinutes(start_time) &&
+           timeToMinutes(b.end_time) === timeToMinutes(end_time)
+  );
+  if (alreadyExists) return { success: true, alreadyExists: true };
+
+  // A genuinely different but overlapping break (e.g. widening 12:00-1:00
+  // to 12:00-2:00) replaces whatever it overlaps, rather than being
+  // rejected — the admin's new time is the one they actually want; the old
+  // break it overlaps is now stale by definition. Can overlap more than one
+  // existing break (a wide new range spanning two old ones), so all of them
+  // are removed, not just the first match.
+  const overlapping = (existing ?? []).filter((b) =>
     isTimeOverlap(start_time, end_time, b.start_time, b.end_time)
   );
-  if (overlaps) return { success: false, message: "This break overlaps an existing break on this day." };
+  if (overlapping.length > 0) {
+    const { error: delErr } = await supabaseAdmin
+      .from("teacher_availability_breaks")
+      .delete()
+      .in("id", overlapping.map((b) => b.id));
+    if (delErr) return { success: false, message: delErr.message };
+  }
 
   const { error } = await supabaseAdmin.from("teacher_availability_breaks").insert({
     availability_id,

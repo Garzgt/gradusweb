@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createAvailabilitySlotAction } from "../actions/availabilityActions";
+import TimeSelect, { getFirstMarkAfter } from "./TimeSelect";
 import styles from "../page.module.css";
 
 const DAYS = [
@@ -20,6 +21,11 @@ export default function AvailabilityForm({ teacherId, termId, defaultDay, occupi
   const [endTime, setEndTime]     = useState("17:30");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  function handleStartChange(next) {
+    setStartTime(next);
+    setEndTime((prevEnd) => (prevEnd > next ? prevEnd : getFirstMarkAfter(next)));
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -85,23 +91,11 @@ export default function AvailabilityForm({ teacherId, termId, defaultDay, occupi
               <div className={styles.timeRow}>
                 <div className={styles.formField}>
                   <label className={styles.formLabel}>Start Time</label>
-                  <input
-                    className={styles.input}
-                    type="time"
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    required
-                  />
+                  <TimeSelect className={styles.input} value={startTime} onChange={handleStartChange} excludeLast required ariaLabel="Start time" />
                 </div>
                 <div className={styles.formField}>
                   <label className={styles.formLabel}>End Time</label>
-                  <input
-                    className={styles.input}
-                    type="time"
-                    value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
-                    required
-                  />
+                  <TimeSelect className={styles.input} value={endTime} onChange={setEndTime} after={startTime} required ariaLabel="End time" />
                 </div>
               </div>
               {error && <p className={styles.fieldError}>{error}</p>}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createAvailabilityBreakAction, deleteAvailabilityBreakAction } from "../actions/availabilityActions";
+import TimeSelect, { getFirstMarkAfter } from "./TimeSelect";
 import styles from "../page.module.css";
 
 function fmt12(t) {
@@ -29,6 +30,11 @@ export default function BreaksForm({
   const [adding, setAdding]       = useState(false);
   const [pendingRemoveId, setPendingRemoveId] = useState(null);
   const [clearingAll, setClearingAll] = useState(false);
+
+  function handleStartChange(next) {
+    setStartTime(next);
+    setEndTime((prevEnd) => (prevEnd > next ? prevEnd : getFirstMarkAfter(next)));
+  }
 
   async function handleAddBreak(e) {
     e.preventDefault();
@@ -122,23 +128,11 @@ export default function BreaksForm({
               <div className={styles.breakAddRow}>
                 <div className={styles.formField}>
                   <label className={styles.formLabel}>Start Time</label>
-                  <input
-                    className={styles.input}
-                    type="time"
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    required
-                  />
+                  <TimeSelect className={styles.input} value={startTime} onChange={handleStartChange} excludeLast required ariaLabel="Start time" />
                 </div>
                 <div className={styles.formField}>
                   <label className={styles.formLabel}>End Time</label>
-                  <input
-                    className={styles.input}
-                    type="time"
-                    value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
-                    required
-                  />
+                  <TimeSelect className={styles.input} value={endTime} onChange={setEndTime} after={startTime} required ariaLabel="End time" />
                 </div>
                 <button type="submit" className={styles.breakAddBtn} disabled={adding}>
                   {adding ? "Adding…" : "+ Add Break"}
