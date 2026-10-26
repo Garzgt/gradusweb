@@ -17,6 +17,7 @@
 .metaPillActive { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
 .metaPillWarn { background: #fef2f2; border-color: #fcd5d5; color: #dc2626; }
 .metaPillLocked { background: #f5f3ff; border-color: #ddd6fe; color: #6d28d9; }
+.metaPillStale { background: #fffbeb; border-color: #fde68a; color: #d97706; }
 .headerActions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .btnHeaderBack {
   display: inline-flex; align-items: center; gap: 6px;

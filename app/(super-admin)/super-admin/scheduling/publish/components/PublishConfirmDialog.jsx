@@ -1,7 +1,7 @@
 "use client";
 import styles from "../page.module.css";
 
-export default function PublishConfirmDialog({ activeTerm, isPublishing, onConfirm, onCancel }) {
+export default function PublishConfirmDialog({ activeTerm, isPublishing, isRepublish, onConfirm, onCancel }) {
   return (
     <div className={styles.dialogOverlay}>
       <div className={styles.dialog}>
@@ -12,7 +12,7 @@ export default function PublishConfirmDialog({ activeTerm, isPublishing, onConfi
             <line x1="12" y1="16" x2="12.01" y2="16"/>
           </svg>
         </div>
-        <p className={styles.dialogTitle}>Publish the schedule?</p>
+        <p className={styles.dialogTitle}>{isRepublish ? "Republish the schedule?" : "Publish the schedule?"}</p>
         <div className={styles.dialogTerm}>
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <rect x="3" y="4" width="18" height="18" rx="2"/>
@@ -23,9 +23,9 @@ export default function PublishConfirmDialog({ activeTerm, isPublishing, onConfi
           {activeTerm.school_year} · Sem {activeTerm.semester}
         </div>
         <p className={styles.dialogBody}>
-          This will make the schedule visible to all students and teachers. It does not
-          lock the term — grading and other term settings stay open unless you lock it
-          separately from Academic Terms.
+          {isRepublish
+            ? "This will update the live schedule and notify every student with an account that it has changed — useful for irregular students who may need to revisit their advising plan."
+            : "This will make the schedule visible to all students and teachers, and notify every student with an account. It does not lock the term — grading and other term settings stay open unless you lock it separately from Academic Terms."}
         </p>
         <div className={styles.dialogActions}>
           <button type="button" className={styles.btnDialogCancel} onClick={onCancel} disabled={isPublishing}>
@@ -33,13 +33,13 @@ export default function PublishConfirmDialog({ activeTerm, isPublishing, onConfi
           </button>
           <button type="button" className={styles.btnDialogConfirm} onClick={onConfirm} disabled={isPublishing}>
             {isPublishing ? (
-              <><span className={styles.dialogSpinner} /> Publishing…</>
+              <><span className={styles.dialogSpinner} /> {isRepublish ? "Republishing…" : "Publishing…"}</>
             ) : (
               <>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
-                Yes, publish
+                {isRepublish ? "Yes, republish" : "Yes, publish"}
               </>
             )}
           </button>

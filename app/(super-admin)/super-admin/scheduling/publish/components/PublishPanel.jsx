@@ -45,12 +45,14 @@ function Stepper() {
   );
 }
 
-export default function PublishPanel({ activeTerm, stats, alreadyPublished: initiallyPublished }) {
+export default function PublishPanel({ activeTerm, stats, alreadyPublished: initiallyPublished, isStale: initiallyStale }) {
   const [isDialogOpen,  setIsDialogOpen]  = useState(false);
   const [isPublishing,  setIsPublishing]  = useState(false);
   const [published,     setPublished]     = useState(initiallyPublished);
+  const [stale,         setStale]         = useState(initiallyStale);
 
   const canPublish = !!activeTerm && !!stats && stats.entryCount > 0 && stats.hardConflictCount === 0;
+  const isRepublish = published && stale;
 
   function handlePublishClick() {
     setIsDialogOpen(true);
@@ -59,9 +61,10 @@ export default function PublishPanel({ activeTerm, stats, alreadyPublished: init
   function handleConfirm() {
     if (!activeTerm?.id) return;
     setIsPublishing(true);
-    publishSchedule(activeTerm.id)
+    publishSchedule(activeTerm.id, stats.entryCount)
       .then(() => {
         setPublished(true);
+        setStale(false);
         setIsDialogOpen(false);
         setIsPublishing(false);
       })
@@ -97,6 +100,12 @@ export default function PublishPanel({ activeTerm, stats, alreadyPublished: init
                 Published
               </span>
             )}
+            {isRepublish && (
+              <span className={`${styles.metaPill} ${styles.metaPillStale}`}>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                Changes pending
+              </span>
+            )}
           </div>
         </div>
         <div className={styles.headerActions}>
@@ -119,7 +128,7 @@ export default function PublishPanel({ activeTerm, stats, alreadyPublished: init
           <p className={styles.emptyTitle}>No active term</p>
           <p className={styles.emptySub}>Set up an academic term before publishing a schedule.</p>
         </div>
-      ) : published ? (
+      ) : published && !stale ? (
         <div className={styles.successCard}>
           <div className={styles.successIconWrap}>
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -142,14 +151,18 @@ export default function PublishPanel({ activeTerm, stats, alreadyPublished: init
           <div className={styles.publishAction}>
             <div className={styles.publishActionText}>
               <span className={styles.publishActionTitle}>
-                {canPublish ? "Ready to publish" : "Not ready to publish"}
+                {canPublish
+                  ? isRepublish ? "Changes ready to republish" : "Ready to publish"
+                  : `Not ready to ${isRepublish ? "republish" : "publish"}`}
               </span>
               <span className={styles.publishActionSub}>
                 {canPublish
-                  ? "All checks passed. Click to publish the schedule."
+                  ? isRepublish
+                    ? "The schedule changed since it was last published. Click to republish and notify students."
+                    : "All checks passed. Click to publish the schedule."
                   : stats?.entryCount === 0
                     ? "Generate the schedule first before publishing."
-                    : `Resolve ${stats?.hardConflictCount} hard conflict${stats?.hardConflictCount !== 1 ? "s" : ""} before publishing.`}
+                    : `Resolve ${stats?.hardConflictCount} hard conflict${stats?.hardConflictCount !== 1 ? "s" : ""} before ${isRepublish ? "republishing" : "publishing"}.`}
               </span>
             </div>
             {canPublish ? (
@@ -157,12 +170,12 @@ export default function PublishPanel({ activeTerm, stats, alreadyPublished: init
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                   <polyline points="22 2 11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
                 </svg>
-                Publish Schedule
+                {isRepublish ? "Republish Schedule" : "Publish Schedule"}
               </button>
             ) : (
               <span className={styles.btnPublishBlocked}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                Publish Schedule
+                {isRepublish ? "Republish Schedule" : "Publish Schedule"}
               </span>
             )}
           </div>
@@ -182,6 +195,7 @@ export default function PublishPanel({ activeTerm, stats, alreadyPublished: init
         <PublishConfirmDialog
           activeTerm={activeTerm}
           isPublishing={isPublishing}
+          isRepublish={isRepublish}
           onConfirm={handleConfirm}
           onCancel={() => !isPublishing && setIsDialogOpen(false)}
         />
