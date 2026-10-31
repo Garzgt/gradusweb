@@ -230,6 +230,7 @@ CREATE TABLE public.schedule_publications (
   notes text,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  published_entry_count integer,
   CONSTRAINT schedule_publications_pkey PRIMARY KEY (id),
   CONSTRAINT schedule_publications_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
   CONSTRAINT schedule_publications_program_id_fkey FOREIGN KEY (program_id) REFERENCES public.programs(id),
