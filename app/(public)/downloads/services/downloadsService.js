@@ -30,7 +30,7 @@ export const DOWNLOAD_RELEASES = {
     status: "Available",
     available: true,
     version: "v1.0.2",
-    sizeLabel: "93.0 MB",
+    sizeLabel: "93.3 MB",
     actionLabel: "Download for Mobile",
     actionHref:
       "https://murnovdfkbgmxynw.public.blob.vercel-storage.com/mobile/Gradus_Student_V1.0.2.apk",
