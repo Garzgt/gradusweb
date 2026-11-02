@@ -19,133 +19,60 @@ function IconX() {
 
 function formatSeverity(severity) {
   const value = Number(severity || 4);
-  if (value <= 1) return `S${value} Critical`;
-  if (value === 2) return 'S2 High';
-  if (value === 3) return 'S3 Medium';
-  return `S${value} Low`;
-}
-
-function formatTeacherBlockReasons(counts) {
-  const reasons = counts?.teacher_block_reasons ?? null;
-  if (!reasons) return null;
-
-  const entries = Object.entries(reasons).filter(([, value]) => Number(value) > 0);
-  if (entries.length === 0) return null;
-
-  return entries.map(([key, value]) => `${key}=${value}`).join(', ');
-}
-
-// Section's own day-cap context — e.g. "BEED Year 4 capped at 1 day/week" —
-// folded into the same line so a tight cap is visible right where the
-// venue_slots=0 count is, instead of requiring a cross-reference against the
-// separate day-cap table at the top of the report.
-function formatSectionDayCap(counts) {
-  if (counts?.section_max_days_per_week == null) return null;
-  return `section day-cap=${counts.section_max_days_per_week}/wk (using ${counts.section_scheduled_day_count})`;
-}
-
-function formatSlotCounts(counts) {
-  if (!counts) return null;
-  const base = `slots section=${counts.section_slots}, teacher=${counts.teacher_slots}, venue=${counts.venue_slots}; days section=${counts.section_days}, teacher=${counts.teacher_days}, venue=${counts.venue_days}`;
-  const teacherMetaParts = [];
-  if (Number.isFinite(counts.assigned_teachers)) teacherMetaParts.push(`assigned=${counts.assigned_teachers}`);
-  if (Number.isFinite(counts.qualified_teachers)) teacherMetaParts.push(`active=${counts.qualified_teachers}`);
-  const teacherMeta = teacherMetaParts.length > 0 ? `; teachers ${teacherMetaParts.join(', ')}` : '';
-  const blockers = formatTeacherBlockReasons(counts);
-  const blockerText = blockers ? `; blockers ${blockers}` : '';
-  const dayCap = formatSectionDayCap(counts);
-  const dayCapText = dayCap ? `; ${dayCap}` : '';
-  return `${base}${teacherMeta}${blockerText}${dayCapText}`;
-}
-
-// Named, per-teacher load snapshot — answers "who exactly is the bottleneck,
-// and how full is their week" directly in the report, which previously
-// required a separate database lookup to find out.
-function formatTeacherSummaries(counts) {
-  const list = counts?.teacher_summaries;
-  if (!list || list.length === 0) return null;
-  return list
-    .map((t) => {
-      const cap = t.max_teaching_days != null ? `${t.scheduled_day_count}/${t.max_teaching_days}` : `${t.scheduled_day_count}`;
-      const days = (t.scheduled_days || []).map((d) => DAY_SHORT_LABEL[d] ?? d).join(',') || 'none yet';
-      return `${t.name} (${cap} days used: ${days})`;
-    })
-    .join(' | ');
-}
-
-function formatTeacherSummaryLine(counts) {
-  const summary = formatTeacherSummaries(counts);
-  return summary ? [`     Teachers: ${summary}`] : [];
-}
-
-function formatSlotDiagnosticsLines(diagnostics) {
-  if (!diagnostics) return [];
-
-  if (diagnostics.pattern === 'flexible') {
-    return [
-      `     Diagnostics (3h): ${formatSlotCounts(diagnostics.slot_counts_3h)}`,
-      ...formatTeacherSummaryLine(diagnostics.slot_counts_3h),
-      `     Diagnostics (1.5h): ${formatSlotCounts(diagnostics.slot_counts_1_5h)}`,
-      ...formatTeacherSummaryLine(diagnostics.slot_counts_1_5h),
-    ];
-  }
-
-  if (diagnostics.pattern === 'split_lec_lab') {
-    return [
-      `     Diagnostics (lecture): ${formatSlotCounts(diagnostics.slot_counts_lecture)}`,
-      ...formatTeacherSummaryLine(diagnostics.slot_counts_lecture),
-      `     Diagnostics (lab): ${formatSlotCounts(diagnostics.slot_counts_lab)}`,
-      ...formatTeacherSummaryLine(diagnostics.slot_counts_lab),
-    ];
-  }
-
-  const duration = diagnostics.duration_hours ? `${diagnostics.duration_hours}h` : diagnostics.pattern;
-  return [
-    `     Diagnostics (${duration}): ${formatSlotCounts(diagnostics.slot_counts)}`,
-    ...formatTeacherSummaryLine(diagnostics.slot_counts),
-  ];
-}
-
-function formatSlotDiagnosticsSummary(diagnostics) {
-  if (!diagnostics) return null;
-
-  if (diagnostics.pattern === 'flexible') {
-    const three = formatSlotCounts(diagnostics.slot_counts_3h);
-    const split = formatSlotCounts(diagnostics.slot_counts_1_5h);
-    return `3h { ${three} } | 1.5h { ${split} }`;
-  }
-
-  if (diagnostics.pattern === 'split_lec_lab') {
-    const lecture = formatSlotCounts(diagnostics.slot_counts_lecture);
-    const lab = formatSlotCounts(diagnostics.slot_counts_lab);
-    return `lecture { ${lecture} } | lab { ${lab} }`;
-  }
-
-  const duration = diagnostics.duration_hours ? `${diagnostics.duration_hours}h` : diagnostics.pattern;
-  const single = formatSlotCounts(diagnostics.slot_counts);
-  return `${duration} { ${single} }`;
+  if (value <= 1) return 'Critical';
+  if (value === 2) return 'High';
+  if (value === 3) return 'Medium';
+  return 'Low';
 }
 
 const DAY_SHORT_LABEL = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat' };
-
-function formatSubjectMeta(item) {
-  const parts = [];
-  if (item?.subject_type) parts.push(`type=${item.subject_type}`);
-  if (item?.delivery_pattern) parts.push(`pattern=${item.delivery_pattern}`);
-  if (item?.credit_units != null) parts.push(`credits=${item.credit_units}`);
-  if (item?.lec_units != null || item?.lab_units != null) {
-    parts.push(`lec/lab=${item.lec_units ?? '—'}/${item.lab_units ?? '—'}`);
-  }
-  if (item?.required_venue_type) {
-    parts.push(`venue=${item.required_venue_type}${item.required_venue_subtype ? `/${item.required_venue_subtype}` : ''}`);
-  }
-  return parts.length > 0 ? parts.join(', ') : null;
-}
 
 function formatBlockedDays(blockedDays) {
   const list = Array.isArray(blockedDays) ? blockedDays : [];
   if (list.length === 0) return null;
   return list.map((d) => DAY_SHORT_LABEL[d] ?? d).join(', ');
+}
+
+// Turns the raw, template-generated `reason` string from the scheduling
+// engine into one plain-English sentence for non-technical admins. Matches
+// the exact 5 reason shapes produced by lib/scheduling/patternResolver.js
+// without changing those templates — display-only; item.reason itself
+// keeps flowing through unchanged everywhere else (e.g. into
+// getUnscheduledAdjustment's own matching on the server, already run by
+// the time this ever sees the string).
+function humanizeUnscheduledReason(reason, subjectCode) {
+  const text = String(reason || '').trim();
+
+  if (/^nstp skipped\.?$/i.test(text)) {
+    return 'NSTP is intentionally left out of automatic scheduling, so it was skipped.';
+  }
+
+  let m;
+  if (/^No valid slot found for .+ \(flexible\)/i.test(text)) {
+    m = text.match(/^No valid slot found for (.+) \(flexible\)/i);
+    const code = subjectCode || (m && m[1].trim()) || 'This subject';
+    return `No open time slot could be found for ${code}. It can run as one 3-hour block or two 1.5-hour blocks, and neither option was free.`;
+  }
+  if (/^No valid slot found for .+ \([a-z_]+ single_day\)/i.test(text)) {
+    m = text.match(/^No valid slot found for (.+) \([a-z_]+ single_day\)/i);
+    const code = subjectCode || (m && m[1].trim()) || 'This subject';
+    return `No open time slot could be found for ${code}. It needs one unbroken block on a single day, and none was free.`;
+  }
+  if (/^No valid lec\+lab day combination found for .+ \(split_lec_lab\)/i.test(text)) {
+    m = text.match(/^No valid lec\+lab day combination found for (.+) \(split_lec_lab\)/i);
+    const code = subjectCode || (m && m[1].trim()) || 'This subject';
+    return `No day arrangement could be found for ${code} that keeps its lecture and lab on two separate days.`;
+  }
+  if (/^No 5h block available for .+ \(combined_lec_lab\)/i.test(text)) {
+    m = text.match(/^No 5h block available for (.+) \(combined_lec_lab\)/i);
+    const code = subjectCode || (m && m[1].trim()) || 'This subject';
+    return `No single 5-hour block could be found for ${code} to hold its combined lecture and lab session.`;
+  }
+
+  // Fallback for any future/unknown reason text — still plain English, never raw jargon, never blank.
+  return subjectCode
+    ? `${subjectCode} could not be fit into the schedule. Review its teacher assignment, required venue, and available days.`
+    : 'This subject could not be fit into the schedule. Review its teacher assignment, required venue, and available days.';
 }
 
 function truncateText(value, maxLen = 120) {
@@ -234,7 +161,7 @@ function buildProgramYearHotspots(details = [], limit = 3) {
 
 function buildTopReasonList(unscheduledNotes, limit = 3) {
   const list = Array.isArray(unscheduledNotes?.by_reason) ? unscheduledNotes.by_reason : [];
-  return list.slice(0, limit).map((item) => `${item.reason} (${item.count})`);
+  return list.slice(0, limit).map((item) => `${humanizeUnscheduledReason(item.reason)} (${item.count})`);
 }
 
 function buildTopConflictList(conflictNotes, limit = 3) {
@@ -278,375 +205,6 @@ function buildDiagnosisHighlights(unscheduledNotes, conflictNotes, options = {})
       ? `Based on first ${details.length} item(s); +${detailsTruncated} more not shown.`
       : null,
   };
-}
-
-const SCOPE_LABEL = { full: 'Full Schedule', per_program: 'By Program', per_section: 'By Section', whole_term: 'Whole Term', program: 'By Program', single_section: 'By Section' };
-const MODE_LABEL  = { full: 'Full Regeneration', scoped: 'Scoped Run', targeted: 'Targeted Correction', full_regeneration: 'Full Regeneration', replace_section: 'Replace Section', generate_unscheduled: 'Generate Unscheduled' };
-
-function readSetupCache() {
-  try { return JSON.parse(localStorage.getItem('gradus_scheduling_setup') || '{}'); }
-  catch { return {}; }
-}
-
-function buildAIDiagnosticReport(job) {
-  const { status, summary = {}, scope, regeneration_mode, strategy, started_at, finished_at } = job;
-
-  const durationMs = summary.duration_ms ?? (
-    started_at && finished_at ? new Date(finished_at) - new Date(started_at) : null
-  );
-  const durationStr = durationMs != null
-    ? durationMs >= 60000 ? `${(durationMs / 60000).toFixed(1)}m` : `${(durationMs / 1000).toFixed(1)}s`
-    : '—';
-
-  const scheduled   = summary.entries_created ?? summary.scheduled_count ?? 0;
-  const unscheduled = summary.unscheduled_count ?? 0;
-  const conflicts   = summary.conflicts_found ?? summary.conflict_count ?? 0;
-  const covered     = summary.sections_covered ?? 0;
-  const total       = summary.sections_total ?? 0;
-  const notes       = summary.generation_notes ?? null;
-  const stratMeta   = notes?.strategy ?? null;
-  const unschNotes  = notes?.unscheduled ?? null;
-  const confNotes   = notes?.conflicts ?? null;
-  const recs        = Array.isArray(notes?.recommendations) ? notes.recommendations : [];
-  const highlights  = buildDiagnosisHighlights(unschNotes, confNotes, {
-    limit: 3,
-    adjustmentMaxLen: 160,
-    includeAdjustmentCounts: true,
-  });
-
-  const selectedStrategyId    = stratMeta?.selected?.id ?? null;
-  const selectedStrategyLabel = stratMeta?.selected?.label ?? selectedStrategyId ?? null;
-
-  // Weekly class day caps — prefer summary (what was actually sent to engine), fall back to localStorage
-  const capRules = Array.isArray(summary.section_day_cap_rules) ? summary.section_day_cap_rules : [];
-  let weeklyDayLines = [];
-  if (capRules.length > 0) {
-    const byProgram = new Map();
-    for (const rule of capRules) {
-      if (!rule.program_id) continue;
-      if (!byProgram.has(rule.program_id)) byProgram.set(rule.program_id, {});
-      byProgram.get(rule.program_id)[rule.year_level] = rule.max_days_per_week;
-    }
-    for (const [pid, yearMap] of byProgram) {
-      const short = pid.slice(0, 8);
-      const years = [1, 2, 3, 4].map((y) => `Yr${y}: ${yearMap[y] ?? '—'}`).join(' | ');
-      weeklyDayLines.push(`  [${short}…] ${years}`);
-    }
-  } else {
-    const setupCache = readSetupCache();
-    const wd = setupCache.weeklyDays ?? {};
-    for (const [pid, yearMap] of Object.entries(wd)) {
-      const short = pid.slice(0, 8);
-      const years = [1, 2, 3, 4].map((y) => `Yr${y}: ${yearMap?.[y] ?? '—'}`).join(' | ');
-      weeklyDayLines.push(`  [${short}…] ${years}`);
-    }
-  }
-
-  const lines = [];
-  const h = (t) => lines.push(t, '');
-  const s = (t) => lines.push(t);
-
-  h('## GRADUS SCHEDULE GENERATION — AI DIAGNOSTIC REPORT');
-  h(`Generated: ${new Date().toLocaleString()}`);
-
-  h('### RUN PARAMETERS');
-  s(`- Status   : ${status?.toUpperCase() ?? '—'}`);
-  s(`- Scope    : ${SCOPE_LABEL[scope] ?? scope ?? '—'}`);
-  s(`- Mode     : ${MODE_LABEL[regeneration_mode] ?? regeneration_mode ?? '—'}`);
-  s(`- Strategy : flex_rescue — Flex Rescue (Strict)`);
-  if (selectedStrategyId) {
-    s(`  → Auto-selected: ${selectedStrategyId} — ${selectedStrategyLabel ?? selectedStrategyId}`);
-  }
-  h(`- Duration : ${durationStr}`);
-
-  const timings = summary.timings;
-  if (timings && typeof timings === 'object') {
-    const phaseLabels = {
-      context_load_ms: 'Context load',
-      primary_strategy_ms: 'Primary strategy pass',
-      variant_search_ms: 'Variant search (multi-signal / flex_rescue)',
-      blocker_focus_ms: 'Blocker-focus retry',
-      local_rebalance_ms: 'Local section rebalance',
-      full_term_neighbor_rescue_ms: 'Full-term neighbor rescue',
-      single_entry_swap_rescue_ms: 'Single-entry swap rescue',
-      venue_congestion_rescue_ms: 'Venue congestion rescue',
-      split_lec_lab_venue_rescue_ms: 'Split lec/lab venue rescue',
-      quota_rebalance_rescue_ms: 'Quota rebalance rescue',
-      room_preference_rescue_ms: 'Room preference rescue',
-      max_teaching_days_rescue_ms: 'Max teaching days rescue',
-      finalization_ms: 'Finalization',
-      db_commit_ms: 'DB commit + conflict detection',
-    };
-    const entries = Object.entries(timings)
-      .filter(([, ms]) => Number.isFinite(ms) && ms > 0)
-      .sort((a, b) => b[1] - a[1]);
-    if (entries.length > 0) {
-      h('### PHASE TIMINGS (diagnostic — slowest first)');
-      for (const [key, ms] of entries) {
-        const label = phaseLabels[key] || key;
-        s(`- ${label.padEnd(42)} : ${(ms / 1000).toFixed(1)}s`);
-      }
-      s('');
-    }
-  }
-
-  if (weeklyDayLines.length > 0) {
-    h('### WEEKLY CLASS DAYS CAP (per program · per year level)');
-    const source = capRules.length > 0 ? '(from this run)' : '(from setup cache — may differ from run)';
-    s(`${source}`);
-    for (const line of weeklyDayLines) s(line);
-    s('');
-  }
-
-  h('### RESULTS');
-  s(`- Scheduled entries : ${scheduled}`);
-  s(`- Unscheduled       : ${unscheduled}`);
-  s(`- Conflicts         : ${conflicts}`);
-  h(`- Sections covered  : ${covered} / ${total}`);
-
-  if (unscheduled > 0 || conflicts > 0) {
-    h('### KEY FINDINGS');
-    if (!notes) {
-      s('- Detailed notes were not recorded for this run. Re-run generation to capture diagnostics.');
-    } else {
-      if (unscheduled > 0) {
-        s(`- Top unscheduled reasons: ${formatHighlightList(highlights.topReasons)}`);
-        s(`- Primary blockers        : ${highlights.blockerSummary || '—'}`);
-        if (highlights.hotspots.length > 0) {
-          s(`- Hotspots (program/year) : ${formatHighlightList(highlights.hotspots)}`);
-        }
-      }
-      if (conflicts > 0) {
-        s(`- Top conflict types      : ${formatHighlightList(highlights.topConflicts)}`);
-      }
-      if (highlights.topAdjustments.length > 0) {
-        s(`- Top adjustments         : ${formatHighlightList(highlights.topAdjustments)}`);
-      }
-      if (highlights.detailsCoverageNote) {
-        s(`- Note                    : ${highlights.detailsCoverageNote}`);
-      }
-    }
-    s('');
-  }
-
-  if (stratMeta) {
-    h('### STRATEGY META');
-    s(`- Attempts tried          : ${stratMeta.attempts_considered ?? '—'}`);
-    s(`- Strategy selected       : ${stratMeta.selected?.label ?? stratMeta.selected?.id ?? '—'}`);
-    s(`- Section sort            : ${stratMeta.selected?.section_sort ?? '—'}`);
-    s(`- Subject order           : ${stratMeta.selected?.subject_order ?? '—'}`);
-    s(`- Projected conflict delta: ${stratMeta.selected?.projected_conflicts_delta ?? '—'}`);
-    h(`- Zero unscheduled + zero conflicts: ${stratMeta.zero_unassigned_zero_projected_conflicts ?? false}`);
-
-    const rebal = stratMeta.scoped_rebalance;
-    if (rebal?.attempted) {
-      h('### SCOPED REBALANCE');
-      s(`- Applied: ${rebal.applied}`);
-      if (rebal.in_scope?.attempted) {
-        s(`- In-scope: applied=${rebal.in_scope.applied}, tier=${rebal.in_scope.search_tier ?? '—'}, attempts=${rebal.in_scope.attempts_tried ?? 0}`);
-      }
-      if (rebal.neighbor?.attempted) {
-        const nn = rebal.neighbor.rebalance_neighbors ?? [];
-        s(`- Neighbor rescue: applied=${rebal.neighbor.applied}, neighbors=[${nn.join(', ')}]`);
-      }
-      s('');
-    }
-
-    const fullTermRescue = stratMeta.full_term_neighbor_rescue;
-    if (fullTermRescue?.attempted) {
-      h('### FULL-TERM NEIGHBOR RESCUE');
-      const nn = fullTermRescue.rebalance_neighbors ?? [];
-      s(`- Applied: ${fullTermRescue.applied} (attempts=${fullTermRescue.attempts_tried ?? 0}, candidate sets=${fullTermRescue.candidate_sets_tried ?? 0})`);
-      if (fullTermRescue.applied) {
-        s(`- Neighbors rearranged: [${nn.join(', ')}]`);
-      }
-      s('');
-    }
-
-    const swapRescue = stratMeta.single_entry_swap_rescue;
-    if (swapRescue?.attempted) {
-      h('### SINGLE-ENTRY SWAP RESCUE');
-      s(`- Applied: ${swapRescue.applied}`);
-      if (swapRescue.applied && Array.isArray(swapRescue.swaps)) {
-        swapRescue.swaps.forEach((swap) => {
-          s(`- Moved ${swap.evicted_subject} (${swap.evicted_section}) to make room for ${swap.target_subject} (${swap.target_section})`);
-        });
-      }
-      s('');
-    }
-
-    const congestionRescue = stratMeta.venue_congestion_rescue;
-    if (congestionRescue?.attempted) {
-      h('### VENUE CONGESTION RESCUE');
-      s(`- Applied: ${congestionRescue.applied}`);
-      if (congestionRescue.applied && Array.isArray(congestionRescue.swaps)) {
-        congestionRescue.swaps.forEach((swap) => {
-          s(`- Displaced ${swap.displaced_subject} (${swap.displaced_section}) to free a room for ${swap.subject} (${swap.section})`);
-        });
-      }
-      s('');
-    }
-
-    const splitVenueRescue = stratMeta.split_lec_lab_venue_rescue;
-    if (splitVenueRescue?.attempted) {
-      h('### SPLIT LEC/LAB VENUE RESCUE');
-      s(`- Applied: ${splitVenueRescue.applied}`);
-      if (splitVenueRescue.applied && Array.isArray(splitVenueRescue.swaps)) {
-        splitVenueRescue.swaps.forEach((swap) => {
-          s(`- Displaced ${swap.displaced_subject} (${swap.displaced_section}) to free a room for ${swap.subject} (${swap.section})`);
-        });
-      }
-      s('');
-    }
-
-    const quotaRebalance = stratMeta.quota_rebalance_rescue;
-    if (quotaRebalance?.attempted) {
-      h('### QUOTA REBALANCE RESCUE');
-      s(`- Applied: ${quotaRebalance.applied}`);
-      if (quotaRebalance.applied && Array.isArray(quotaRebalance.swaps)) {
-        quotaRebalance.swaps.forEach((swap) => {
-          s(`- Reassigned ${swap.subject} (${swap.section}) from ${swap.from_teacher} to ${swap.to_teacher}`);
-          if (swap.reshuffled) {
-            s(`  (made room by moving ${swap.reshuffled.subject} (${swap.reshuffled.section}) elsewhere for ${swap.reshuffled.teacher})`);
-          }
-        });
-      }
-      if (Array.isArray(quotaRebalance.debug) && quotaRebalance.debug.length > 0) {
-        s('- Debug trace:');
-        quotaRebalance.debug.forEach((line) => s(`  ${line}`));
-      }
-      s('');
-    }
-
-    const roomRescue = stratMeta.room_preference_rescue;
-    if (roomRescue?.attempted) {
-      h('### ROOM PREFERENCE RESCUE');
-      s(`- Applied: ${roomRescue.applied}`);
-      if (roomRescue.applied && Array.isArray(roomRescue.swaps)) {
-        roomRescue.swaps.forEach((swap) => {
-          s(
-            swap.displaced_subject
-              ? `- Moved ${swap.subject} (${swap.section}, ${swap.teacher}) into their preferred room by displacing ${swap.displaced_subject} (${swap.displaced_section})`
-              : `- Moved ${swap.subject} (${swap.section}, ${swap.teacher}) into their preferred room (it was already free — nothing displaced)`
-          );
-        });
-      }
-      s('');
-    }
-
-    const prefRooms = stratMeta.preferred_room_satisfaction;
-    if (prefRooms) {
-      h('### PREFERRED ROOM SATISFACTION');
-      s(`- Honored: ${prefRooms.honored} / ${prefRooms.honored + prefRooms.missed} sessions`);
-      if (prefRooms.missed > 0) {
-        s('- Not honored:');
-        prefRooms.misses.forEach((m) => {
-          s(
-            `  - ${m.subject} (${m.section}, ${m.teacher}) day${m.day} ${m.start_time}-${m.end_time}: ` +
-            `wanted ${m.preferred_venue}, got ${m.placed_in_venue}` +
-            (m.blocked_by ? ` — ${m.preferred_venue} was held by ${m.blocked_by}` : ` — ${m.preferred_venue} was free at that slot`)
-          );
-        });
-      }
-      s('');
-    }
-
-    const maxDaysRescue = stratMeta.max_teaching_days_rescue;
-    if (maxDaysRescue?.attempted) {
-      h('### MAX TEACHING DAYS RESCUE');
-      s(`- Applied: ${maxDaysRescue.applied}`);
-      if (maxDaysRescue.applied && Array.isArray(maxDaysRescue.swaps)) {
-        maxDaysRescue.swaps.forEach((swap) => {
-          s(`- Evacuated ${swap.teacher} off day ${swap.evacuated_day}: ${(swap.moves || []).join('; ')}`);
-        });
-      }
-      if (Array.isArray(maxDaysRescue.debug) && maxDaysRescue.debug.length > 0) {
-        s('- Debug trace:');
-        maxDaysRescue.debug.forEach((line) => s(`  ${line}`));
-      }
-      s('');
-    }
-  }
-
-  if (unscheduled > 0) {
-    h(`### UNSCHEDULED SUBJECTS [${unscheduled} total]`);
-    if (unschNotes?.by_reason?.length > 0) {
-      s('GROUPED BY REASON:');
-      for (const item of unschNotes.by_reason) {
-        s(`  ${item.count}x — ${item.reason}`);
-        s(`       → Adjust: ${item.adjustment}`);
-      }
-      s('');
-    }
-    if (unschNotes?.details?.length > 0) {
-      s('ITEM DETAILS:');
-      unschNotes.details.forEach((item, i) => {
-        const prog = item.program_code ? `[${item.program_code}] ` : '';
-        const title = item.subject_title ? ` — ${item.subject_title}` : '';
-        const yl = item.year_level != null ? ` (Yr${item.year_level} Sem${item.semester ?? '?'})` : '';
-        s(`  ${i + 1}. ${prog}${item.section_code} | ${item.subject_code}${title}${yl}`);
-        const subjectMeta = formatSubjectMeta(item);
-        if (subjectMeta) s(`     Subject: ${subjectMeta}`);
-        const blockedDays = formatBlockedDays(item.blocked_days);
-        if (blockedDays) s(`     Section blocked days: ${blockedDays}`);
-        s(`     Reason: ${item.reason}`);
-        const diagLines = formatSlotDiagnosticsLines(item.diagnostics);
-        diagLines.forEach((line) => s(line));
-      });
-      if ((unschNotes.details_truncated ?? 0) > 0) {
-        s(`  ... +${unschNotes.details_truncated} more not shown`);
-      }
-      s('');
-    }
-  }
-
-  if (conflicts > 0) {
-    h(`### CONFLICTS [${conflicts} total]`);
-    if (confNotes?.by_type?.length > 0) {
-      s('GROUPED BY TYPE:');
-      for (const item of confNotes.by_type) {
-        s(`  ${item.count}x — ${item.type_label}`);
-        s(`       → Adjust: ${item.adjustment}`);
-      }
-      s('');
-    }
-    if (confNotes?.details?.length > 0) {
-      s('CONFLICT DETAILS:');
-      confNotes.details.forEach((item, i) => {
-        s(`  ${i + 1}. ${item.type_label} [${formatSeverity(item.severity)}] — ${item.description}`);
-      });
-      if ((confNotes.details_truncated ?? 0) > 0) {
-        s(`  ... +${confNotes.details_truncated} more not shown`);
-      }
-      s('');
-    }
-  }
-
-  if (unscheduled === 0 && conflicts === 0) {
-    h('### RESULT: CLEAN');
-    h('No unscheduled subjects and no conflicts. Schedule is ready to publish.');
-  }
-
-  if (recs.length > 0) {
-    h('### RECOMMENDATIONS');
-    for (const r of recs) s(`  • ${r}`);
-    s('');
-  }
-
-  const conflictBySev = summary.conflict_by_severity ?? {};
-  const sevKeys = Object.keys(conflictBySev).filter((k) => Number(conflictBySev[k]) > 0);
-  if (sevKeys.length > 0) {
-    h('### CONFLICT SEVERITY BREAKDOWN');
-    for (const k of sevKeys.sort()) {
-      s(`  S${k}: ${conflictBySev[k]} conflict(s)`);
-    }
-    s('');
-  }
-
-  h('---');
-  s('Paste this report to Claude and describe what you want fixed (e.g. "fix the unscheduled" or "why are there room overlaps").');
-
-  return lines.join('\n');
 }
 
 export default function GenerationSummary({ job }) {
@@ -775,9 +333,7 @@ export default function GenerationSummary({ job }) {
           {strategyMeta?.enabled ? (
             <div className={styles.notesStrategyBar}>
               <p className={styles.notesStrategyText}>
-                Strategy search tried {strategyMeta.attempts_considered} attempt(s); selected:
-                {' '}
-                <strong>{strategyMeta.selected?.label ?? strategyMeta.selected?.id ?? "Best Attempt"}</strong>
+                The system tried {strategyMeta.attempts_considered} different scheduling approach{strategyMeta.attempts_considered === 1 ? '' : 'es'} and used the one that worked best.
               </p>
               <p className={styles.notesStrategyMeta}>
                 Unscheduled: {strategyMeta.selected?.unscheduled_count ?? 0} ·
@@ -805,7 +361,7 @@ export default function GenerationSummary({ job }) {
           {showHighlights ? (
             <div className={styles.notesHighlights}>
               <div className={styles.notesHighlightsHeader}>
-                <p className={styles.notesHighlightsTitle}>AI Diagnostic Highlights</p>
+                <p className={styles.notesHighlightsTitle}>Highlights</p>
                 {highlights.detailsCoverageNote ? (
                   <p className={styles.notesHighlightsSub}>{highlights.detailsCoverageNote}</p>
                 ) : null}
@@ -855,7 +411,7 @@ export default function GenerationSummary({ job }) {
                       <div key={`${item.reason}-${idx}`} className={styles.notesReasonItem}>
                         <span className={styles.notesReasonCount}>{item.count}x</span>
                         <div className={styles.notesReasonBody}>
-                          <p className={styles.notesReasonText}>{item.reason}</p>
+                          <p className={styles.notesReasonText}>{humanizeUnscheduledReason(item.reason)}</p>
                           <p className={styles.notesAdjustText}>Adjust: {item.adjustment}</p>
                         </div>
                       </div>
@@ -881,22 +437,14 @@ export default function GenerationSummary({ job }) {
                             {item.subject_title ? ` (${item.subject_title})` : ""}
                           </p>
                           {metaText ? <p className={styles.notesDetailMeta}>{metaText}</p> : null}
-                          {formatSubjectMeta(item) ? (
-                            <p className={styles.notesDetailMeta}>{formatSubjectMeta(item)}</p>
-                          ) : null}
                           {formatBlockedDays(item.blocked_days) ? (
                             <p className={styles.notesDetailMeta}>
                               Section blocked days: {formatBlockedDays(item.blocked_days)}
                             </p>
                           ) : null}
-                          <p className={styles.notesDetailReason}>{item.reason}</p>
+                          <p className={styles.notesDetailReason}>{humanizeUnscheduledReason(item.reason, item.subject_code)}</p>
                           {item.adjustment ? (
                             <p className={styles.notesDetailAdjust}>Adjust: {item.adjustment}</p>
-                          ) : null}
-                          {formatSlotDiagnosticsSummary(item.diagnostics) ? (
-                            <p className={styles.notesDetailReason}>
-                              Diagnostics: {formatSlotDiagnosticsSummary(item.diagnostics)}
-                            </p>
                           ) : null}
                         </div>
                       );
