@@ -11,7 +11,7 @@ export default function DeleteTermDialog({ term, onCancel, onSuccess, onError })
   const [passwordError, setPasswordError] = useState("");
   const [pending, setPending] = useState(false);
 
-  const label = `${term.school_year} — ${SEMESTER_LABEL[term.semester]}`;
+  const label = `${term.school_year} — ${term.is_summer ? "Summer Term" : SEMESTER_LABEL[term.semester]}`;
   const canSubmit = confirmText === "DELETE" && password.length > 0 && !pending;
 
   async function handleDelete() {

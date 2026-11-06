@@ -870,6 +870,46 @@ export default function ManagePanel({
       : { pattern: "single_day", parts: [part("lecture", 180)] };
   }
 
+  // A Summer section's roster (see SectionSubjectPicker.jsx) may already
+  // have a teacher picked for a subject — getSubjectsForSection carries that
+  // as _summerTeacherId/_summerTeacher (see manageActions.js). Rather than
+  // pre-filling the transient generationGapItems entry (which would LOOK
+  // claimed but isn't real pooledSubjects state — handlePoolPlace and every
+  // other pool interaction resolve items by looking them up in that state
+  // array, so a merely-rendered-as-claimed item would silently fail to
+  // drag), auto-promote it into real pooledSubjects the same way
+  // handleClaimGapSubject does on a manual claim. From that point on it's
+  // indistinguishable from any other claimed pool item to every existing
+  // handler — no drag/drop/click-move code needed to learn about this case.
+  useEffect(() => {
+    if (!selectedSectionId) return;
+    const toAutoClaim = gapSubjects.filter(s => s._summerTeacherId);
+    if (toAutoClaim.length === 0) return;
+    const programCode = selectedSection?.programs?.code ?? "";
+    setPooledSubjects(prev => {
+      const alreadyPooledIds = new Set(
+        prev.filter(item => item.sectionId === selectedSectionId).map(item => item.subject?.id)
+      );
+      const additions = toAutoClaim
+        .filter(s => !alreadyPooledIds.has(s.id))
+        .map(s => {
+          const { pattern, parts } = getDefaultPartsForSubject(s, programCode);
+          return {
+            poolItemId: crypto.randomUUID(),
+            subject: s,
+            sectionId: selectedSectionId,
+            teacherId: s._summerTeacherId,
+            teacher: s._summerTeacher,
+            pattern,
+            sourceEntryIds: [],
+            parts,
+          };
+        });
+      return additions.length > 0 ? [...prev, ...additions] : prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subjects, entries, selectedSectionId]);
+
   function handleOpenTeacherPicker(item, rect) {
     // Centers on the Unscheduled panel itself, not the clicked button — a
     // button-anchored popover shifts around depending on which pool card

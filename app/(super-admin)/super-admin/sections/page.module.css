@@ -1043,6 +1043,271 @@
 
 .sfBtnSubmit:disabled { opacity: 0.55; cursor: not-allowed; }
 
+/* ── Section subject/teacher roster picker (Summer sections) ──
+   Wider, taller modal than the plain Add/Edit Section form (which keeps
+   .sfPanel's own default size) — this picker has real browsing+selection
+   work to do, not a handful of fields. */
+.srPanelWide {
+  width: min(1100px, 97vw);
+  height: min(720px, 92vh);
+}
+
+.srChipDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.srChipRemove {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(28, 51, 86, 0.08);
+  color: #1c3356;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+.srChipRemove:hover { background: rgba(28, 51, 86, 0.16); }
+
+/* Two-column body: a persistent left "cart" (selection + teacher
+   assignment) and a stable right-side browser whose rows never change
+   height on select — the teacher dropdown lives in the cart instead of
+   popping into the row, which is what made the single-column version feel
+   jumpy. Replaces .sfBody for this component only. */
+.srLayout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.srSidebar {
+  width: 380px;
+  flex-shrink: 0;
+  background: #f7f9fc;
+  border-right: 1px solid #eef1f7;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Pinned — "Selected" count + department filter stay visible while the
+   list below scrolls, instead of scrolling away with it. */
+.srSidebarTop {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 18px 12px;
+  border-bottom: 1px solid #eef1f7;
+}
+
+.srSidebarScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 18px 18px;
+}
+
+.srSidebarHead {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #7a93b0;
+  flex-shrink: 0;
+}
+
+.srSidebarFilter {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.srSidebarFilterLabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #6b7d94;
+}
+
+.srSidebarEmpty {
+  font-size: 0.8rem;
+  color: #9aabbc;
+  line-height: 1.5;
+  text-align: center;
+  padding: 24px 6px;
+}
+
+.srSidebarList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.srSidebarItem {
+  background: #ffffff;
+  border: 1px solid #e4eaf2;
+  border-radius: 9px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.srSidebarItemTop {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.srSidebarItemCode {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1e2f45;
+  font-family: "SF Mono", "Fira Mono", monospace;
+  flex: 1;
+  min-width: 0;
+}
+
+.srSidebarItemTitle {
+  font-size: 0.72rem;
+  color: #6b7d94;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.srSidebarNote {
+  font-size: 0.72rem;
+  color: #2b6fa0;
+  background: #eff6ff;
+  border: 1px solid #d0e4f7;
+  border-radius: 7px;
+  padding: 8px 10px;
+  line-height: 1.4;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.srMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px;
+  overflow: hidden;
+}
+
+.srMainFilters {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.srListScroll {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 2px;
+}
+
+.srItem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #e4eaf2;
+  border-radius: 9px;
+  padding: 9px 10px;
+  background: #ffffff;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  width: 100%;
+}
+.srItem:hover { border-color: #d7deea; background: #fafcff; }
+
+.srItemActive {
+  border-color: #bcd4ef;
+  background: #f0f7ff;
+}
+.srItemActive:hover { background: #f0f7ff; }
+
+.srItemCheck {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  border: 1.5px solid #c7d2e0;
+  display: grid;
+  place-items: center;
+}
+
+.srItemCode {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #1e2f45;
+  flex-shrink: 0;
+  font-family: "SF Mono", "Fira Mono", monospace;
+}
+
+.srItemTitle {
+  font-size: 0.8rem;
+  color: #3d5a78;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.srItemMeta {
+  font-size: 0.72rem;
+  color: #9aabbc;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.srItemAssignedTag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #15803d;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 100px;
+  padding: 2px 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.srTeacherSelect {
+  width: 100%;
+  border: 1px solid #d7deea;
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 0.76rem;
+  color: #1e2f45;
+  background: #ffffff;
+}
+
+.srTeacherSelectEmpty {
+  border-color: #d0e4f7;
+  background: #eff6ff;
+  color: #2b6fa0;
+}
+
 /* ── Create/Edit form modal ── */
 .formOverlay {
   position: fixed;

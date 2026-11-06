@@ -3,7 +3,7 @@ import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 export async function getTerms() {
   const { data, error } = await supabaseAdmin
     .from("academic_terms")
-    .select("id, school_year, semester, is_active")
+    .select("id, school_year, semester, is_active, is_summer")
     .in("semester", [1, 2])
     .order("school_year", { ascending: false })
     .order("semester", { ascending: true });

@@ -209,7 +209,9 @@ export default function AssignmentForm({
   const teacherName = `${teacher.last_name}, ${teacher.first_name}${
     teacher.middle_name ? " " + teacher.middle_name[0] + "." : ""
   }`;
-  const termLabel = term ? `${term.school_year} — ${SEMESTER_LABEL[term.semester] ?? ""}` : "";
+  const termLabel = term
+    ? `${term.school_year} — ${term.is_summer ? "Summer Term" : (SEMESTER_LABEL[term.semester] ?? "")}`
+    : "";
   const selectedCount = selectedIds.size;
   const allVisibleSelected = filteredSubjects.length > 0 && selectedInView === filteredSubjects.length;
   const someVisibleSelected = selectedInView > 0 && !allVisibleSelected;

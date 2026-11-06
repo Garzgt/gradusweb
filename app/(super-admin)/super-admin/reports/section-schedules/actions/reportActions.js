@@ -24,11 +24,29 @@ export async function getEntriesForSection(sectionId, termId) {
 export async function getSubjectsForSection(sectionId) {
   const { data: section, error: sErr } = await supabaseAdmin
     .from("sections")
-    .select("curriculum_version_id, year_level, semester")
+    .select("curriculum_version_id, year_level, semester, academic_terms(is_summer)")
     .eq("id", sectionId)
     .single();
 
-  if (sErr || !section?.curriculum_version_id) return [];
+  if (sErr || !section) return [];
+
+  // Summer sections skip the curriculum join — their subjects are manually
+  // picked per section (see SectionSubjectPicker.jsx / section_subject_offerings).
+  if (section.academic_terms?.is_summer) {
+    const { data, error } = await supabaseAdmin
+      .from("section_subject_offerings")
+      .select(
+        "subjects:subject_id(id, subject_code, title, color_hex, subject_type, lec_units, lab_units, credit_units)"
+      )
+      .eq("section_id", sectionId);
+    if (error) throw error;
+    return (data ?? [])
+      .map((r) => r.subjects)
+      .filter(Boolean)
+      .sort((a, b) => a.subject_code.localeCompare(b.subject_code));
+  }
+
+  if (!section.curriculum_version_id) return [];
 
   const { data, error } = await supabaseAdmin
     .from("subjects")

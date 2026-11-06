@@ -14,7 +14,7 @@ export async function getSections() {
        blocked_days, is_active, created_at,
        programs (id, code, name),
        curriculum_versions (id, name),
-       academic_terms (id, school_year, semester)`
+       academic_terms (id, school_year, semester, is_summer)`
     )
     .order("created_at", { ascending: false });
 
@@ -34,7 +34,7 @@ export async function getPrograms() {
 export async function getTerms() {
   const { data, error } = await supabaseAdmin
     .from("academic_terms")
-    .select("id, school_year, semester, is_active")
+    .select("id, school_year, semester, is_active, is_summer")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data ?? [];
@@ -72,6 +72,16 @@ export async function updateSection(id, payload) {
 }
 
 export async function deleteSection(id) {
+  // Summer sections' manually-assigned roster has no CASCADE on its
+  // section_id FK (this schema never uses CASCADE/SET NULL), so it must be
+  // cleared before the section itself — harmless no-op for a regular
+  // section, which never has rows here.
+  const { error: rosterErr } = await supabaseAdmin
+    .from("section_subject_offerings")
+    .delete()
+    .eq("section_id", id);
+  if (rosterErr) throw rosterErr;
+
   const { error } = await supabaseAdmin.from("sections").delete().eq("id", id);
   if (error) throw error;
 }

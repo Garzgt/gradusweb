@@ -16,6 +16,7 @@ export default function TermForm({ onCancel, onSuccess, onError, mode = "create"
     semester: term?.semester ? String(term.semester) : "",
     start_date: term?.start_date ?? "",
     end_date: term?.end_date ?? "",
+    is_summer: term?.is_summer ?? false,
   }));
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -38,7 +39,7 @@ export default function TermForm({ onCancel, onSuccess, onError, mode = "create"
       if (y2 !== y1 + 1) errs.school_year = "Second year must be first year + 1.";
     }
 
-    if (!fields.semester) errs.semester = "Semester is required.";
+    if (!fields.is_summer && !fields.semester) errs.semester = "Semester is required.";
 
     if (!fields.start_date) errs.start_date = "Start date is required.";
     if (!fields.end_date) errs.end_date = "End date is required.";
@@ -61,9 +62,10 @@ export default function TermForm({ onCancel, onSuccess, onError, mode = "create"
     setSubmitting(true);
     const payload = {
       school_year: fields.school_year.trim(),
-      semester: Number(fields.semester),
+      semester: fields.is_summer ? 1 : Number(fields.semester),
       start_date: fields.start_date,
       end_date: fields.end_date,
+      is_summer: fields.is_summer,
     };
 
     const result = isEdit
@@ -100,24 +102,50 @@ export default function TermForm({ onCancel, onSuccess, onError, mode = "create"
             </div>
 
             <div className={styles.formFieldFull}>
-              <label className={styles.formLabel}>Semester</label>
-              <select
-                className={`${styles.input} ${errors.semester ? styles.inputError : ""}`}
-                value={fields.semester}
-                onChange={(e) => set("semester", e.target.value)}
-                disabled={submitting}
-              >
-                <option value="">Select semester</option>
-                {SEMESTER_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-              {errors.semester && (
-                <span className={styles.fieldError}>{errors.semester}</span>
-              )}
+              <label className={styles.checkboxRow}>
+                <input
+                  type="checkbox"
+                  checked={fields.is_summer}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setFields((f) => ({ ...f, is_summer: checked }));
+                    setErrors((er) => ({ ...er, semester: undefined }));
+                  }}
+                  disabled={submitting || isEdit}
+                />
+                <div>
+                  <div className={styles.checkboxLabel}>Summer Term</div>
+                  <div className={styles.checkboxDesc}>
+                    Compressed session for backlog/retake subjects. Sections
+                    created under this term pick their own subject list
+                    instead of the normal curriculum lookup.
+                    {isEdit && " Cannot be changed after creation."}
+                  </div>
+                </div>
+              </label>
             </div>
+
+            {!fields.is_summer && (
+              <div className={styles.formFieldFull}>
+                <label className={styles.formLabel}>Semester</label>
+                <select
+                  className={`${styles.input} ${errors.semester ? styles.inputError : ""}`}
+                  value={fields.semester}
+                  onChange={(e) => set("semester", e.target.value)}
+                  disabled={submitting}
+                >
+                  <option value="">Select semester</option>
+                  {SEMESTER_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                {errors.semester && (
+                  <span className={styles.fieldError}>{errors.semester}</span>
+                )}
+              </div>
+            )}
 
             <div className={styles.formField}>
               <label className={styles.formLabel}>Start Date</label>

@@ -13,7 +13,7 @@ function normalizeLogStatus(log) {
 export async function getSetupPageData() {
   const { data: activeTerm, error: termError } = await supabaseAdmin
     .from("academic_terms")
-    .select("id, school_year, semester, start_date, end_date, is_active, is_locked")
+    .select("id, school_year, semester, start_date, end_date, is_active, is_locked, is_summer")
     .eq("is_active", true)
     .in("semester", [1, 2])
     .maybeSingle();

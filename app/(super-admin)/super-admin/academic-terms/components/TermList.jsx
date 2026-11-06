@@ -97,7 +97,7 @@ export default function TermList({ terms }) {
             <span className={styles.metaPill}>{terms.length} total terms</span>
             <span className={styles.metaPill}>
               {activeTerm
-                ? `Active: ${activeTerm.school_year} ${SEMESTER_LABEL[activeTerm.semester]}`
+                ? `Active: ${activeTerm.school_year} ${activeTerm.is_summer ? "Summer Term" : SEMESTER_LABEL[activeTerm.semester]}`
                 : "No active term"}
             </span>
           </div>
@@ -133,7 +133,7 @@ export default function TermList({ terms }) {
                 </span>
                 <div className={styles.termBody}>
                   <span className={styles.termTitle}>
-                    {term.school_year} — {SEMESTER_LABEL[term.semester]}
+                    {term.school_year} — {term.is_summer ? "Summer Term" : SEMESTER_LABEL[term.semester]}
                   </span>
                   <span className={styles.termDates}>
                     {formatTermDate(term.start_date)} – {formatTermDate(term.end_date)}
@@ -143,6 +143,9 @@ export default function TermList({ terms }) {
 
               <div className={styles.termRight}>
                 <div className={styles.termBadges}>
+                  {term.is_summer && (
+                    <span className={`${styles.badge} ${styles.badgeSummer}`}>Summer</span>
+                  )}
                   {term.is_active && (
                     <span className={`${styles.badge} ${styles.badgeActive}`}>Active</span>
                   )}
@@ -167,7 +170,12 @@ export default function TermList({ terms }) {
                     className={styles.iconBtnCopy}
                     disabled={
                       pending === term.id ||
-                      !terms.some((t) => t.id !== term.id && t.semester === term.semester)
+                      !terms.some(
+                        (t) =>
+                          t.id !== term.id &&
+                          t.semester === term.semester &&
+                          Boolean(t.is_summer) === Boolean(term.is_summer)
+                      )
                     }
                     onClick={() => setCarryOverTarget(term)}
                     title="Carry over data from another term"

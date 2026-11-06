@@ -101,7 +101,7 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
 
   const focusedTeacher = teachers.find((t) => t.id === focusedTeacherId);
   const termLabel = activeTerm
-    ? `${activeTerm.school_year} — ${activeTerm.semester === 1 ? "1st" : "2nd"} Semester`
+    ? `${activeTerm.school_year} — ${activeTerm.is_summer ? "Summer Term" : `${activeTerm.semester === 1 ? "1st" : "2nd"} Semester`}`
     : "";
 
   const focusedSlots = useMemo(() => {

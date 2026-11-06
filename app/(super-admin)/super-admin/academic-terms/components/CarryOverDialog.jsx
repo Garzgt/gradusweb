@@ -5,6 +5,10 @@ import { SEMESTER_LABEL } from "../utils/termUtils";
 import { carryOverTermAction } from "../actions/termActions";
 import styles from "../page.module.css";
 
+function termLabel(t) {
+  return t.is_summer ? "Summer Term" : SEMESTER_LABEL[t.semester];
+}
+
 export default function CarryOverDialog({ targetTerm, allTerms, onCancel, onSuccess, onError }) {
   const [sourceTermId, setSourceTermId] = useState("");
   const [copyAvailability, setCopyAvailability] = useState(true);
@@ -12,7 +16,10 @@ export default function CarryOverDialog({ targetTerm, allTerms, onCancel, onSucc
   const [submitting, setSubmitting] = useState(false);
 
   const otherTerms = allTerms.filter(
-    (t) => t.id !== targetTerm.id && t.semester === targetTerm.semester
+    (t) =>
+      t.id !== targetTerm.id &&
+      t.semester === targetTerm.semester &&
+      Boolean(t.is_summer) === Boolean(targetTerm.is_summer)
   );
   const canSubmit = sourceTermId && (copyAvailability || copyAssignments) && !submitting;
 
@@ -46,9 +53,9 @@ export default function CarryOverDialog({ targetTerm, allTerms, onCancel, onSucc
         <p className={styles.dialogBody}>
           Copy teacher data into{" "}
           <strong>
-            {targetTerm.school_year} — {SEMESTER_LABEL[targetTerm.semester]}
+            {targetTerm.school_year} — {termLabel(targetTerm)}
           </strong>
-          . Only {SEMESTER_LABEL[targetTerm.semester]} terms are listed as sources.
+          . Only {termLabel(targetTerm)} terms are listed as sources.
           Existing records will not be overwritten.
         </p>
 
@@ -64,7 +71,7 @@ export default function CarryOverDialog({ targetTerm, allTerms, onCancel, onSucc
             </option>
             {otherTerms.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.school_year} — {SEMESTER_LABEL[t.semester]}
+                {t.school_year} — {termLabel(t)}
               </option>
             ))}
           </select>

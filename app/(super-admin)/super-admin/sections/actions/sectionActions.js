@@ -46,9 +46,9 @@ function friendlySectionErrorMessage(err, payload) {
 export async function createSectionAction(payload) {
   try {
     validateSectionPayload(payload);
-    await createSection(payload);
+    const created = await createSection(payload);
     revalidatePath("/super-admin/sections");
-    return { success: true };
+    return { success: true, section: created };
   } catch (err) {
     console.error("[createSection]", err);
     return { success: false, message: friendlySectionErrorMessage(err, payload) };

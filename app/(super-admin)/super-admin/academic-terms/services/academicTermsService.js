@@ -8,7 +8,7 @@ export const SEMESTER_LABEL = {
 export async function getAllTerms() {
   const { data, error } = await supabaseAdmin
     .from("academic_terms")
-    .select("id, school_year, semester, start_date, end_date, is_active, is_locked, created_at")
+    .select("id, school_year, semester, start_date, end_date, is_active, is_locked, created_at, is_summer")
     .order("created_at", { ascending: false });
 
   if (error) throw error;
@@ -192,6 +192,10 @@ export async function deleteTermCascade(id) {
     .update({ effective_from_term_id: null })
     .eq("effective_from_term_id", id);
   if (cvErr) throw cvErr;
+
+  // Summer sections' manually-assigned subject/teacher roster — no CASCADE
+  // on its section_id FK, so this must go before the sections delete below.
+  await deleteRowsByColumn("section_subject_offerings", "term_id", id);
 
   // Sections depend on class_offerings and schedule_entries being gone first
   await deleteRowsByColumn("sections", "term_id", id);

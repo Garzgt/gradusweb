@@ -13,6 +13,10 @@ import styles from "../page.module.css";
 const PAGE_SIZE = 10;
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 const YEAR_LABEL = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th" };
+
+function termLabelFor(t) {
+  return t.is_summer ? "Summer Term" : SEMESTER_LABEL[t.semester];
+}
 const EMPLOYMENT_LABEL = { full_time: "Full Time", part_time: "Part Time" };
 
 function buildPageNums(current, total) {
@@ -444,7 +448,7 @@ export default function AssignmentList({
 
   const hasFilters = search !== "" || deptFilter !== "";
   const termLabel = selectedTerm
-    ? `${selectedTerm.school_year} — ${SEMESTER_LABEL[selectedTerm.semester]}`
+    ? `${selectedTerm.school_year} — ${termLabelFor(selectedTerm)}`
     : "—";
 
   // assigned count for the overview (across all teachers / active term)
@@ -853,7 +857,7 @@ export default function AssignmentList({
                   <option value="">— Select Term —</option>
                   {terms.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.school_year} — {SEMESTER_LABEL[t.semester]}{t.is_active ? " (Active)" : ""}
+                      {t.school_year} — {termLabelFor(t)}{t.is_active ? " (Active)" : ""}
                     </option>
                   ))}
                 </select>

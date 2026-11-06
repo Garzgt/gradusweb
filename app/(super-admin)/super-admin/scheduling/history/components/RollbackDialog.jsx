@@ -13,7 +13,7 @@ export default function RollbackDialog({ activeTerm, isRollingBack, onConfirm, o
         </div>
         <p className={styles.dialogTitle}>Unpublish this schedule?</p>
         <p className={styles.dialogBody}>
-          This will unpublish the <strong>{activeTerm.school_year} · Sem {activeTerm.semester}</strong> schedule.
+          This will unpublish the <strong>{activeTerm.school_year} · {activeTerm.is_summer ? "Summer Term" : `Sem ${activeTerm.semester}`}</strong> schedule.
           It stays visible to students/teachers until you regenerate or edit it — unpublishing just marks it as
           no longer the official published version until you publish again.
         </p>

@@ -31,7 +31,7 @@ export default function SystemSettingsClient({ stats, user }) {
 
   const { activeTerm } = stats;
   const termLabel = activeTerm
-    ? `${activeTerm.school_year} — ${SEMESTER_LABEL[activeTerm.semester] ?? ""}`
+    ? `${activeTerm.school_year} — ${activeTerm.is_summer ? "Summer Term" : (SEMESTER_LABEL[activeTerm.semester] ?? "")}`
     : null;
 
   return (
@@ -146,7 +146,7 @@ function OverviewSection({ stats }) {
   const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
   const termLabel = activeTerm
-    ? `${activeTerm.school_year} — ${SEMESTER_LABEL[activeTerm.semester] ?? ""}`
+    ? `${activeTerm.school_year} — ${activeTerm.is_summer ? "Summer Term" : (SEMESTER_LABEL[activeTerm.semester] ?? "")}`
     : null;
 
   return (

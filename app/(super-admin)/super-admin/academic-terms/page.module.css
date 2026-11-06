@@ -219,6 +219,12 @@
   color: #c0392b;
 }
 
+.badgeSummer {
+  background: #eff6ff;
+  border: 1px solid #d0e4f7;
+  color: #2b6fa0;
+}
+
 /* ── Term actions ── */
 .termActions {
   display: flex;

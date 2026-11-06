@@ -84,11 +84,37 @@ export async function getEntriesForSection(sectionId, termId) {
 export async function getSubjectsForSection(sectionId) {
   const { data: section, error: sErr } = await supabaseAdmin
     .from("sections")
-    .select("curriculum_version_id, year_level, semester")
+    .select("curriculum_version_id, year_level, semester, academic_terms(is_summer)")
     .eq("id", sectionId)
     .single();
 
-  if (sErr || !section?.curriculum_version_id) return [];
+  if (sErr || !section) return [];
+
+  // Summer sections skip the curriculum join — their subjects are manually
+  // picked per section (see SectionSubjectPicker.jsx / section_subject_offerings),
+  // same branch the generation engine itself takes for these sections.
+  if (section.academic_terms?.is_summer) {
+    const { data, error } = await supabaseAdmin
+      .from("section_subject_offerings")
+      .select(
+        `teacher_id,
+         subjects:subject_id(id, subject_code, title, color_hex, subject_type, delivery_pattern, required_venue_subtype, lec_units, lab_units, credit_units),
+         teachers:teacher_id(id, first_name, middle_name, last_name)`
+      )
+      .eq("section_id", sectionId);
+    if (error) throw error;
+    // The roster's own teacher pick is carried as _summerTeacherId/_summerTeacher
+    // (prefixed — not a real subjects column) so Manage's unscheduled-pool
+    // gap cards (ManagePanel.jsx's generationGapItems) can pre-fill the
+    // teacher already decided in the picker instead of asking the admin to
+    // re-claim one via "+ Claim Teacher" for something already settled.
+    return (data ?? [])
+      .filter((r) => r.subjects)
+      .map((r) => ({ ...r.subjects, _summerTeacherId: r.teacher_id, _summerTeacher: r.teachers }))
+      .sort((a, b) => a.subject_code.localeCompare(b.subject_code));
+  }
+
+  if (!section.curriculum_version_id) return [];
 
   const { data, error } = await supabaseAdmin
     .from("subjects")

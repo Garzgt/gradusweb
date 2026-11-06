@@ -7,7 +7,7 @@ export async function getDashboardData() {
     // ── 1. Active term ───────────────────────────────────────────
     const { data: activeTerm, error: termError } = await supabaseAdmin
       .from("academic_terms")
-      .select("id, school_year, semester, start_date, end_date, is_locked")
+      .select("id, school_year, semester, start_date, end_date, is_locked, is_summer")
       .eq("is_active", true)
       .maybeSingle();
 
@@ -86,7 +86,7 @@ export async function getDashboardData() {
     return {
       activeTerm: {
         ...activeTerm,
-        semesterLabel: SEMESTER_LABEL[activeTerm.semester] ?? `Semester ${activeTerm.semester}`,
+        semesterLabel: activeTerm.is_summer ? "Summer Term" : (SEMESTER_LABEL[activeTerm.semester] ?? `Semester ${activeTerm.semester}`),
       },
       activeSections: sectionsResult.count ?? 0,
       unresolvedConflicts: conflictsResult.count ?? 0,

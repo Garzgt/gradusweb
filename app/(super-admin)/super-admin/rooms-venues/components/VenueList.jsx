@@ -95,7 +95,7 @@ export default function VenueList({ venues, programs, activeTerm }) {
             <span className={styles.metaPill}>{activeCount} active</span>
             {activeTerm ? (
               <span className={styles.metaPill}>
-                Allowed Programs apply to: AY {activeTerm.school_year} &middot; {SEMESTER_LABEL[activeTerm.semester] ?? `Semester ${activeTerm.semester}`}
+                Allowed Programs apply to: AY {activeTerm.school_year} &middot; {activeTerm.is_summer ? "Summer Term" : (SEMESTER_LABEL[activeTerm.semester] ?? `Semester ${activeTerm.semester}`)}
               </span>
             ) : (
               <span className={styles.metaPill}>No active term — Allowed Programs can&apos;t be saved</span>

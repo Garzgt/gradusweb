@@ -13,6 +13,17 @@ import {
   carryOverTermData,
 } from "../services/academicTermsService";
 
+// Translates the raw Postgres duplicate-key error into a plain sentence —
+// same reasoning as sectionActions.js's friendlySectionErrorMessage, so an
+// admin sees "a term like this already exists" instead of a constraint name.
+function friendlyTermErrorMessage(err, payload) {
+  if (err?.code === "23505" && String(err.message || "").includes("academic_terms_school_year")) {
+    const termKind = payload?.is_summer ? "Summer term" : "term";
+    return `A ${termKind} for ${payload?.school_year ?? "that school year"} already exists.`;
+  }
+  return err.message;
+}
+
 export async function createTermAction(payload) {
   try {
     await createTerm(payload);
@@ -20,7 +31,7 @@ export async function createTermAction(payload) {
     return { success: true };
   } catch (err) {
     console.error("[createTerm]", err);
-    return { success: false, message: err.message };
+    return { success: false, message: friendlyTermErrorMessage(err, payload) };
   }
 }
 
@@ -32,7 +43,7 @@ export async function updateTermAction({ id, ...payload }) {
     return { success: true };
   } catch (err) {
     console.error("[updateTerm]", err);
-    return { success: false, message: err.message };
+    return { success: false, message: friendlyTermErrorMessage(err, payload) };
   }
 }
 

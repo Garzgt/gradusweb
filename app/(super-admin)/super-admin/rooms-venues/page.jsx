@@ -6,7 +6,7 @@ import styles from "./page.module.css";
 async function getActiveTerm() {
   const { data } = await supabaseAdmin
     .from("academic_terms")
-    .select("id, school_year, semester")
+    .select("id, school_year, semester, is_summer")
     .eq("is_active", true)
     .in("semester", [1, 2])
     .maybeSingle();

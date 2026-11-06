@@ -9,6 +9,11 @@ import { getEntriesForSection, getSubjectsForSection } from "../actions/reportAc
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 const DAY_SHORT_LABEL = { 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat" };
 
+function termSemLabel(t) {
+  if (!t) return "—";
+  return t.is_summer ? "Summer Term" : (SEMESTER_LABEL[t.semester] ?? `Semester ${t.semester ?? "—"}`);
+}
+
 function SectionInfoBar({ section, entries, activeTerm }) {
   const conflictCount = entries.filter((e) => e.conflict_flag).length;
   const totalMinutes  = entries.reduce((acc, e) => acc + (e.duration_minutes ?? 0), 0);
@@ -24,7 +29,7 @@ function SectionInfoBar({ section, entries, activeTerm }) {
             {section.programs?.name ?? section.programs?.code ?? "—"} · Year {section.year_level}
           </p>
           <p className={styles.sectionMetaSub}>
-            {activeTerm?.school_year ?? "—"} · {SEMESTER_LABEL[activeTerm?.semester] ?? `Semester ${activeTerm?.semester ?? "—"}`}
+            {activeTerm?.school_year ?? "—"} · {termSemLabel(activeTerm)}
           </p>
         </div>
       </div>
@@ -130,7 +135,7 @@ export default function SectionScheduleReport({
                   <line x1="8" y1="2" x2="8" y2="6"/>
                   <line x1="3" y1="10" x2="21" y2="10"/>
                 </svg>
-                {activeTerm.school_year} · {SEMESTER_LABEL[activeTerm.semester] ?? `Sem ${activeTerm.semester}`}
+                {activeTerm.school_year} · {termSemLabel(activeTerm)}
               </span>
             ) : (
               <span className={styles.metaPill}>No active term</span>

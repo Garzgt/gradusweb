@@ -23,8 +23,13 @@ const DAY_OPTIONS = [
 const TERM_SEM_LABEL = { 1: "1st Sem", 2: "2nd Sem" };
 const VALID_YEAR_LEVELS = [1, 2, 3, 4];
 
+function termSemLabel(t) {
+  return t.is_summer ? "Summer" : (TERM_SEM_LABEL[t.semester] ?? `Sem ${t.semester}`);
+}
+
 export default function SectionForm({
   section,
+  duplicateFrom,
   programs,
   terms,
   curriculumVersions,
@@ -36,16 +41,23 @@ export default function SectionForm({
   onError,
 }) {
   const isEdit = !!section;
+  // Duplicating pre-fills everything from the source section EXCEPT its
+  // code (that has to be unique per term, so it's never safe to guess) —
+  // term is locked the same way edit locks it, so the roster-copy step in
+  // SectionList.jsx (Summer sections only) never has to reason about
+  // copying section_subject_offerings rows across a term boundary.
+  const isDuplicate = !isEdit && !!duplicateFrom;
+  const base = section ?? duplicateFrom ?? null;
   const activeTerm = terms.find((t) => t.is_active);
-  const initialYearLevel = section?.year_level ?? (defaultYearLevel ? Number(defaultYearLevel) : "");
+  const initialYearLevel = base?.year_level ?? (defaultYearLevel ? Number(defaultYearLevel) : "");
 
   const [fields, setFields] = useState({
-    term_id:               section?.term_id               ?? activeTerm?.id ?? "",
-    program_id:            section?.program_id            ?? defaultProgramId ?? "",
-    curriculum_version_id: section?.curriculum_version_id ?? "",
-    section_code:          section?.section_code          ?? "",
+    term_id:               base?.term_id               ?? activeTerm?.id ?? "",
+    program_id:            base?.program_id            ?? defaultProgramId ?? "",
+    curriculum_version_id: base?.curriculum_version_id ?? "",
+    section_code:          isDuplicate ? "" : (base?.section_code ?? ""),
     year_level:            initialYearLevel,
-    blocked_days:          section?.blocked_days          ?? [],
+    blocked_days:          base?.blocked_days          ?? [],
   });
   const [errors, setErrors]         = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -123,7 +135,7 @@ export default function SectionForm({
       : await createSectionAction(payload);
 
     setSubmitting(false);
-    if (result.success) onSuccess();
+    if (result.success) onSuccess(result.section);
     else onError(result.message);
   }
 
@@ -147,13 +159,17 @@ export default function SectionForm({
                   : <span className={styles.sfHeaderBadgeDim}>Program</span>}
                 {selectedTerm && (
                   <span className={styles.sfHeaderTerm}>
-                    {selectedTerm.school_year} · {TERM_SEM_LABEL[selectedTerm.semester]}
+                    {selectedTerm.school_year} · {termSemLabel(selectedTerm)}
                   </span>
                 )}
               </div>
               <p className={styles.sfHeaderCode}>{codePreview}</p>
               <p className={styles.sfHeaderSub}>
-                {isEdit ? "Edit section record" : "New section"}
+                {isEdit
+                  ? "Edit section record"
+                  : isDuplicate
+                    ? `Duplicating ${duplicateFrom.section_code} — pick a new section code`
+                    : "New section"}
               </p>
             </div>
           </div>
@@ -182,15 +198,15 @@ export default function SectionForm({
                 Academic Term <span className={styles.sfReq}>*</span>
               </label>
               <select
-                className={`${styles.sfInput} ${errors.term_id ? styles.inputError : ""} ${isEdit ? styles.sfInputLocked : ""}`}
+                className={`${styles.sfInput} ${errors.term_id ? styles.inputError : ""} ${(isEdit || isDuplicate) ? styles.sfInputLocked : ""}`}
                 value={fields.term_id}
                 onChange={(e) => set("term_id", e.target.value)}
-                disabled={submitting || isEdit}
+                disabled={submitting || isEdit || isDuplicate}
               >
                 <option value="">Select term…</option>
                 {terms.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.school_year} — {TERM_SEM_LABEL[t.semester] ?? `Sem ${t.semester}`}
+                    {t.school_year} — {termSemLabel(t)}
                     {t.is_active ? "  ✦ Active" : ""}
                   </option>
                 ))}
@@ -200,7 +216,18 @@ export default function SectionForm({
                   <LockIcon /> Term cannot be changed after creation.
                 </span>
               )}
+              {isDuplicate && (
+                <span className={styles.sfLockedNote}>
+                  <LockIcon /> Duplicates stay in the same term as the original.
+                </span>
+              )}
               {errors.term_id && <span className={styles.fieldError}>{errors.term_id}</span>}
+              {selectedTerm?.is_summer && (
+                <p className={styles.sfToggleSub} style={{ marginTop: 6 }}>
+                  Summer term selected — after saving, you&apos;ll be prompted to pick
+                  this section&apos;s backlog subjects and teachers.
+                </p>
+              )}
             </div>
 
             <div className={styles.sfGrid2}>
@@ -287,6 +314,12 @@ export default function SectionForm({
                 ))}
               </div>
               {errors.year_level && <span className={styles.fieldError}>{errors.year_level}</span>}
+              {selectedTerm?.is_summer && (
+                <p className={styles.sfToggleSub} style={{ marginTop: 6 }}>
+                  Used for labeling only — Summer subjects are picked
+                  individually after saving, regardless of year level.
+                </p>
+              )}
             </div>
           </div>
 

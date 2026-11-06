@@ -15,7 +15,7 @@ export async function getSystemStats() {
     supabaseAdmin.from("programs").select("*", { count: "exact", head: true }),
     supabaseAdmin.from("curriculum_versions").select("*", { count: "exact", head: true }).eq("is_active", true),
     supabaseAdmin.from("subjects").select("*", { count: "exact", head: true }).eq("is_active", true),
-    supabaseAdmin.from("academic_terms").select("id, school_year, semester, is_locked").eq("is_active", true).maybeSingle(),
+    supabaseAdmin.from("academic_terms").select("id, school_year, semester, is_locked, is_summer").eq("is_active", true).maybeSingle(),
     supabaseAdmin.from("schedule_conflicts").select("*", { count: "exact", head: true }).eq("is_resolved", false),
     supabaseAdmin.from("sections").select("*", { count: "exact", head: true }),
     supabaseAdmin.from("teacher_subject_assignments").select("*", { count: "exact", head: true }),

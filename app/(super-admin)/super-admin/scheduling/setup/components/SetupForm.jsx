@@ -253,7 +253,7 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
               <>
                 <span className={`${styles.metaPill} ${styles.metaPillActive}`}>
                   AY {activeTerm.school_year} &middot;{" "}
-                  {SEMESTER_LABEL[activeTerm.semester] ?? `Semester ${activeTerm.semester}`}
+                  {activeTerm.is_summer ? "Summer Term" : (SEMESTER_LABEL[activeTerm.semester] ?? `Semester ${activeTerm.semester}`)}
                 </span>
                 {activeTerm.is_locked && (
                   <span className={`${styles.metaPill} ${styles.metaPillLocked}`}>Locked</span>
