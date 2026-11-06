@@ -5,7 +5,12 @@ import AvailabilityForm from "./AvailabilityForm";
 import BulkAvailabilityForm from "./BulkAvailabilityForm";
 import BreaksForm from "./BreaksForm";
 import BulkBreakForm from "./BulkBreakForm";
-import { deleteAvailabilitySlotAction, clearTeacherTermAvailabilityAction, clearTeacherTermBreaksAction } from "../actions/availabilityActions";
+import {
+  deleteAvailabilitySlotAction,
+  clearTeacherTermAvailabilityAction,
+  clearTeacherTermBreaksAction,
+  updateTeacherEarlyDayCutoffEnabledAction,
+} from "../actions/availabilityActions";
 import styles from "../page.module.css";
 
 const DAYS = [
@@ -64,6 +69,11 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
   const [showConfirmClearBreaks, setShowConfirmClearBreaks] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [toast, setToast]           = useState(null);
+  // Optimistic override for the focused teacher's Early Start/Early End
+  // flag — cleared whenever focus changes, same pattern Setup page toggles
+  // use (flip immediately, revert on failure).
+  const [earlyCutoffOverride, setEarlyCutoffOverride] = useState(null);
+  const [earlyCutoffSaving, setEarlyCutoffSaving]     = useState(false);
 
   useEffect(() => {
     if (!toast) return;
@@ -100,6 +110,9 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
   const rangeEnd      = Math.min(effectivePage * PAGE_SIZE, filteredTeachers.length);
 
   const focusedTeacher = teachers.find((t) => t.id === focusedTeacherId);
+  const earlyCutoffEnabled = earlyCutoffOverride?.teacherId === focusedTeacherId
+    ? earlyCutoffOverride.value
+    : Boolean(focusedTeacher?.early_day_cutoff_enabled);
   const termLabel = activeTerm
     ? `${activeTerm.school_year} — ${activeTerm.is_summer ? "Summer Term" : `${activeTerm.semester === 1 ? "1st" : "2nd"} Semester`}`
     : "";
@@ -159,6 +172,7 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
     setShowBulk(false);
     setOpenBreaksDay(null);
     setShowBulkBreak(false);
+    setEarlyCutoffOverride(null);
   }
 
   function handleBack() {
@@ -167,6 +181,18 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
     setShowBulk(false);
     setOpenBreaksDay(null);
     setShowBulkBreak(false);
+    setEarlyCutoffOverride(null);
+  }
+
+  async function handleToggleEarlyCutoff(teacherId, nextValue) {
+    setEarlyCutoffOverride({ teacherId, value: nextValue });
+    setEarlyCutoffSaving(true);
+    const result = await updateTeacherEarlyDayCutoffEnabledAction(teacherId, nextValue);
+    setEarlyCutoffSaving(false);
+    if (!result.success) {
+      setEarlyCutoffOverride({ teacherId, value: !nextValue });
+      setToast({ message: result.message || "Failed to update.", type: "error" });
+    }
   }
 
   function openAddForDay(dayValue) {
@@ -428,6 +454,21 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
             {focusedTeacher.department_tags?.[0] && (
               <span className={styles.detailDept}>{focusedTeacher.department_tags[0]}</span>
             )}
+
+            <div className={styles.earlyCutoffToggleWrap} title="When on, a 7 AM class for this teacher blocks any other class that day at or after the campus-wide cutoff time (set on the Generation Setup page).">
+              <span className={styles.earlyCutoffToggleLabel}>Early Start, Early End</span>
+              <label className={styles.toggleSwitch} htmlFor={`early-cutoff-${focusedTeacher.id}`}>
+                <input
+                  id={`early-cutoff-${focusedTeacher.id}`}
+                  type="checkbox"
+                  className={styles.toggleInput}
+                  checked={earlyCutoffEnabled}
+                  disabled={earlyCutoffSaving}
+                  onChange={(e) => handleToggleEarlyCutoff(focusedTeacher.id, e.target.checked)}
+                />
+                <span className={styles.toggleTrack} />
+              </label>
+            </div>
 
             <div className={styles.detailSpacer} />
 

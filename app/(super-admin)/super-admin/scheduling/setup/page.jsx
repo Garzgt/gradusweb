@@ -5,7 +5,7 @@ export default async function SetupPage() {
   const {
     activeTerm, readiness, programs, sections, latestLog,
     initialWeeklyDays, initialGenerationEndTime, initialIgnoreTeacherWindowEnd,
-    initialEarlyDayCutoffEnabled, initialEarlyDayCutoffTime,
+    initialEarlyDayCutoffTime,
   } = await getSetupPageData();
 
   return (
@@ -18,7 +18,6 @@ export default async function SetupPage() {
       initialWeeklyDays={initialWeeklyDays}
       initialGenerationEndTime={initialGenerationEndTime}
       initialIgnoreTeacherWindowEnd={initialIgnoreTeacherWindowEnd}
-      initialEarlyDayCutoffEnabled={initialEarlyDayCutoffEnabled}
       initialEarlyDayCutoffTime={initialEarlyDayCutoffTime}
     />
   );

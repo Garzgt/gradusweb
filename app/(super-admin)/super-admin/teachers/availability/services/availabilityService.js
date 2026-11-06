@@ -13,10 +13,25 @@ export async function getProgramsSimple() {
 export async function getTeachersSimple() {
   const { data, error } = await supabaseAdmin
     .from("teachers")
-    .select("id, first_name, last_name, employee_no, department_tags, is_active")
+    .select("id, first_name, last_name, employee_no, department_tags, is_active, early_day_cutoff_enabled")
     .order("last_name", { ascending: true });
   if (error) throw new Error(error.message);
   return data ?? [];
+}
+
+// "Early Start, Early End" — per-teacher opt-in (see lib/scheduling/loadBalancer.js's
+// checkTeacherEligibility for enforcement, lib/schedulingHours.js's
+// getEarlyDayCutoffTime for the shared cutoff time every opted-in teacher
+// uses). Not term-scoped — mirrors teachers.max_teaching_days/max_load_units,
+// which are also plain per-teacher constants, not per-term rows.
+export async function updateTeacherEarlyDayCutoffEnabled(teacherId, value) {
+  if (!teacherId) return { success: false, message: "Teacher is required." };
+  const { error } = await supabaseAdmin
+    .from("teachers")
+    .update({ early_day_cutoff_enabled: Boolean(value) })
+    .eq("id", teacherId);
+  if (error) return { success: false, message: error.message };
+  return { success: true };
 }
 
 export async function getTerms() {

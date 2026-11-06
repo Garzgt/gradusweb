@@ -10,7 +10,7 @@ import EarlyStartEarlyEndControl from "./EarlyStartEarlyEndControl";
 import { saveWeeklyClassDayCapsAction } from "../actions/weeklyClassDaysActions";
 import { adjustGenerationEndTime } from "../actions/generationEndTimeActions";
 import { setTeachersFollowEndTime } from "../actions/teachersFollowEndTimeActions";
-import { setEarlyDayCutoffEnabled, adjustEarlyDayCutoffTime } from "../actions/earlyDayCutoffActions";
+import { adjustEarlyDayCutoffTime } from "../actions/earlyDayCutoffActions";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 const YEAR_LEVELS = [1, 2, 3, 4];
@@ -99,7 +99,7 @@ function IconArrow() {
 }
 
 /* ── Component ── */
-export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialIgnoreTeacherWindowEnd, initialEarlyDayCutoffEnabled, initialEarlyDayCutoffTime }) {
+export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialIgnoreTeacherWindowEnd, initialEarlyDayCutoffTime }) {
   const router = useRouter();
   // Weekly Class Days is sourced from the database, scoped to this term —
   // not from the shared localStorage cache — so each semester keeps its own
@@ -121,8 +121,6 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
   const [teachersFollowEndTime,      setTeachersFollowEndTimeState] = useState(Boolean(initialIgnoreTeacherWindowEnd));
   const [isSavingTeachersFollow,     setIsSavingTeachersFollow]     = useState(false);
 
-  const [earlyDayCutoffEnabled,         setEarlyDayCutoffEnabledState]      = useState(Boolean(initialEarlyDayCutoffEnabled));
-  const [isSavingEarlyDayCutoffEnabled, setIsSavingEarlyDayCutoffEnabled]   = useState(false);
   const [earlyDayCutoffTime,            setEarlyDayCutoffTime]              = useState(initialEarlyDayCutoffTime ?? "15:00");
   const [isAdjustingEarlyDayCutoff,     setIsAdjustingEarlyDayCutoff]       = useState(false);
   const [earlyDayCutoffError,           setEarlyDayCutoffError]             = useState(null);
@@ -212,16 +210,6 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
     setIsSavingTeachersFollow(false);
     if (!result?.success) {
       setTeachersFollowEndTimeState(!nextValue);
-    }
-  }
-
-  async function handleToggleEarlyDayCutoffEnabled(nextValue) {
-    setIsSavingEarlyDayCutoffEnabled(true);
-    setEarlyDayCutoffEnabledState(nextValue);
-    const result = await setEarlyDayCutoffEnabled(nextValue);
-    setIsSavingEarlyDayCutoffEnabled(false);
-    if (!result?.success) {
-      setEarlyDayCutoffEnabledState(!nextValue);
     }
   }
 
@@ -342,9 +330,6 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
                 onChange={handleToggleTeachersFollowEndTime}
               />
               <EarlyStartEarlyEndControl
-                enabled={earlyDayCutoffEnabled}
-                isSavingToggle={isSavingEarlyDayCutoffEnabled}
-                onToggle={handleToggleEarlyDayCutoffEnabled}
                 cutoffTime={earlyDayCutoffTime}
                 isAdjustingCutoff={isAdjustingEarlyDayCutoff}
                 onAdjustCutoff={handleAdjustEarlyDayCutoffTime}

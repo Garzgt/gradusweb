@@ -8,6 +8,7 @@ import {
   createAvailabilityBreak,
   deleteAvailabilityBreak,
   clearTeacherTermBreaks,
+  updateTeacherEarlyDayCutoffEnabled,
 } from "../services/availabilityService";
 
 const PATH = "/super-admin/teachers/availability";
@@ -44,6 +45,12 @@ export async function deleteAvailabilityBreakAction(id) {
 
 export async function clearTeacherTermBreaksAction(teacherId, termId) {
   const result = await clearTeacherTermBreaks(teacherId, termId);
+  if (result.success) revalidatePath(PATH);
+  return result;
+}
+
+export async function updateTeacherEarlyDayCutoffEnabledAction(teacherId, value) {
+  const result = await updateTeacherEarlyDayCutoffEnabled(teacherId, value);
   if (result.success) revalidatePath(PATH);
   return result;
 }

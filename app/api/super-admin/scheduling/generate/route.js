@@ -1,16 +1,15 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { runScheduleGeneration } from "../../../../../lib/scheduling/engine";
-import { getGenerationDayEndTime, getIgnoreTeacherWindowEnd, getEarlyDayCutoffEnabled, getEarlyDayCutoffTime } from "../../../../../lib/schedulingHours";
+import { getGenerationDayEndTime, getIgnoreTeacherWindowEnd, getEarlyDayCutoffTime } from "../../../../../lib/schedulingHours";
 
-// Was hard-capped at 60s on Hobby; current Vercel docs say Hobby now allows
-// up to 300s via Fluid Compute (enabled by default). Testing 120s here to
-// confirm that actually applies to this project before trusting it — if
-// Vercel silently caps back to 60 or rejects the deploy, we'll know the old
-// assumption still holds. Full generation itself runs 18-51s in practice
-// (see PROJECT_NOTES.md), so this is a safety-margin test, not a fix for a
-// current failure.
-export const maxDuration = 120;
+// Confirmed against the real deployed project: the actual ceiling here is
+// 100s, not the 300s Fluid-Compute figure Vercel's general docs describe —
+// so this is set to the real observed limit, not the documentation's
+// theoretical one. Normal generation runs 18-51s in practice (see
+// PROJECT_NOTES.md), so this still leaves real margin for anything short of
+// a genuinely pathological run.
+export const maxDuration = 100;
 
 
 export async function GET() {
@@ -76,10 +75,9 @@ export async function POST(request) {
     // Fetched here, server-side, rather than trusted from the request body —
     // same trust boundary as scope/regeneration_mode just above, which are
     // also re-read from the DB rather than the client payload.
-    const [scheduleEnd, ignoreTeacherWindowEnd, earlyDayCutoffEnabled, earlyDayCutoffTime] = await Promise.all([
+    const [scheduleEnd, ignoreTeacherWindowEnd, earlyDayCutoffTime] = await Promise.all([
       getGenerationDayEndTime(),
       getIgnoreTeacherWindowEnd(),
-      getEarlyDayCutoffEnabled(),
       getEarlyDayCutoffTime(),
     ]);
 
@@ -94,7 +92,6 @@ export async function POST(request) {
       strategy,
       scheduleEnd,
       ignoreTeacherWindowEnd,
-      earlyDayCutoffEnabled,
       earlyDayCutoffTime,
       sectionDayCapRules: payloadSectionDayCapRules,
     });
