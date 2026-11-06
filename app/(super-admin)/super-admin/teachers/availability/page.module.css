@@ -505,6 +505,56 @@
 .btnDanger:hover { background: #fee2e2; }
 .btnDanger:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* ── Bulk action bar (multi-select Early Start/Early End) ── */
+.bulkActionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #eff6ff;
+  border: 1px solid #d0e4f7;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.bulkActionCount {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #2b6fa0;
+}
+
+.bulkActionButtons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.thCheckbox, .tdCheckbox {
+  width: 32px;
+  text-align: center;
+}
+
+.trSelected { background: #f7fbff; }
+
+.earlyCutoffBadgeOn {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 100px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+}
+
+.earlyCutoffBadgeOff {
+  color: #c6cfda;
+  font-size: 0.82rem;
+}
+
 /* ── Overview Table ── */
 .tableCard {
   background: #ffffff;
@@ -595,6 +645,12 @@
 }
 
 /* ── Day check cell (overview table) ── */
+.dayCheckWrap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+
 .dayCheck {
   display: inline-grid;
   place-items: center;
@@ -604,6 +660,17 @@
   background: #f0fdf4;
   border: 1.5px solid #bbf7d0;
   color: #16a34a;
+}
+
+.dayBreakDot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f59e0b;
+  border: 1.5px solid #ffffff;
 }
 
 .dayUnset {

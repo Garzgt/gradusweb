@@ -10,6 +10,7 @@ import {
   clearTeacherTermAvailabilityAction,
   clearTeacherTermBreaksAction,
   updateTeacherEarlyDayCutoffEnabledAction,
+  bulkUpdateTeachersEarlyDayCutoffEnabledAction,
 } from "../actions/availabilityActions";
 import styles from "../page.module.css";
 
@@ -35,10 +36,10 @@ function fmt12(t) {
   return `${h}:${m} ${ampm}`;
 }
 
-function hasSlotOnDay(availability, teacherId, termId, dayValue) {
-  return availability.some(
+function getAvailabilitySlot(availability, teacherId, termId, dayValue) {
+  return availability.find(
     (a) => a.teacher_id === teacherId && a.term_id === termId && a.day_of_week === dayValue
-  );
+  ) ?? null;
 }
 
 function countDaysSet(availability, teacherId, termId) {
@@ -74,6 +75,12 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
   // use (flip immediately, revert on failure).
   const [earlyCutoffOverride, setEarlyCutoffOverride] = useState(null);
   const [earlyCutoffSaving, setEarlyCutoffSaving]     = useState(false);
+  // Overview-table multi-select for bulk Early Start/Early End — a chosen
+  // few teachers at a time, deliberately no "select all" shortcut. Persists
+  // across pages/filters so a selection built up across several searches
+  // isn't lost by paging.
+  const [selectedTeacherIds, setSelectedTeacherIds] = useState(new Set());
+  const [bulkSaving, setBulkSaving]                 = useState(false);
 
   useEffect(() => {
     if (!toast) return;
@@ -106,6 +113,11 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
   const totalPages    = Math.max(1, Math.ceil(filteredTeachers.length / PAGE_SIZE));
   const effectivePage = Math.min(page, totalPages);
   const pagedTeachers = filteredTeachers.slice((effectivePage - 1) * PAGE_SIZE, effectivePage * PAGE_SIZE);
+  // Select-all applies to every teacher matching the current search/department
+  // filter, not just the current page — e.g. filtering to a department with
+  // 25 teachers and clicking select-all selects all 25, spanning pages.
+  const isAllFilteredSelected  = filteredTeachers.length > 0 && filteredTeachers.every((t) => selectedTeacherIds.has(t.id));
+  const isSomeFilteredSelected = filteredTeachers.some((t) => selectedTeacherIds.has(t.id)) && !isAllFilteredSelected;
   const rangeStart    = filteredTeachers.length === 0 ? 0 : (effectivePage - 1) * PAGE_SIZE + 1;
   const rangeEnd      = Math.min(effectivePage * PAGE_SIZE, filteredTeachers.length);
 
@@ -192,6 +204,44 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
     if (!result.success) {
       setEarlyCutoffOverride({ teacherId, value: !nextValue });
       setToast({ message: result.message || "Failed to update.", type: "error" });
+    }
+  }
+
+  function toggleTeacherSelected(teacherId) {
+    setSelectedTeacherIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(teacherId)) next.delete(teacherId);
+      else next.add(teacherId);
+      return next;
+    });
+  }
+
+  function toggleSelectAllFiltered() {
+    setSelectedTeacherIds((prev) => {
+      const next = new Set(prev);
+      if (isAllFilteredSelected) {
+        for (const t of filteredTeachers) next.delete(t.id);
+      } else {
+        for (const t of filteredTeachers) next.add(t.id);
+      }
+      return next;
+    });
+  }
+
+  async function handleBulkEarlyCutoff(value) {
+    const ids = [...selectedTeacherIds];
+    if (ids.length === 0) return;
+    setBulkSaving(true);
+    const result = await bulkUpdateTeachersEarlyDayCutoffEnabledAction(ids, value);
+    setBulkSaving(false);
+    if (result.success) {
+      setToast({
+        message: `${value ? "Enabled" : "Disabled"} Early Start/Early End for ${result.count} teacher${result.count !== 1 ? "s" : ""}.`,
+        type: "success",
+      });
+      setSelectedTeacherIds(new Set());
+    } else {
+      setToast({ message: result.message || "Failed to update selected teachers.", type: "error" });
     }
   }
 
@@ -310,6 +360,38 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
             </div>
           </div>
 
+          {selectedTeacherIds.size > 0 && (
+            <div className={styles.bulkActionBar}>
+              <span className={styles.bulkActionCount}>{selectedTeacherIds.size} selected</span>
+              <div className={styles.bulkActionButtons}>
+                <button
+                  type="button"
+                  className={styles.btnPrimary}
+                  onClick={() => handleBulkEarlyCutoff(true)}
+                  disabled={bulkSaving}
+                >
+                  Enable Early Start/Early End
+                </button>
+                <button
+                  type="button"
+                  className={styles.btnSecondary}
+                  onClick={() => handleBulkEarlyCutoff(false)}
+                  disabled={bulkSaving}
+                >
+                  Disable
+                </button>
+                <button
+                  type="button"
+                  className={styles.btnSecondary}
+                  onClick={() => setSelectedTeacherIds(new Set())}
+                  disabled={bulkSaving}
+                >
+                  Clear selection
+                </button>
+              </div>
+            </div>
+          )}
+
           {filteredTeachers.length === 0 ? (
             <div className={styles.emptyState}>
               <span className={styles.emptyIcon}><UserIcon /></span>
@@ -323,12 +405,23 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
               <table className={styles.table}>
                 <thead>
                   <tr>
+                    <th className={styles.thCheckbox}>
+                      <input
+                        type="checkbox"
+                        checked={isAllFilteredSelected}
+                        ref={(el) => { if (el) el.indeterminate = isSomeFilteredSelected; }}
+                        onChange={toggleSelectAllFiltered}
+                        aria-label={isAllFilteredSelected ? "Unselect all matching teachers" : "Select all matching teachers"}
+                        title={isAllFilteredSelected ? `Unselect all ${filteredTeachers.length} matching teachers` : `Select all ${filteredTeachers.length} matching teachers`}
+                      />
+                    </th>
                     <th>Teacher</th>
                     <th>Department</th>
                     {DAYS.map((d) => (
                       <th key={d.value} className={styles.thCenter}>{d.short}</th>
                     ))}
                     <th className={styles.thCenter}>Coverage</th>
+                    <th className={styles.thCenter}>Early Cutoff</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -344,8 +437,17 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
                       : daysSet > 0
                       ? styles.coveragePartial
                       : styles.coverageNone;
+                    const isSelected = selectedTeacherIds.has(teacher.id);
                     return (
-                      <tr key={teacher.id}>
+                      <tr key={teacher.id} className={isSelected ? styles.trSelected : ""}>
+                        <td className={styles.tdCheckbox}>
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleTeacherSelected(teacher.id)}
+                            aria-label={`Select ${displayName}`}
+                          />
+                        </td>
                         <td>
                           <div className={styles.teacherName}>{displayName}</div>
                           {teacher.employee_no && (
@@ -360,14 +462,18 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
                           )}
                         </td>
                         {DAYS.map((d) => {
-                          const set = selectedTermId
-                            ? hasSlotOnDay(availability, teacher.id, selectedTermId, d.value)
-                            : false;
+                          const slot = selectedTermId
+                            ? getAvailabilitySlot(availability, teacher.id, selectedTermId, d.value)
+                            : null;
+                          const hasBreak = slot ? (breaksByAvailabilityId[slot.id]?.length > 0) : false;
                           return (
                             <td key={d.value} className={styles.tdCenter}>
-                              {set ? (
-                                <span className={styles.dayCheck} title="Slot set">
-                                  <SmallCheckIcon />
+                              {slot ? (
+                                <span className={styles.dayCheckWrap}>
+                                  <span className={styles.dayCheck} title={hasBreak ? "Slot set — has a break" : "Slot set"}>
+                                    <SmallCheckIcon />
+                                  </span>
+                                  {hasBreak && <span className={styles.dayBreakDot} title="Has a break" />}
                                 </span>
                               ) : (
                                 <span className={styles.dayUnset} title="No slot" />
@@ -379,6 +485,13 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
                           <span className={`${styles.coverageBadge} ${coverageClass}`}>
                             {selectedTermId ? `${daysSet} / 6` : "—"}
                           </span>
+                        </td>
+                        <td className={styles.tdCenter}>
+                          {teacher.early_day_cutoff_enabled ? (
+                            <span className={styles.earlyCutoffBadgeOn} title="Early Start/Early End is enabled for this teacher">On</span>
+                          ) : (
+                            <span className={styles.earlyCutoffBadgeOff}>—</span>
+                          )}
                         </td>
                         <td>
                           <div className={styles.rowActions}>

@@ -34,6 +34,21 @@ export async function updateTeacherEarlyDayCutoffEnabled(teacherId, value) {
   return { success: true };
 }
 
+// Bulk variant for the overview table's multi-select — deliberately still
+// requires the admin to pick specific teachers (no "select all" shortcut),
+// since applying this rule to every teacher at once is what caused real
+// generation slowdowns/unscheduled items; this only saves clicking into
+// each teacher's own page individually for a chosen few.
+export async function bulkUpdateTeachersEarlyDayCutoffEnabled(teacherIds, value) {
+  if (!teacherIds?.length) return { success: false, message: "No teachers selected." };
+  const { error } = await supabaseAdmin
+    .from("teachers")
+    .update({ early_day_cutoff_enabled: Boolean(value) })
+    .in("id", teacherIds);
+  if (error) return { success: false, message: error.message };
+  return { success: true, count: teacherIds.length };
+}
+
 export async function getTerms() {
   const { data, error } = await supabaseAdmin
     .from("academic_terms")
