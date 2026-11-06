@@ -125,7 +125,7 @@ export async function getCurriculumVersionsPageData() {
       .select("id, code, name, logo_url, created_at, updated_at"),
     supabaseAdmin
       .from("academic_terms")
-      .select("id, school_year, semester, is_active, created_at, updated_at"),
+      .select("id, school_year, semester, is_summer, is_active, created_at, updated_at"),
   ]);
 
   if (versionsResult.error) throw versionsResult.error;

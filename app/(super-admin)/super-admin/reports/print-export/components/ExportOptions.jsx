@@ -65,7 +65,7 @@ async function triggerDownload(url, fallbackName) {
 export default function ExportOptions({ programs, activeTerm, sections = [], teachers = [], venues = [], signatories = [] }) {
   const termId    = activeTerm?.id ?? "";
   const semLabel  = activeTerm
-    ? `${activeTerm.semester === 1 ? "1st" : "2nd"} Semester — A.Y. ${activeTerm.school_year}`
+    ? `${activeTerm.is_summer ? "Summer Term" : `${activeTerm.semester === 1 ? "1st" : "2nd"} Semester`} — A.Y. ${activeTerm.school_year}`
     : "No active term";
 
   const [selectedSectionIds, setSelectedSectionIds] = useState(new Set());

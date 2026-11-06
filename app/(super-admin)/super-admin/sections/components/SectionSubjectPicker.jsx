@@ -44,7 +44,17 @@ export default function SectionSubjectPicker({ section, onClose, onSaved }) {
       setSubjects(result.subjects);
       setTeachers(result.teachers);
       setAssignedTeachers(result.assignedTeachers);
-      setPicks(new Map(result.roster.map((r) => [r.subject_id, r.teacher_id])));
+      // Drop any existing pick (e.g. a legacy NSTP entry) that no longer
+      // resolves against the pickable subject list — otherwise it would stay
+      // invisible in the cart yet still get included on the next Save.
+      const pickableIds = new Set(result.subjects.map((s) => s.id));
+      setPicks(
+        new Map(
+          result.roster
+            .filter((r) => pickableIds.has(r.subject_id))
+            .map((r) => [r.subject_id, r.teacher_id])
+        )
+      );
       setLoading(false);
     })();
     return () => {
@@ -146,6 +156,10 @@ export default function SectionSubjectPicker({ section, onClose, onSaved }) {
   }
 
   const missingTeacherCount = selectedSubjects.filter((s) => !picks.get(s.id)).length;
+  const selectedTotalUnits = selectedSubjects.reduce((sum, s) => sum + (Number(s.credit_units) || 0), 0);
+  // Reflects the current year-level/semester/search filter on the right-hand
+  // browse list below — a separate count from the picks in the left cart.
+  const filteredTotalUnits = filteredSubjects.reduce((sum, s) => sum + (Number(s.credit_units) || 0), 0);
 
   return (
     <div className={styles.formOverlay}>
@@ -181,8 +195,15 @@ export default function SectionSubjectPicker({ section, onClose, onSaved }) {
             {/* ── Left: selected subjects + per-subject teacher assignment ── */}
             <div className={styles.srSidebar}>
               <div className={styles.srSidebarTop}>
-                <div className={styles.srSidebarHead}>
-                  Selected ({selectedSubjects.length})
+                <div className={styles.srSidebarStatsRow}>
+                  <div className={styles.srSidebarStatCard}>
+                    <span className={styles.srSidebarStatValue}>{selectedSubjects.length}</span>
+                    <span className={styles.srSidebarStatLabel}>Total Subjects</span>
+                  </div>
+                  <div className={styles.srSidebarStatCard}>
+                    <span className={styles.srSidebarStatValue}>{selectedTotalUnits}</span>
+                    <span className={styles.srSidebarStatLabel}>Total Units</span>
+                  </div>
                 </div>
 
                 {departmentOptions.length > 0 && (
@@ -260,11 +281,16 @@ export default function SectionSubjectPicker({ section, onClose, onSaved }) {
 
             {/* ── Right: subject browser ── */}
             <div className={styles.srMain}>
-              <p className={styles.sfToggleSub} style={{ marginBottom: 14 }}>
-                This section has already been created. You can finish adding
-                subjects now or come back later — reopen this picker any time
-                from the Sections list.
-              </p>
+              <div className={styles.srStatsRow}>
+                <div className={styles.srStatCard}>
+                  <span className={styles.srStatValue}>{filteredSubjects.length}</span>
+                  <span className={styles.srStatLabel}>Total Subjects</span>
+                </div>
+                <div className={styles.srStatCard}>
+                  <span className={styles.srStatValue}>{filteredTotalUnits}</span>
+                  <span className={styles.srStatLabel}>Total Units</span>
+                </div>
+              </div>
 
               <div className={styles.srMainFilters}>
                 <div className={styles.sfGrid2}>

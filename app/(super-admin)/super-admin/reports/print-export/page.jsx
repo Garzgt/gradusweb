@@ -28,7 +28,7 @@ export default async function PrintExportPage() {
             <div className={styles.metaRow}>
               <span className={styles.metaPill}>{activeTerm.school_year}</span>
               <span className={`${styles.metaPill} ${styles.metaPillActive}`}>
-                {activeTerm.semester === 1 ? "1st" : "2nd"} Semester — Active
+                {activeTerm.is_summer ? "Summer Term" : `${activeTerm.semester === 1 ? "1st" : "2nd"} Semester`} — Active
               </span>
             </div>
           ) : (

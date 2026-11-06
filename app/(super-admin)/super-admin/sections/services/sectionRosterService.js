@@ -80,6 +80,10 @@ export async function getAllSubjectsForPicker(programId) {
     )
     .eq("is_active", true)
     .eq("program_id", programId)
+    // NSTP is intentionally skipped by the generation engine (never
+    // auto-scheduled) — offering it here would let an admin pick a subject
+    // for a Summer roster that can never actually be generated.
+    .neq("subject_type", "nstp")
     .order("year_level")
     .order("semester")
     .order("subject_code");

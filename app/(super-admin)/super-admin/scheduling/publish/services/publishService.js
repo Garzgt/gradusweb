@@ -3,7 +3,7 @@ import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 export async function getPublishPageData() {
   const { data: activeTerm, error: termError } = await supabaseAdmin
     .from("academic_terms")
-    .select("id, school_year, semester, is_active, is_locked")
+    .select("id, school_year, semester, is_active, is_locked, is_summer")
     .eq("is_active", true)
     .in("semester", [1, 2])
     .maybeSingle();

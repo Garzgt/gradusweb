@@ -1118,13 +1118,36 @@
   padding: 14px 18px 18px;
 }
 
-.srSidebarHead {
-  font-size: 11px;
+.srSidebarStatsRow {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.srSidebarStatCard {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  background: #ffffff;
+  border: 1px solid #e4eaf2;
+  border-radius: 7px;
+}
+
+.srSidebarStatValue {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #1e2f45;
+  line-height: 1.15;
+}
+
+.srSidebarStatLabel {
+  font-size: 0.6rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: #7a93b0;
-  flex-shrink: 0;
+  letter-spacing: 0.06em;
+  color: #9aabbc;
 }
 
 .srSidebarFilter {
@@ -1205,6 +1228,39 @@
   flex-direction: column;
   padding: 18px 22px;
   overflow: hidden;
+}
+
+.srStatsRow {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.srStatCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  background: #f9fbfd;
+  border: 1px solid #e4eaf2;
+  border-radius: 9px;
+}
+
+.srStatValue {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #1e2f45;
+  line-height: 1.15;
+}
+
+.srStatLabel {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9aabbc;
 }
 
 .srMainFilters {

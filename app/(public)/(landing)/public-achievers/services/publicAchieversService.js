@@ -47,6 +47,11 @@ function honorTierForGwa(gwa) {
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
+function termLabelFor(t) {
+  if (!t) return "—";
+  return SEMESTER_LABEL[t.semester] ?? `Semester ${t.semester}`;
+}
+
 // Google Sign-In profile photos come back from the URL as a small 96x96
 // crop (the URL ends in something like "=s96-c"). That was fine for the
 // old 40px table avatar, but the podium now shows the rank 1 photo at up
@@ -82,16 +87,21 @@ export async function getPublicAchieversData(filters = {}) {
   const [{ data: terms }, { data: programs }] = await Promise.all([
     supabaseAdmin
       .from("academic_terms")
-      .select("id, school_year, semester, is_active")
+      .select("id, school_year, semester, is_active, is_summer")
       .order("school_year", { ascending: false })
       .order("semester", { ascending: false }),
     supabaseAdmin.from("programs").select("id, code, name").order("code"),
   ]);
 
-  const termList = terms ?? [];
+  // No President's/Dean's/Top 25 recognition is ever computed for a Summer
+  // term (backlog/retake students structurally can't qualify) — excluded
+  // here at the source so it can never appear as a filter option, never
+  // become the resolved activeTerm/selectedTerm, and never leak into
+  // termOptions/yearOptions below.
+  const termList = (terms ?? []).filter((t) => !t.is_summer);
   const activeTerm = termList.find((t) => t.is_active) ?? termList[0] ?? null;
 
-  const termOptions = [...new Set(termList.map((t) => SEMESTER_LABEL[t.semester] ?? `Semester ${t.semester}`))];
+  const termOptions = [...new Set(termList.map((t) => termLabelFor(t)))];
   const yearOptions = [...new Set(termList.map((t) => t.school_year))];
   // Filter dropdown shows the full program name (e.g. "Bachelor of Science
   // in Information Technology") — the value stays the short code, since
@@ -113,8 +123,7 @@ export async function getPublicAchieversData(filters = {}) {
   if (termFilter || yearFilter) {
     selectedTerm =
       termList.find((t) => {
-        const label = SEMESTER_LABEL[t.semester] ?? `Semester ${t.semester}`;
-        if (termFilter && label !== termFilter) return false;
+        if (termFilter && termLabelFor(t) !== termFilter) return false;
         if (yearFilter && t.school_year !== yearFilter) return false;
         return true;
       }) ?? null;
@@ -167,7 +176,7 @@ export async function getPublicAchieversData(filters = {}) {
         h.honor_type === "top25_university"
           ? honorTierForGwa(h.gwa)
           : HONOR_LABELS[h.honor_type] ?? h.honor_type,
-      termCode: SEMESTER_LABEL[selectedTerm.semester] ?? `Semester ${selectedTerm.semester}`,
+      termCode: termLabelFor(selectedTerm),
       academicYear: selectedTerm.school_year,
     });
 
@@ -212,12 +221,12 @@ export async function getPublicAchieversData(filters = {}) {
       termOptions: termOptions.length ? termOptions : ["1st Semester", "2nd Semester"],
       yearOptions: yearOptions.length ? yearOptions : [],
       programOptions,
-      selectedTerm: termFilter || (selectedTerm ? SEMESTER_LABEL[selectedTerm.semester] ?? `Semester ${selectedTerm.semester}` : termOptions[0]),
+      selectedTerm: termFilter || (selectedTerm ? termLabelFor(selectedTerm) : termOptions[0]),
       selectedYear: yearFilter || selectedTerm?.school_year || yearOptions[0],
       selectedProgram: programFilter || "Campus Top 25",
     },
     activeTermLabel: selectedTerm
-      ? `${SEMESTER_LABEL[selectedTerm.semester] ?? `Semester ${selectedTerm.semester}`}, A.Y. ${selectedTerm.school_year}`
+      ? `${termLabelFor(selectedTerm)}, A.Y. ${selectedTerm.school_year}`
       : null,
     isFiltered,
     honorBands: HONOR_BANDS.map(({ tier, label, range }) => ({ tier, label, range })),

@@ -89,7 +89,7 @@ export default function PublishPanel({ activeTerm, stats, alreadyPublished: init
             {activeTerm ? (
               <span className={`${styles.metaPill} ${styles.metaPillActive}`}>
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                {activeTerm.school_year} · Sem {activeTerm.semester}
+                {activeTerm.school_year} · {activeTerm.is_summer ? "Summer Term" : `Sem ${activeTerm.semester}`}
               </span>
             ) : (
               <span className={styles.metaPill}>No active term</span>
@@ -137,7 +137,7 @@ export default function PublishPanel({ activeTerm, stats, alreadyPublished: init
           </div>
           <p className={styles.successTitle}>Schedule Published!</p>
           <p className={styles.successSub}>
-            The timetable for {activeTerm.school_year} · Sem {activeTerm.semester} is now live.
+            The timetable for {activeTerm.school_year} · {activeTerm.is_summer ? "Summer Term" : `Sem ${activeTerm.semester}`} is now live.
           </p>
           <Link href="/super-admin/scheduling/history" className={styles.btnSuccessNext}>
             View in History

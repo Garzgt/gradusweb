@@ -29,7 +29,7 @@ export async function publishSchedule(termId, entryCount) {
       .maybeSingle(),
     supabaseAdmin
       .from("academic_terms")
-      .select("school_year, semester")
+      .select("school_year, semester, is_summer")
       .eq("id", termId)
       .single(),
   ]);
@@ -58,7 +58,7 @@ export async function publishSchedule(termId, entryCount) {
 
   if (error) throw error;
 
-  const termLabel = `${term.school_year} · Sem ${term.semester}`;
+  const termLabel = `${term.school_year} · ${term.is_summer ? "Summer Term" : `Sem ${term.semester}`}`;
   await notifyAllStudents(
     isRepublish
       ? {

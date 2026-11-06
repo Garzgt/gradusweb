@@ -189,7 +189,7 @@ export default function VersionForm({
                 <option value="">Start immediately (no linked term)</option>
                 {(terms ?? []).map((term) => (
                   <option key={term.id} value={term.id}>
-                    {term.school_year} — {formatSemesterLabel(term.semester)}
+                    {term.school_year} — {term.is_summer ? "Summer Term" : formatSemesterLabel(term.semester)}
                     {term.is_active ? " (Active)" : ""}
                   </option>
                 ))}
