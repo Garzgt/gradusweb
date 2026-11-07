@@ -225,6 +225,9 @@ export default function GenerationSummary({ job }) {
   const scheduled   = summary.scheduled_count   ?? summary.entries_created ?? 0;
   const unscheduled = summary.unscheduled_count ?? 0;
   const conflicts   = summary.conflict_count    ?? summary.conflicts_found ?? 0;
+  // Soft, reviewable Early Start/Early End exceptions — kept entirely
+  // separate from `conflicts` above, never added into that count.
+  const cutoffExceptions = summary.early_cutoff_flagged_count ?? 0;
   const covered     = summary.sections_covered  ?? 0;
   const total       = summary.sections_total    ?? 0;
   const generationNotes = summary.generation_notes ?? null;
@@ -297,6 +300,15 @@ export default function GenerationSummary({ job }) {
             </span>
             <span className={styles.summaryStatLabel}>Conflicts</span>
           </div>
+
+          {cutoffExceptions > 0 && (
+            <div className={styles.summaryStat}>
+              <span className={`${styles.summaryStatValue} ${styles.summaryStatValueWarn}`}>
+                {cutoffExceptions}
+              </span>
+              <span className={styles.summaryStatLabel}>Cutoff Exceptions</span>
+            </div>
+          )}
 
           <div className={styles.summaryStat}>
             <span className={`${styles.summaryStatValue} ${covered > 0 ? styles.summaryStatValueOk : styles.summaryStatValueZero}`}>
