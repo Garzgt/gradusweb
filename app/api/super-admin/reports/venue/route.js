@@ -3,7 +3,7 @@ import { getVenueScheduleDataByIds } from "../../../../../lib/reports/scheduleDa
 import { getSignatories } from "../../../../../lib/reports/signatoriesService";
 import { buildVenueScheduleWorkbook } from "../../../../../lib/reports/excelBuilder";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
-import { getDayEndTime } from "../../../../../lib/schedulingHours.js";
+import { getDayEndTime, getGenerationDayStartTime } from "../../../../../lib/schedulingHours.js";
 
 export async function GET(request) {
   try {
@@ -22,15 +22,16 @@ export async function GET(request) {
       .single();
     if (tErr) throw tErr;
 
-    const [venues, dayEndTime, signatories] = await Promise.all([
+    const [venues, dayEndTime, dayStartTime, signatories] = await Promise.all([
       getVenueScheduleDataByIds(venueIds, termId),
       getDayEndTime(),
+      getGenerationDayStartTime(),
       getSignatories().catch(() => []),
     ]);
     if (venues.length === 0) {
       return NextResponse.json({ error: "None of the selected rooms could be found." }, { status: 404 });
     }
-    const workbook  = await buildVenueScheduleWorkbook(venues, term, dayEndTime, signatories);
+    const workbook  = await buildVenueScheduleWorkbook(venues, term, dayEndTime, signatories, dayStartTime);
     const buffer    = await workbook.xlsx.writeBuffer();
 
     const sySlug   = (term?.school_year ?? "").replace(/[^A-Za-z0-9]/g, "");

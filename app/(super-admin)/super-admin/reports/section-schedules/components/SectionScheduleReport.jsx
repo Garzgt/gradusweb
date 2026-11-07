@@ -67,6 +67,7 @@ export default function SectionScheduleReport({
   sections,
   totalEntries,
   dayEndTime,
+  dayStartTime,
 }) {
   const [filterProgram,     setFilterProgram]     = useState("");
   const [filterYear,        setFilterYear]        = useState(null);
@@ -224,6 +225,7 @@ export default function SectionScheduleReport({
                 entries={entries}
                 blockedDays={blockedDays}
                 dayEndTime={dayEndTime}
+                dayStartTime={dayStartTime}
               />
             </div>
           )}

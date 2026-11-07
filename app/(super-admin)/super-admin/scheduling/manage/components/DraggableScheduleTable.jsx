@@ -189,7 +189,8 @@ export default function DraggableScheduleTable({
   onOpenTeacherPicker, // (item, rect) => void — open the teacher picker for a from-scratch gap card
   onUnclaimGapSubject, // (poolItemId) => void — undo a still-unplaced claim
   onViewTeacherSchedule, // (item) => void — open the read-only teacher schedule modal for a pooled item
-  dayEndTime,        // "HH:MM" — admin-configurable grid end time (lib/schedulingHours.js); day always starts 07:00
+  dayEndTime,        // "HH:MM" — admin-configurable grid end time (lib/schedulingHours.js)
+  dayStartTime = "07:00", // "HH:MM" — admin-configurable grid start time (generation_start_time, read-only here — no Manage-side stepper for it)
   isAdjustingDayEnd, // boolean — true while a +/-30min request is in flight
   onAdjustDayEndTime, // (deltaMinutes) => void
 }) {
@@ -206,8 +207,8 @@ export default function DraggableScheduleTable({
   // ManualSubjectPool.jsx).
   const [activeDragPart,  setActiveDragPart]  = useState(null);
 
-  const TIME_SLOTS   = useMemo(() => buildTimeSlots(dayEndTime), [dayEndTime]);
-  const lastRow       = GRID_ROW_START + getRowCount(dayEndTime) - 1;
+  const TIME_SLOTS   = useMemo(() => buildTimeSlots(dayEndTime, dayStartTime), [dayEndTime, dayStartTime]);
+  const lastRow       = GRID_ROW_START + getRowCount(dayEndTime, dayStartTime) - 1;
   // Two 30px header rows + one 25px row per data row, +2px border, plus the
   // day-end-time control stacked below the grid (its own ~46px — 8+8
   // padding, 1+1 border, 28px button row — plus .tableColumn's 10px gap)
@@ -412,7 +413,7 @@ export default function DraggableScheduleTable({
 
     const durMins  = activeEntry.duration_minutes ?? 30;
     const rowSpan  = Math.max(1, Math.round(durMins / 30));
-    const newStart = rowToTime(overRow);
+    const newStart = rowToTime(overRow, dayStartTime);
     const newEnd   = addMinsToTime(newStart, durMins);
 
     // Used to bail out here entirely when the block wouldn't fit before day
@@ -435,7 +436,7 @@ export default function DraggableScheduleTable({
       map.set(`cell-${overDay}-${r}`, state);
     }
     return map;
-  }, [activeEntry, effectiveOverId, entries]);
+  }, [activeEntry, effectiveOverId, entries, dayStartTime]);
 
   // ── Rows the Time column (left ruler) should glow while dragging ─────────
   // Same row-span math as dropZoneMap above, but keyed by row only (not day)
@@ -457,7 +458,7 @@ export default function DraggableScheduleTable({
       // current position so the admin sees where it already sits instead
       // of a blank ruler. A freshly-armed pool part has no current
       // position yet (never placed), so it stays blank until hovered.
-      overRow = timeToGridRow(activeEntry.start_time, dayEndTime);
+      overRow = timeToGridRow(activeEntry.start_time, dayEndTime, dayStartTime);
     } else {
       return set;
     }
@@ -467,7 +468,7 @@ export default function DraggableScheduleTable({
 
     for (let r = overRow; r < overRow + rowSpan; r++) set.add(r);
     return set;
-  }, [activeEntry, effectiveOverId, dayEndTime]);
+  }, [activeEntry, effectiveOverId, dayEndTime, dayStartTime]);
 
   // ── Tooltip data ──────────────────────────────────────────────────────────
   const tooltipInfo = useMemo(() => {
@@ -477,7 +478,7 @@ export default function DraggableScheduleTable({
     const overDay = Number(parts[1]);
     const overRow = Number(parts[2]);
     const durMins  = activeEntry.duration_minutes ?? 30;
-    const start    = rowToTime(overRow);
+    const start    = rowToTime(overRow, dayStartTime);
     const end      = addMinsToTime(start, durMins);
     // Used to bail out to null here when the block wouldn't fit before day
     // end, which meant the "overflow" branch a few lines below — already
@@ -532,7 +533,7 @@ export default function DraggableScheduleTable({
     const sub = currentVenueFree && venueName ? venueName : (venueName ? "Auto-assign room" : null);
     return { state: "available",  icon: "✓", iconClass: styles.dragTooltipIconAvail,   bgClass: styles.dragTooltipAvailable,
              main: timeRange,     sub };
-  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime, isDragAvailabilityLoading]);
+  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime, dayStartTime, isDragAvailabilityLoading]);
 
   // ── Hover ghost info ──────────────────────────────────────────────────────
   // The ghost renders ON TOP of cells (z-index 3), so its own color must
@@ -546,7 +547,7 @@ export default function DraggableScheduleTable({
     const overRow  = Number(parts[2]);
     const durMins  = activeEntry.duration_minutes ?? 30;
     const rowSpan  = Math.max(1, Math.round(durMins / 30));
-    const newStart = rowToTime(overRow);
+    const newStart = rowToTime(overRow, dayStartTime);
     const newEnd   = addMinsToTime(newStart, durMins);
     if (toMins(newEnd) > toMins(dayEndTime)) return null;
     // Same "don't default to available while still loading" fix as tooltipInfo.
@@ -577,7 +578,7 @@ export default function DraggableScheduleTable({
                   : "rgba(0,0,0,0.30)",
       borderStyle:  (isTeacherRoomOk || isRoomUnavail || isHardBlock || isRoomSwitch) ? "solid" : "dashed",
     };
-  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime, isDragAvailabilityLoading]);
+  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime, dayStartTime, isDragAvailabilityLoading]);
 
   // ── Click-to-move handlers ────────────────────────────────────────────────
   function startClickMove(entry) {
@@ -603,7 +604,7 @@ export default function DraggableScheduleTable({
     if (parts.length < 3) return;
     const newDay       = Number(parts[1]);
     const newRow       = Number(parts[2]);
-    const newStartTime = rowToTime(newRow);
+    const newStartTime = rowToTime(newRow, dayStartTime);
     const durMins      = clickMoveEntry.duration_minutes ?? 30;
     const newEndTime   = addMinsToTime(newStartTime, durMins);
 
@@ -693,7 +694,7 @@ export default function DraggableScheduleTable({
     if (parts.length < 3) return;
     const newDay       = Number(parts[1]);
     const newRow       = Number(parts[2]);
-    const newStartTime = rowToTime(newRow);
+    const newStartTime = rowToTime(newRow, dayStartTime);
     const durMins      = activeEntry.duration_minutes ?? 30;
     const newEndTime   = addMinsToTime(newStartTime, durMins);
 
@@ -867,7 +868,7 @@ export default function DraggableScheduleTable({
 
           {/* ── Draggable schedule blocks ── */}
           {entries.map((entry) => {
-            const rowStart        = timeToGridRow(entry.start_time, dayEndTime);
+            const rowStart        = timeToGridRow(entry.start_time, dayEndTime, dayStartTime);
             const durMins         = entry.duration_minutes
               ?? (toMins(entry.end_time) - toMins(entry.start_time));
             const rowSpan         = Math.max(1, Math.round(durMins / 30));

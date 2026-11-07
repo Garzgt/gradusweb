@@ -130,6 +130,7 @@ export default function ManagePanel({
   totalEntries,
   totalConflicts,
   dayEndTime: initialDayEndTime,
+  dayStartTime = "07:00",
 }) {
   // Filter state
   const [filterProgram,     setFilterProgram]     = useState("");
@@ -1861,6 +1862,7 @@ export default function ManagePanel({
                   onOpenTeacherPicker={handleOpenTeacherPicker}
                   onUnclaimGapSubject={handleUnclaimGapSubject}
                   dayEndTime={dayEndTime}
+                  dayStartTime={dayStartTime}
                   isAdjustingDayEnd={isAdjustingDayEnd}
                   onAdjustDayEndTime={handleAdjustDayEndTime}
                 />
@@ -1909,6 +1911,7 @@ export default function ManagePanel({
         state={scheduleModal}
         termId={activeTerm?.id}
         dayEndTime={dayEndTime}
+        dayStartTime={dayStartTime}
         onClose={() => setScheduleModal(null)}
       />
 
@@ -1917,6 +1920,7 @@ export default function ManagePanel({
         state={poolTeacherPopover}
         termId={activeTerm?.id}
         dayEndTime={dayEndTime}
+        dayStartTime={dayStartTime}
         onSelect={handleClaimGapSubject}
         onClose={() => setPoolTeacherPopover(null)}
       />

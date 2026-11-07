@@ -17,8 +17,8 @@ function toMins(timeStr) {
   return h * 60 + m;
 }
 
-export default function ScheduleTable({ entries, dayEndTime = "17:30" }) {
-  const TIME_SLOTS = buildTimeSlots(dayEndTime);
+export default function ScheduleTable({ entries, dayEndTime = "17:30", dayStartTime = "07:00" }) {
+  const TIME_SLOTS = buildTimeSlots(dayEndTime, dayStartTime);
 
   return (
     <div className={styles.tableWrap}>
@@ -56,7 +56,7 @@ export default function ScheduleTable({ entries, dayEndTime = "17:30" }) {
         ))}
 
         {entries.map((entry) => {
-          const rowStart = timeToGridRow(entry.start_time, dayEndTime);
+          const rowStart = timeToGridRow(entry.start_time, dayEndTime, dayStartTime);
           const durMins  = entry.duration_minutes ?? (toMins(entry.end_time) - toMins(entry.start_time));
           const rowSpan  = Math.max(1, Math.round(durMins / 30));
           const colNum   = entry.day_of_week + 1;

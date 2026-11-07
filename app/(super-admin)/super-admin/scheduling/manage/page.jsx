@@ -2,7 +2,7 @@ import { getManagePageData } from "./services/manageService";
 import ManagePanelWrapper from "./components/ManagePanelWrapper";
 
 export default async function ManagePage() {
-  const { activeTerm, programs, sections, totalEntries, totalConflicts, dayEndTime } =
+  const { activeTerm, programs, sections, totalEntries, totalConflicts, dayEndTime, dayStartTime } =
     await getManagePageData();
 
   return (
@@ -13,6 +13,7 @@ export default async function ManagePage() {
       totalEntries={totalEntries}
       totalConflicts={totalConflicts}
       dayEndTime={dayEndTime}
+      dayStartTime={dayStartTime}
     />
   );
 }

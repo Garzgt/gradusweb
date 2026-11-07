@@ -34,18 +34,18 @@ function fmt12(t) {
   return `${h12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
-// Every 30-minute mark from 07:00 (the grid's fixed start) through
-// dayEndTime (the admin-configurable grid end — see lib/schedulingHours.js)
-// — used to populate the Start/End selects below so the admin can only ever
-// pick a time the real timetable actually has a row for. A plain
-// type="time" input's own `step` attribute doesn't reliably restrict every
-// browser's native picker to half-hour marks (some still offer every
-// minute), so a <select> with an exact option list is the only version of
-// this that's actually guaranteed.
-function buildHalfHourMarks(dayEndTime) {
+// Every 30-minute mark from dayStartTime through dayEndTime (both
+// admin-configurable — see lib/schedulingHours.js) — used to populate the
+// Start/End selects below so the admin can only ever pick a time the real
+// timetable actually has a row for. A plain type="time" input's own `step`
+// attribute doesn't reliably restrict every browser's native picker to
+// half-hour marks (some still offer every minute), so a <select> with an
+// exact option list is the only version of this that's actually guaranteed.
+function buildHalfHourMarks(dayEndTime, dayStartTime) {
   const marks = [];
+  const startMins = toMins(dayStartTime || "07:00");
   const endMins = toMins(dayEndTime || "17:30");
-  for (let mins = 7 * 60; mins <= endMins; mins += 30) {
+  for (let mins = startMins; mins <= endMins; mins += 30) {
     const h = Math.floor(mins / 60);
     const m = mins % 60;
     marks.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
@@ -70,7 +70,7 @@ function isTeacherFreeAtSlot(teacher, day, start, end) {
   return !dayBooked.some(e => timeOverlap(start, end, e.startTime, e.endTime));
 }
 
-export default function PoolTeacherPopover({ state, termId, dayEndTime, onSelect, onClose }) {
+export default function PoolTeacherPopover({ state, termId, dayEndTime, dayStartTime, onSelect, onClose }) {
   // Reset to fresh defaults whenever the parent remounts this with a new
   // `key={item.poolItemId}` (see ManagePanel.jsx) — avoids resetting state
   // synchronously inside the effect below, which is only for the async fetch.
@@ -143,7 +143,7 @@ export default function PoolTeacherPopover({ state, termId, dayEndTime, onSelect
     return [...set].sort();
   }, [teachers]);
 
-  const halfHourMarks = useMemo(() => buildHalfHourMarks(dayEndTime), [dayEndTime]);
+  const halfHourMarks = useMemo(() => buildHalfHourMarks(dayEndTime, dayStartTime), [dayEndTime, dayStartTime]);
 
   // The pre-selected department can turn out to have no candidates at all
   // (e.g. every teacher for this subject is tagged for a different

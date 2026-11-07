@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { runScheduleGeneration } from "../../../../../lib/scheduling/engine";
-import { getGenerationDayEndTime, getIgnoreTeacherWindowEnd, getEarlyDayCutoffTime } from "../../../../../lib/schedulingHours";
+import { getGenerationDayEndTime, getGenerationDayStartTime, getIgnoreTeacherWindowEnd, getEarlyDayCutoffTime } from "../../../../../lib/schedulingHours";
 
 // Fluid Compute is confirmed enabled on this project (Vercel dashboard,
 // 2026-11-06) — 300s is the real platform ceiling on Hobby with it on, and
@@ -76,8 +76,9 @@ export async function POST(request) {
     // Fetched here, server-side, rather than trusted from the request body —
     // same trust boundary as scope/regeneration_mode just above, which are
     // also re-read from the DB rather than the client payload.
-    const [scheduleEnd, ignoreTeacherWindowEnd, earlyDayCutoffTime] = await Promise.all([
+    const [scheduleEnd, scheduleStart, ignoreTeacherWindowEnd, earlyDayCutoffTime] = await Promise.all([
       getGenerationDayEndTime(),
+      getGenerationDayStartTime(),
       getIgnoreTeacherWindowEnd(),
       getEarlyDayCutoffTime(),
     ]);
@@ -92,6 +93,7 @@ export async function POST(request) {
       sectionId,
       strategy,
       scheduleEnd,
+      scheduleStart,
       ignoreTeacherWindowEnd,
       earlyDayCutoffTime,
       sectionDayCapRules: payloadSectionDayCapRules,

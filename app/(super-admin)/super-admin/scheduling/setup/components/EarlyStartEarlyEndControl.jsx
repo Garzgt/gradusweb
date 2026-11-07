@@ -9,24 +9,25 @@ function fmt12(timeStr) {
   return `${h12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
-// "Early In, Early Out": a TEACHER with a class starting at exactly
-// 7:00 AM on a day can't have another class at or after the cutoff below,
-// that same day — but only for teachers who've opted in (the checkbox in
-// Teacher Availability, per teacher). This control just sets the shared
-// cutoff TIME every opted-in teacher uses; it's not a master on/off switch
-// itself. The "+30" button disables at ceilingTime (the current Generation
-// End Time) — updateEarlyDayCutoffTime also clamps server-side as a
-// backstop, but that path should rarely if ever fire through this UI.
+// "Early In, Early Out": a TEACHER with a class starting at exactly the
+// configured Generation Start Time (startTime below) on a day can't have
+// another class at or after the cutoff below, that same day — but only
+// for teachers who've opted in (the checkbox in Teacher Availability, per
+// teacher). This control just sets the shared cutoff TIME every opted-in
+// teacher uses; it's not a master on/off switch itself. The "+30" button
+// disables at ceilingTime (the current Generation End Time) —
+// updateEarlyDayCutoffTime also clamps server-side as a backstop, but
+// that path should rarely if ever fire through this UI.
 export default function EarlyStartEarlyEndControl({
   cutoffTime, isAdjustingCutoff, onAdjustCutoff,
-  ceilingTime,
+  ceilingTime, startTime,
 }) {
   return (
     <div className={styles.teacherEndToggleRow}>
       <div className={styles.teacherEndToggleInfo}>
         <span className={styles.teacherEndToggleLabel}>Early In, Early Out — Cutoff Time</span>
         <span className={styles.teacherEndToggleHint}>
-          Shared cutoff for any teacher opted into the rule in Teacher Availability. A 7 AM class blocks that teacher from anything else this late or later.
+          Shared cutoff for any teacher opted into the rule in Teacher Availability. A {fmt12(startTime)} class blocks that teacher from anything else this late or later.
         </span>
       </div>
 

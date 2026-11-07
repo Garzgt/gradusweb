@@ -4,8 +4,8 @@ import SetupFormWrapper from "./components/SetupFormWrapper";
 export default async function SetupPage() {
   const {
     activeTerm, readiness, programs, sections, latestLog,
-    initialWeeklyDays, initialGenerationEndTime, initialIgnoreTeacherWindowEnd,
-    initialEarlyDayCutoffTime,
+    initialWeeklyDays, initialGenerationEndTime, initialGenerationStartTime,
+    initialIgnoreTeacherWindowEnd, initialEarlyDayCutoffTime,
   } = await getSetupPageData();
 
   return (
@@ -17,6 +17,7 @@ export default async function SetupPage() {
       latestLog={latestLog}
       initialWeeklyDays={initialWeeklyDays}
       initialGenerationEndTime={initialGenerationEndTime}
+      initialGenerationStartTime={initialGenerationStartTime}
       initialIgnoreTeacherWindowEnd={initialIgnoreTeacherWindowEnd}
       initialEarlyDayCutoffTime={initialEarlyDayCutoffTime}
     />

@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import styles from "../page.module.css";
 import WeeklyClassDays from "./WeeklyClassDays";
-import GenerationEndTimeControl from "./GenerationEndTimeControl";
+import GenerationWindowControl from "./GenerationWindowControl";
 import TeachersFollowEndTimeToggle from "./TeachersFollowEndTimeToggle";
 import EarlyStartEarlyEndControl from "./EarlyStartEarlyEndControl";
 import { saveWeeklyClassDayCapsAction } from "../actions/weeklyClassDaysActions";
-import { adjustGenerationEndTime } from "../actions/generationEndTimeActions";
+import { setGenerationStartTime, setGenerationEndTime } from "../actions/generationWindowActions";
 import { setTeachersFollowEndTime } from "../actions/teachersFollowEndTimeActions";
 import { adjustEarlyDayCutoffTime } from "../actions/earlyDayCutoffActions";
 
@@ -99,7 +99,7 @@ function IconArrow() {
 }
 
 /* ── Component ── */
-export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialIgnoreTeacherWindowEnd, initialEarlyDayCutoffTime }) {
+export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialGenerationStartTime, initialIgnoreTeacherWindowEnd, initialEarlyDayCutoffTime }) {
   const router = useRouter();
   // Weekly Class Days is sourced from the database, scoped to this term —
   // not from the shared localStorage cache — so each semester keeps its own
@@ -110,9 +110,12 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
   const [notes,             setNotes]             = useState(() => boot().notes             ?? "");
   const [weeklyDays,        setWeeklyDays]        = useState(() => initialWeeklyDays);
 
-  // Generation end time is sourced from the database too (not cached
-  // locally) — it's a shared, global setting, not a per-visit draft.
-  const [generationEndTime,          setGenerationEndTime]          = useState(initialGenerationEndTime ?? "17:30");
+  // Generation start/end time are sourced from the database too (not
+  // cached locally) — they're shared, global settings, not a per-visit
+  // draft. One shared "isSaving"/"error" pair covers both, since they're
+  // presented as one combined range control (GenerationWindowControl).
+  const [generationEndTime,          setGenerationEndTimeState]     = useState(initialGenerationEndTime ?? "17:30");
+  const [generationStartTime,        setGenerationStartTimeState]   = useState(initialGenerationStartTime ?? "07:00");
   const [isAdjustingGenerationEnd,   setIsAdjustingGenerationEnd]   = useState(false);
   const [generationEndError,         setGenerationEndError]         = useState(null);
 
@@ -190,15 +193,34 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
     setWeeklyDays(buildDefaultWeeklyDays(programs));
   }
 
-  async function handleAdjustGenerationEndTime(deltaMinutes) {
+  async function handleSetGenerationStartTime(newStartTime) {
     setGenerationEndError(null);
+    const previous = generationStartTime;
+    setGenerationStartTimeState(newStartTime); // optimistic
     setIsAdjustingGenerationEnd(true);
-    const result = await adjustGenerationEndTime(deltaMinutes);
+    const result = await setGenerationStartTime(newStartTime);
+    setIsAdjustingGenerationEnd(false);
+    if (!result.success) {
+      setGenerationStartTimeState(previous);
+      if (result.message) setGenerationEndError(result.message);
+    }
+  }
+
+  async function handleSetGenerationEndTime(newEndTime) {
+    setGenerationEndError(null);
+    const previous = generationEndTime;
+    setGenerationEndTimeState(newEndTime); // optimistic
+    setIsAdjustingGenerationEnd(true);
+    const result = await setGenerationEndTime(newEndTime);
     setIsAdjustingGenerationEnd(false);
     if (result.success) {
-      setGenerationEndTime(result.generationEndTime);
-    } else if (result.message) {
-      setGenerationEndError(result.message);
+      // A successful change can also pull Manage's own end time up, or the
+      // Early In, Early Out cutoff time down, to match — see
+      // updateGenerationDayEndTime's own comment in lib/schedulingHours.js.
+      if (result.earlyDayCutoffTime) setEarlyDayCutoffTime(result.earlyDayCutoffTime);
+    } else {
+      setGenerationEndTimeState(previous);
+      if (result.message) setGenerationEndError(result.message);
     }
   }
 
@@ -319,10 +341,12 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
               Generation Settings
             </div>
             <div className={styles.genTimePanel}>
-              <GenerationEndTimeControl
-                value={generationEndTime}
-                isAdjusting={isAdjustingGenerationEnd}
-                onAdjust={handleAdjustGenerationEndTime}
+              <GenerationWindowControl
+                startTime={generationStartTime}
+                endTime={generationEndTime}
+                isSaving={isAdjustingGenerationEnd}
+                onChangeStart={handleSetGenerationStartTime}
+                onChangeEnd={handleSetGenerationEndTime}
               />
               <TeachersFollowEndTimeToggle
                 checked={teachersFollowEndTime}
@@ -334,6 +358,7 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
                 isAdjustingCutoff={isAdjustingEarlyDayCutoff}
                 onAdjustCutoff={handleAdjustEarlyDayCutoffTime}
                 ceilingTime={generationEndTime}
+                startTime={generationStartTime}
               />
             </div>
             {(generationEndError || earlyDayCutoffError) && (

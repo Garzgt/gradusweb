@@ -3,7 +3,7 @@ import { getSectionScheduleDataByIds } from "../../../../../lib/reports/schedule
 import { getSignatories } from "../../../../../lib/reports/signatoriesService";
 import { buildSectionScheduleWorkbook } from "../../../../../lib/reports/excelBuilder";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
-import { getDayEndTime } from "../../../../../lib/schedulingHours.js";
+import { getDayEndTime, getGenerationDayStartTime } from "../../../../../lib/schedulingHours.js";
 
 export async function GET(request) {
   try {
@@ -22,15 +22,16 @@ export async function GET(request) {
       .single();
     if (tErr) throw tErr;
 
-    const [sections, dayEndTime, signatories] = await Promise.all([
+    const [sections, dayEndTime, dayStartTime, signatories] = await Promise.all([
       getSectionScheduleDataByIds(sectionIds, termId),
       getDayEndTime(),
+      getGenerationDayStartTime(),
       getSignatories().catch(() => []),
     ]);
     if (sections.length === 0) {
       return NextResponse.json({ error: "None of the selected sections could be found for this term." }, { status: 404 });
     }
-    const workbook  = await buildSectionScheduleWorkbook(sections, term, dayEndTime, signatories);
+    const workbook  = await buildSectionScheduleWorkbook(sections, term, dayEndTime, signatories, dayStartTime);
     const buffer    = await workbook.xlsx.writeBuffer();
 
     const sySlug   = (term?.school_year ?? "").replace(/[^A-Za-z0-9]/g, "");

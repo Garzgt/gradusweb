@@ -66,7 +66,7 @@ function TeacherInfoBar({ teacher, entries, activeTerm }) {
   );
 }
 
-export default function TeacherScheduleReport({ activeTerm, teachers, totalEntries, programs = [], dayEndTime }) {
+export default function TeacherScheduleReport({ activeTerm, teachers, totalEntries, programs = [], dayEndTime, dayStartTime }) {
   const [selectedDept,      setSelectedDept]      = useState("");
   const [selectedTeacherId, setSelectedTeacherId] = useState("");
   const [entries,           setEntries]           = useState([]);
@@ -257,7 +257,7 @@ export default function TeacherScheduleReport({ activeTerm, teachers, totalEntri
             </div>
           ) : (
             <div className={styles.tableCard}>
-              <ScheduleTable entries={entries} dayEndTime={dayEndTime} />
+              <ScheduleTable entries={entries} dayEndTime={dayEndTime} dayStartTime={dayStartTime} />
             </div>
           )}
 

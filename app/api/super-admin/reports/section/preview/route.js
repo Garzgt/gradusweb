@@ -3,7 +3,7 @@ import { getSectionScheduleDataByIds } from "../../../../../../lib/reports/sched
 import { getSignatories } from "../../../../../../lib/reports/signatoriesService";
 import { buildPreviewHtml } from "../../../../../../lib/reports/htmlBuilder";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
-import { getDayEndTime } from "../../../../../../lib/schedulingHours.js";
+import { getDayEndTime, getGenerationDayStartTime } from "../../../../../../lib/schedulingHours.js";
 
 export async function GET(request) {
   try {
@@ -21,12 +21,13 @@ export async function GET(request) {
       .eq("id", termId)
       .single();
 
-    const [sections, dayEndTime, signatories] = await Promise.all([
+    const [sections, dayEndTime, dayStartTime, signatories] = await Promise.all([
       getSectionScheduleDataByIds(sectionIds, termId),
       getDayEndTime(),
+      getGenerationDayStartTime(),
       getSignatories().catch(() => []),
     ]);
-    const html = buildPreviewHtml({ type: "section", entities: sections, term, dayEndTime, signatories });
+    const html = buildPreviewHtml({ type: "section", entities: sections, term, dayEndTime, dayStartTime, signatories });
 
     return new NextResponse(html, {
       status: 200,

@@ -6,8 +6,8 @@ import {
 } from "../../../../../../lib/scheduling/restrictions.js";
 import { checkTeacherEligibility } from "../../../../../../lib/scheduling/loadBalancer.js";
 import { findFreeSlots } from "../../../../../../lib/scheduling/timeSlotUtils.js";
-import { getDayEndTime, updateDayEndTime } from "../../../../../../lib/schedulingHours.js";
-import { getRowCount, GRID_ROW_START } from "../../../../../../lib/timeGrid.js";
+import { getDayEndTime, updateDayEndTime, getGenerationDayStartTime } from "../../../../../../lib/schedulingHours.js";
+import { getRowCount, rowToTime, GRID_ROW_START } from "../../../../../../lib/timeGrid.js";
 
 function toMins(t) {
   const [h, m] = t.split(":").map(Number);
@@ -49,7 +49,9 @@ function addMins(timeStr, mins) {
 }
 
 // Admin-configurable day end time (Manage-only — never touches the
-// generator's own fixed 07:00-17:30 window in lib/scheduling). Used by the
+// generator's own generation_end_time/generation_start_time window in
+// lib/scheduling, though both are normally kept in sync via
+// updateGenerationDayEndTime's own floor-raise). Used by the
 // "+30 min"/"-30 min" toolbar control; returns the resulting value so the
 // client can update its own state, matching how every other mutation in
 // this file works (no revalidatePath anywhere here — the client re-fetches
@@ -947,10 +949,11 @@ export async function getEntryAvailabilityMap({
   termId, entryId, excludeEntryIds, teacherId, venueId, sectionId,
   subjectType, sessionType, programCode, deliveryPattern, requiredVenueSubtype, durationMinutes,
 }) {
-  const durMins    = durationMinutes ?? 30;
-  const dayEndTime = await getDayEndTime();
+  const durMins      = durationMinutes ?? 30;
+  const dayEndTime   = await getDayEndTime();
+  const dayStartTime = await getGenerationDayStartTime();
   const MAX_MINS   = toMins(dayEndTime);
-  const lastRow    = GRID_ROW_START + getRowCount(dayEndTime) - 1;
+  const lastRow    = GRID_ROW_START + getRowCount(dayEndTime, dayStartTime) - 1;
   // For a pool part, entryId is a synthetic id that matches no real row —
   // excludeEntryIds carries the pool item's actual (still physically
   // present, pending-deletion) source rows instead, so the guide doesn't
@@ -1141,7 +1144,7 @@ export async function getEntryAvailabilityMap({
 
   for (let day = 1; day <= 6; day++) {
     for (let startRow = GRID_ROW_START; startRow <= lastRow; startRow++) {
-      const startMins = 7 * 60 + (startRow - GRID_ROW_START) * 30;
+      const startMins = toMins(rowToTime(startRow, dayStartTime));
       const cellKey    = `${day}-${startRow}`;
       slots[cellKey] = computeRowStatus(day, startMins, durMins);
 

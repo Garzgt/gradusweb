@@ -588,6 +588,34 @@
 .genEndBtn:hover:not(:disabled) { border-color: #4a87d0; background: #eff6ff; color: #1c3356; }
 .genEndBtn:disabled { opacity: 0.45; cursor: not-allowed; }
 
+/* ── Generation Window (start/end dropdown range picker) ── */
+.genWindowSelects {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.genWindowSelect {
+  height: 32px;
+  padding: 0 10px;
+  border: 1.5px solid #dce4ef;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1c3356;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 80ms ease;
+}
+.genWindowSelect:hover:not(:disabled) { border-color: #4a87d0; }
+.genWindowSelect:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.genWindowArrow {
+  font-size: 0.78rem;
+  color: #9aabbc;
+  font-weight: 600;
+}
+
 .genEndError {
   font-size: 0.8rem;
   color: #dc2626;

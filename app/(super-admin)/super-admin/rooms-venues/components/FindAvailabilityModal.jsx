@@ -22,13 +22,17 @@ const DAYS = [
   { value: 6, label: "Sat" },
 ];
 
-// 07:00 is SCHEDULE_START (lib/scheduling/timeSlotUtils.js) — fixed, never
-// admin-configurable. 21:00 is MAX_DAY_END_TIME / MAX_GENERATION_END_TIME
-// (lib/schedulingHours.js) — the hard app-wide ceiling regardless of the
-// admin's current, possibly smaller, day-end setting. Together these are
-// already the true outer bound of every possible real booking, so hardcoding
+// 07:00 is SCHEDULE_START's default (lib/scheduling/timeSlotUtils.js). 21:00
+// is MAX_DAY_END_TIME (lib/schedulingHours.js) — the hard app-wide ceiling
+// on Manage's own display window, which every real booking is bounded by
+// regardless of generation's own (possibly smaller) ceiling. Together these
+// are the true outer bound of every possible real booking, so hardcoding
 // them here avoids an extra query + loading state just to narrow a range
-// that can never actually extend past this anyway.
+// that can never actually extend past this anyway. Known gap, not fixed
+// here (flagged in the Configurable Generation Start Time plan as
+// out-of-scope): if generation_start_time is ever configured earlier than
+// 07:00, a booking between the new start and 07:00 won't show up in this
+// modal's results.
 const FLOOR_MINS = 7 * 60;
 const CEIL_MINS  = 21 * 60;
 

@@ -52,7 +52,7 @@ function countDaysSet(availability, teacherId, termId) {
   ).length;
 }
 
-export default function AvailabilityGrid({ teachers, terms, availability, breaks = [], programs = [] }) {
+export default function AvailabilityGrid({ teachers, terms, availability, breaks = [], programs = [], generationStartTime = "07:00" }) {
   const [search, setSearch]         = useState("");
   const [deptFilter, setDeptFilter] = useState("");
   // Always the active term — no picker, so this can never be changed to a
@@ -631,7 +631,7 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
               <span className={styles.detailDept}>{focusedTeacher.department_tags[0]}</span>
             )}
 
-            <div className={styles.earlyCutoffToggleWrap} title="When on, a 7 AM class for this teacher blocks any other class that day at or after the campus-wide cutoff time (set on the Generation Setup page).">
+            <div className={styles.earlyCutoffToggleWrap} title={`When on, a ${fmt12(generationStartTime)} class for this teacher blocks any other class that day at or after the campus-wide cutoff time (set on the Generation Setup page).`}>
               <span className={styles.earlyCutoffToggleLabel}>Early In, Early Out</span>
               <label className={styles.toggleSwitch} htmlFor={`early-cutoff-${focusedTeacher.id}`}>
                 <input

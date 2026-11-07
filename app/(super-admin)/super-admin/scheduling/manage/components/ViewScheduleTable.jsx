@@ -24,8 +24,8 @@ function toMins(timeStr) {
 // repeating on every block, so the other side shows instead: venue name in
 // "teacher" mode, teacher short name in "room" mode. Section code always
 // shows, since a cross-section view is the whole point of this table.
-export default function ViewScheduleTable({ entries, dayEndTime, mode }) {
-  const TIME_SLOTS = buildTimeSlots(dayEndTime);
+export default function ViewScheduleTable({ entries, dayEndTime, dayStartTime = "07:00", mode }) {
+  const TIME_SLOTS = buildTimeSlots(dayEndTime, dayStartTime);
 
   return (
     <div className={styles.tableWrap}>
@@ -63,7 +63,7 @@ export default function ViewScheduleTable({ entries, dayEndTime, mode }) {
         ))}
 
         {entries.map((entry) => {
-          const rowStart = timeToGridRow(entry.start_time, dayEndTime);
+          const rowStart = timeToGridRow(entry.start_time, dayEndTime, dayStartTime);
           const durMins  = entry.duration_minutes ?? (toMins(entry.end_time) - toMins(entry.start_time));
           const rowSpan  = Math.max(1, Math.round(durMins / 30));
           const colNum   = entry.day_of_week + 1;
