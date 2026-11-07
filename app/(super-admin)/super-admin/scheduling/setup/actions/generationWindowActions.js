@@ -6,7 +6,7 @@ import { updateGenerationDayStartTime, updateGenerationDayEndTime } from "../../
 // directly from a dropdown now, rather than stepping toward one with
 // +30/-30 buttons (see GenerationWindowControl.jsx). Same optimistic-
 // update-then-revert-on-failure shape SetupForm.jsx already uses for
-// setTeachersFollowEndTime: the caller applies the new value immediately
+// setTeachersFollowWindow: the caller applies the new value immediately
 // and reverts to its own previous state on failure, so there's no need
 // for this action to echo a "revert to" value back — just success/message.
 

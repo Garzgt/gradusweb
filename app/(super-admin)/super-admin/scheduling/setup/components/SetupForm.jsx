@@ -5,12 +5,12 @@ import Link from "next/link";
 import styles from "../page.module.css";
 import WeeklyClassDays from "./WeeklyClassDays";
 import GenerationWindowControl from "./GenerationWindowControl";
-import TeachersFollowEndTimeToggle from "./TeachersFollowEndTimeToggle";
+import TeachersFollowWindowToggle from "./TeachersFollowWindowToggle";
 import EarlyStartEarlyEndControl from "./EarlyStartEarlyEndControl";
 import { saveWeeklyClassDayCapsAction } from "../actions/weeklyClassDaysActions";
 import { setGenerationStartTime, setGenerationEndTime } from "../actions/generationWindowActions";
-import { setTeachersFollowEndTime } from "../actions/teachersFollowEndTimeActions";
-import { adjustEarlyDayCutoffTime } from "../actions/earlyDayCutoffActions";
+import { setTeachersFollowWindow } from "../actions/teachersFollowWindowActions";
+import { setEarlyDayCutoffTime } from "../actions/earlyDayCutoffActions";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 const YEAR_LEVELS = [1, 2, 3, 4];
@@ -99,7 +99,7 @@ function IconArrow() {
 }
 
 /* ── Component ── */
-export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialGenerationStartTime, initialIgnoreTeacherWindowEnd, initialEarlyDayCutoffTime }) {
+export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialGenerationStartTime, initialIgnoreTeacherWindow, initialEarlyDayCutoffTime }) {
   const router = useRouter();
   // Weekly Class Days is sourced from the database, scoped to this term —
   // not from the shared localStorage cache — so each semester keeps its own
@@ -121,10 +121,10 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
 
   // Live, reversible generation-time rule — not a rewrite of
   // teacher_availability rows. See lib/schedulingHours.js.
-  const [teachersFollowEndTime,      setTeachersFollowEndTimeState] = useState(Boolean(initialIgnoreTeacherWindowEnd));
+  const [teachersFollowWindow,       setTeachersFollowWindowState]  = useState(Boolean(initialIgnoreTeacherWindow));
   const [isSavingTeachersFollow,     setIsSavingTeachersFollow]     = useState(false);
 
-  const [earlyDayCutoffTime,            setEarlyDayCutoffTime]              = useState(initialEarlyDayCutoffTime ?? "15:00");
+  const [earlyDayCutoffTime,            setEarlyDayCutoffTimeState]         = useState(initialEarlyDayCutoffTime ?? "15:00");
   const [isAdjustingEarlyDayCutoff,     setIsAdjustingEarlyDayCutoff]       = useState(false);
   const [earlyDayCutoffError,           setEarlyDayCutoffError]             = useState(null);
 
@@ -200,7 +200,12 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
     setIsAdjustingGenerationEnd(true);
     const result = await setGenerationStartTime(newStartTime);
     setIsAdjustingGenerationEnd(false);
-    if (!result.success) {
+    if (result.success) {
+      // A successful raise can also push the Early In, Early Out cutoff
+      // time up, to keep it at least 8h after the new start — see
+      // updateGenerationDayStartTime's own comment in lib/schedulingHours.js.
+      if (result.earlyDayCutoffTime) setEarlyDayCutoffTimeState(result.earlyDayCutoffTime);
+    } else {
       setGenerationStartTimeState(previous);
       if (result.message) setGenerationEndError(result.message);
     }
@@ -217,33 +222,34 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
       // A successful change can also pull Manage's own end time up, or the
       // Early In, Early Out cutoff time down, to match — see
       // updateGenerationDayEndTime's own comment in lib/schedulingHours.js.
-      if (result.earlyDayCutoffTime) setEarlyDayCutoffTime(result.earlyDayCutoffTime);
+      if (result.earlyDayCutoffTime) setEarlyDayCutoffTimeState(result.earlyDayCutoffTime);
     } else {
       setGenerationEndTimeState(previous);
       if (result.message) setGenerationEndError(result.message);
     }
   }
 
-  async function handleToggleTeachersFollowEndTime(nextValue) {
+  async function handleToggleTeachersFollowWindow(nextValue) {
     setIsSavingTeachersFollow(true);
     // Optimistic — reverted below only if the save actually fails.
-    setTeachersFollowEndTimeState(nextValue);
-    const result = await setTeachersFollowEndTime(nextValue);
+    setTeachersFollowWindowState(nextValue);
+    const result = await setTeachersFollowWindow(nextValue);
     setIsSavingTeachersFollow(false);
     if (!result?.success) {
-      setTeachersFollowEndTimeState(!nextValue);
+      setTeachersFollowWindowState(!nextValue);
     }
   }
 
-  async function handleAdjustEarlyDayCutoffTime(deltaMinutes) {
+  async function handleSetEarlyDayCutoffTime(newTime) {
     setEarlyDayCutoffError(null);
+    const previous = earlyDayCutoffTime;
+    setEarlyDayCutoffTimeState(newTime); // optimistic
     setIsAdjustingEarlyDayCutoff(true);
-    const result = await adjustEarlyDayCutoffTime(deltaMinutes);
+    const result = await setEarlyDayCutoffTime(newTime);
     setIsAdjustingEarlyDayCutoff(false);
-    if (result.success) {
-      setEarlyDayCutoffTime(result.earlyDayCutoffTime);
-    } else if (result.message) {
-      setEarlyDayCutoffError(result.message);
+    if (!result.success) {
+      setEarlyDayCutoffTimeState(previous);
+      if (result.message) setEarlyDayCutoffError(result.message);
     }
   }
 
@@ -348,15 +354,15 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
                 onChangeStart={handleSetGenerationStartTime}
                 onChangeEnd={handleSetGenerationEndTime}
               />
-              <TeachersFollowEndTimeToggle
-                checked={teachersFollowEndTime}
+              <TeachersFollowWindowToggle
+                checked={teachersFollowWindow}
                 isSaving={isSavingTeachersFollow}
-                onChange={handleToggleTeachersFollowEndTime}
+                onChange={handleToggleTeachersFollowWindow}
               />
               <EarlyStartEarlyEndControl
                 cutoffTime={earlyDayCutoffTime}
                 isAdjustingCutoff={isAdjustingEarlyDayCutoff}
-                onAdjustCutoff={handleAdjustEarlyDayCutoffTime}
+                onChangeCutoff={handleSetEarlyDayCutoffTime}
                 ceilingTime={generationEndTime}
                 startTime={generationStartTime}
               />

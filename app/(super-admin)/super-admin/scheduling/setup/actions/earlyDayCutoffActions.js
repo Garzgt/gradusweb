@@ -1,22 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { getEarlyDayCutoffTime, updateEarlyDayCutoffTime } from "../../../../../../lib/schedulingHours";
+import { updateEarlyDayCutoffTime } from "../../../../../../lib/schedulingHours";
 
-function toMins(t) {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-}
-function addMins(timeStr, mins) {
-  const total = toMins(timeStr) + mins;
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
-
-export async function adjustEarlyDayCutoffTime(deltaMinutes) {
-  const current = await getEarlyDayCutoffTime();
-  const requested = addMins(current, deltaMinutes);
-  const result = await updateEarlyDayCutoffTime(requested);
+// Absolute-value setter, not delta-based — the UI picks an exact value
+// directly from a dropdown now, rather than stepping toward one with
+// +30/-30 buttons (see EarlyStartEarlyEndControl.jsx). Same shape as
+// setGenerationStartTime/setGenerationEndTime in generationWindowActions.js.
+export async function setEarlyDayCutoffTime(newTime) {
+  const result = await updateEarlyDayCutoffTime(newTime);
   if (result.success) revalidatePath("/super-admin/scheduling/setup");
-  return { ...result, earlyDayCutoffTime: result.success ? result.earlyDayCutoffTime : current };
+  return result;
 }

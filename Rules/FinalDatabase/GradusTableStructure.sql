@@ -736,10 +736,11 @@ CREATE TABLE public.scheduling_day_settings (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   day_end_time time without time zone NOT NULL DEFAULT '17:30:00'::time without time zone CHECK (day_end_time >= '17:30:00'::time without time zone AND day_end_time <= '21:00:00'::time without time zone),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
-  generation_end_time time without time zone NOT NULL DEFAULT '17:30:00'::time without time zone CHECK (generation_end_time >= '17:30:00'::time without time zone AND generation_end_time <= '21:00:00'::time without time zone),
-  ignore_teacher_window_end boolean NOT NULL DEFAULT false,
+  generation_end_time time without time zone NOT NULL DEFAULT '17:30:00'::time without time zone CHECK (generation_end_time <= '20:30:00'::time without time zone),
+  ignore_teacher_window boolean NOT NULL DEFAULT false,
   early_day_cutoff_enabled boolean NOT NULL DEFAULT false,
-  early_day_cutoff_time time without time zone NOT NULL DEFAULT '15:00:00'::time without time zone CHECK (early_day_cutoff_time >= '10:00:00'::time without time zone AND early_day_cutoff_time <= '21:00:00'::time without time zone),
+  early_day_cutoff_time time without time zone NOT NULL DEFAULT '15:00:00'::time without time zone,
+  generation_start_time time without time zone NOT NULL DEFAULT '07:00:00'::time without time zone CHECK (generation_start_time >= '06:00:00'::time without time zone),
   CONSTRAINT scheduling_day_settings_pkey PRIMARY KEY (id)
 );
 CREATE TABLE public.schedule_pool_items (
@@ -785,4 +786,9 @@ CREATE TABLE public.section_subject_offerings (
   CONSTRAINT section_subject_offerings_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id),
   CONSTRAINT section_subject_offerings_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.teachers(id),
   CONSTRAINT section_subject_offerings_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(user_id)
+);
+CREATE TABLE public._backup_delivery_pattern_sem1_lecture_only (
+  subject_id uuid,
+  delivery_pattern USER-DEFINED,
+  backed_up_at timestamp with time zone
 );

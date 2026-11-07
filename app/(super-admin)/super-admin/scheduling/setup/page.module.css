@@ -542,25 +542,6 @@
   flex-wrap: wrap;
 }
 
-/* Early Start's right-hand cluster: cutoff stepper (only rendered while
-   enabled, so it adds no clutter when off) + the toggle, as one group —
-   keeps .teacherEndToggleRow's label-left/controls-right split intact
-   with exactly two direct children. */
-.teacherEndToggleRight {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  flex-wrap: wrap;
-}
-
-.cutoffInline {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-right: 18px;
-  border-right: 1px solid #dce4ef;
-}
-
 .genEndLabel { font-size: 0.84rem; color: #4b5568; }
 .genEndLabel strong { color: #1c3356; }
 
@@ -570,23 +551,6 @@
   color: #9aabbc;
   margin-top: 2px;
 }
-
-.genEndBtns { display: flex; gap: 6px; }
-
-.genEndBtn {
-  height: 32px;
-  padding: 0 13px;
-  border: 1.5px solid #dce4ef;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #4b5568;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color 80ms ease, background 80ms ease, color 80ms ease;
-}
-.genEndBtn:hover:not(:disabled) { border-color: #4a87d0; background: #eff6ff; color: #1c3356; }
-.genEndBtn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ── Generation Window (start/end dropdown range picker) ── */
 .genWindowSelects {

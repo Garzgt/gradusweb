@@ -3,8 +3,8 @@ import styles from "../page.module.css";
 
 // Mirrors lib/schedulingHours.js's own constants — duplicated here the
 // same way EarlyStartEarlyEndControl.jsx already duplicates
-// MIN_EARLY_DAY_CUTOFF_TIME, since this is a plain client component with
-// no DB access of its own.
+// EARLY_DAY_CUTOFF_MIN_OFFSET_MINUTES, since this is a plain client
+// component with no DB access of its own.
 const MIN_GENERATION_START_TIME = "06:00";
 const MAX_GENERATION_START_TIME = "08:30"; // fixed ceiling, chosen so 08:30 + the 10.5h gap (19:00) still fits under MAX_GENERATION_END_TIME
 const MAX_GENERATION_END_TIME   = "20:30";
