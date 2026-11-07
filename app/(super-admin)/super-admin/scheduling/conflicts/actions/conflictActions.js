@@ -23,12 +23,17 @@ export async function resolveAllByGroup(termId, severities) {
   return { ok: true };
 }
 
-// Early Start/Early End exceptions — approving just signs off on the
-// placement already live on the schedule; nothing about the entry changes.
-export async function approveEarlyCutoffException(entryId) {
+// Scheduling exceptions — a class the engine could only place by relaxing
+// Early In, Early Out or Break Override for one opted-in teacher.
+// Approving just signs off on the placement already live on the schedule;
+// nothing about the entry changes. The approved column depends on which
+// rule the entry broke, so the caller passes `reason` ("early_cutoff" |
+// "break_overlap") rather than this function guessing from the row.
+export async function approveSchedulingException(entryId, reason) {
+  const column = reason === "break_overlap" ? "break_overlap_approved" : "early_cutoff_approved";
   const { error } = await supabaseAdmin
     .from("schedule_entries")
-    .update({ early_cutoff_approved: true })
+    .update({ [column]: true })
     .eq("id", entryId);
 
   if (error) throw error;
@@ -37,8 +42,9 @@ export async function approveEarlyCutoffException(entryId) {
 
 // Rejecting removes the placement entirely — the class goes back to
 // unscheduled, same as if the engine had never placed it, so the admin can
-// place it by hand in Manage (or leave it unscheduled) instead.
-export async function rejectEarlyCutoffException(entryId) {
+// place it by hand in Manage (or leave it unscheduled) instead. Same action
+// regardless of which rule it broke, so no reason parameter needed here.
+export async function rejectSchedulingException(entryId) {
   const { error } = await supabaseAdmin
     .from("schedule_entries")
     .delete()

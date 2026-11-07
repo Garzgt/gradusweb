@@ -4,7 +4,7 @@ import Link from "next/link";
 import styles from "../page.module.css";
 import ConflictList from "./ConflictList";
 import EarlyCutoffExceptionList from "./EarlyCutoffExceptionList";
-import { resolveConflict, resolveAllByGroup, approveEarlyCutoffException, rejectEarlyCutoffException } from "../actions/conflictActions";
+import { resolveConflict, resolveAllByGroup, approveSchedulingException, rejectSchedulingException } from "../actions/conflictActions";
 
 const STEPS = [
   { label: "Setup",     num: 1, state: "done" },
@@ -54,15 +54,15 @@ export default function ConflictsPanel({
   activeTerm,
   conflicts: initialConflicts,
   resolvedCount: initialResolvedCount,
-  cutoffExceptions: initialCutoffExceptions = [],
+  schedulingExceptions: initialSchedulingExceptions = [],
 }) {
   const [conflicts,     setConflicts]     = useState(initialConflicts);
   const [resolvedCount, setResolvedCount] = useState(initialResolvedCount);
   const [resolvingIds,  setResolvingIds]  = useState(new Set());
   const [resolvingAll,  setResolvingAll]  = useState(null); // "hard" | "medium" | "soft" | null
   const [activeFilter,  setActiveFilter]  = useState(FILTER_ALL);
-  const [cutoffExceptions, setCutoffExceptions] = useState(initialCutoffExceptions);
-  const [cutoffBusyIds,    setCutoffBusyIds]    = useState(new Set());
+  const [schedulingExceptions, setSchedulingExceptions] = useState(initialSchedulingExceptions);
+  const [exceptionBusyIds,     setExceptionBusyIds]     = useState(new Set());
 
   const hard   = conflicts.filter((c) => c.severity <= 2);
   const medium = conflicts.filter((c) => c.severity === 3);
@@ -108,27 +108,27 @@ export default function ConflictsPanel({
       .catch(() => setResolvingAll(null));
   }
 
-  function handleApproveCutoff(entryId) {
-    setCutoffBusyIds((prev) => new Set([...prev, entryId]));
-    approveEarlyCutoffException(entryId)
+  function handleApproveException(entryId, reason) {
+    setExceptionBusyIds((prev) => new Set([...prev, entryId]));
+    approveSchedulingException(entryId, reason)
       .then(() => {
-        setCutoffExceptions((prev) => prev.filter((e) => e.id !== entryId));
-        setCutoffBusyIds((prev) => { const s = new Set(prev); s.delete(entryId); return s; });
+        setSchedulingExceptions((prev) => prev.filter((e) => e.id !== entryId));
+        setExceptionBusyIds((prev) => { const s = new Set(prev); s.delete(entryId); return s; });
       })
       .catch(() => {
-        setCutoffBusyIds((prev) => { const s = new Set(prev); s.delete(entryId); return s; });
+        setExceptionBusyIds((prev) => { const s = new Set(prev); s.delete(entryId); return s; });
       });
   }
 
-  function handleRejectCutoff(entryId) {
-    setCutoffBusyIds((prev) => new Set([...prev, entryId]));
-    rejectEarlyCutoffException(entryId)
+  function handleRejectException(entryId) {
+    setExceptionBusyIds((prev) => new Set([...prev, entryId]));
+    rejectSchedulingException(entryId)
       .then(() => {
-        setCutoffExceptions((prev) => prev.filter((e) => e.id !== entryId));
-        setCutoffBusyIds((prev) => { const s = new Set(prev); s.delete(entryId); return s; });
+        setSchedulingExceptions((prev) => prev.filter((e) => e.id !== entryId));
+        setExceptionBusyIds((prev) => { const s = new Set(prev); s.delete(entryId); return s; });
       })
       .catch(() => {
-        setCutoffBusyIds((prev) => { const s = new Set(prev); s.delete(entryId); return s; });
+        setExceptionBusyIds((prev) => { const s = new Set(prev); s.delete(entryId); return s; });
       });
   }
 
@@ -164,9 +164,9 @@ export default function ConflictsPanel({
                 {resolvedCount} resolved
               </span>
             )}
-            {cutoffExceptions.length > 0 && (
+            {schedulingExceptions.length > 0 && (
               <span className={`${styles.metaPill} ${styles.metaPillWarn}`}>
-                {cutoffExceptions.length} cutoff exception{cutoffExceptions.length !== 1 ? "s" : ""} to review
+                {schedulingExceptions.length} scheduling exception{schedulingExceptions.length !== 1 ? "s" : ""} to review
               </span>
             )}
           </div>
@@ -301,14 +301,15 @@ export default function ConflictsPanel({
         </>
       )}
 
-      {/* Early Start/Early End exceptions — separate from the conflict groups
-          above (and from their hard/medium/soft filter), since these aren't
-          real conflicts at all, just soft placements awaiting review. */}
+      {/* Early In, Early Out and Break Override exceptions — separate from
+          the conflict groups above (and from their hard/medium/soft filter),
+          since these aren't real conflicts at all, just soft placements
+          awaiting review. */}
       <EarlyCutoffExceptionList
-        exceptions={cutoffExceptions}
-        busyIds={cutoffBusyIds}
-        onApprove={handleApproveCutoff}
-        onReject={handleRejectCutoff}
+        exceptions={schedulingExceptions}
+        busyIds={exceptionBusyIds}
+        onApprove={handleApproveException}
+        onReject={handleRejectException}
       />
 
       {/* Footer */}

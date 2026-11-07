@@ -10,6 +10,8 @@ import {
   clearTeacherTermBreaks,
   updateTeacherEarlyDayCutoffEnabled,
   bulkUpdateTeachersEarlyDayCutoffEnabled,
+  updateTeacherBreakOverrideEnabled,
+  bulkUpdateTeachersBreakOverrideEnabled,
 } from "../services/availabilityService";
 
 const PATH = "/super-admin/teachers/availability";
@@ -58,6 +60,18 @@ export async function updateTeacherEarlyDayCutoffEnabledAction(teacherId, value)
 
 export async function bulkUpdateTeachersEarlyDayCutoffEnabledAction(teacherIds, value) {
   const result = await bulkUpdateTeachersEarlyDayCutoffEnabled(teacherIds, value);
+  if (result.success) revalidatePath(PATH);
+  return result;
+}
+
+export async function updateTeacherBreakOverrideEnabledAction(teacherId, value) {
+  const result = await updateTeacherBreakOverrideEnabled(teacherId, value);
+  if (result.success) revalidatePath(PATH);
+  return result;
+}
+
+export async function bulkUpdateTeachersBreakOverrideEnabledAction(teacherIds, value) {
+  const result = await bulkUpdateTeachersBreakOverrideEnabled(teacherIds, value);
   if (result.success) revalidatePath(PATH);
   return result;
 }

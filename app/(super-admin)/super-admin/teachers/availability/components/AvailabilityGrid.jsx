@@ -11,6 +11,8 @@ import {
   clearTeacherTermBreaksAction,
   updateTeacherEarlyDayCutoffEnabledAction,
   bulkUpdateTeachersEarlyDayCutoffEnabledAction,
+  updateTeacherBreakOverrideEnabledAction,
+  bulkUpdateTeachersBreakOverrideEnabledAction,
 } from "../actions/availabilityActions";
 import styles from "../page.module.css";
 
@@ -75,6 +77,9 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
   // use (flip immediately, revert on failure).
   const [earlyCutoffOverride, setEarlyCutoffOverride] = useState(null);
   const [earlyCutoffSaving, setEarlyCutoffSaving]     = useState(false);
+  // Same optimistic-override pattern for the separate Break Override flag.
+  const [breakOverrideOverride, setBreakOverrideOverride] = useState(null);
+  const [breakOverrideSaving, setBreakOverrideSaving]     = useState(false);
   // Overview-table multi-select for bulk Early Start/Early End — a chosen
   // few teachers at a time, deliberately no "select all" shortcut. Persists
   // across pages/filters so a selection built up across several searches
@@ -125,6 +130,9 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
   const earlyCutoffEnabled = earlyCutoffOverride?.teacherId === focusedTeacherId
     ? earlyCutoffOverride.value
     : Boolean(focusedTeacher?.early_day_cutoff_enabled);
+  const breakOverrideEnabled = breakOverrideOverride?.teacherId === focusedTeacherId
+    ? breakOverrideOverride.value
+    : Boolean(focusedTeacher?.break_override_enabled);
   const termLabel = activeTerm
     ? `${activeTerm.school_year} — ${activeTerm.is_summer ? "Summer Term" : `${activeTerm.semester === 1 ? "1st" : "2nd"} Semester`}`
     : "";
@@ -194,6 +202,7 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
     setOpenBreaksDay(null);
     setShowBulkBreak(false);
     setEarlyCutoffOverride(null);
+    setBreakOverrideOverride(null);
   }
 
   async function handleToggleEarlyCutoff(teacherId, nextValue) {
@@ -203,6 +212,17 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
     setEarlyCutoffSaving(false);
     if (!result.success) {
       setEarlyCutoffOverride({ teacherId, value: !nextValue });
+      setToast({ message: result.message || "Failed to update.", type: "error" });
+    }
+  }
+
+  async function handleToggleBreakOverride(teacherId, nextValue) {
+    setBreakOverrideOverride({ teacherId, value: nextValue });
+    setBreakOverrideSaving(true);
+    const result = await updateTeacherBreakOverrideEnabledAction(teacherId, nextValue);
+    setBreakOverrideSaving(false);
+    if (!result.success) {
+      setBreakOverrideOverride({ teacherId, value: !nextValue });
       setToast({ message: result.message || "Failed to update.", type: "error" });
     }
   }
@@ -236,7 +256,24 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
     setBulkSaving(false);
     if (result.success) {
       setToast({
-        message: `${value ? "Enabled" : "Disabled"} Early Start/Early End for ${result.count} teacher${result.count !== 1 ? "s" : ""}.`,
+        message: `${value ? "Enabled" : "Disabled"} Early In, Early Out for ${result.count} teacher${result.count !== 1 ? "s" : ""}.`,
+        type: "success",
+      });
+      setSelectedTeacherIds(new Set());
+    } else {
+      setToast({ message: result.message || "Failed to update selected teachers.", type: "error" });
+    }
+  }
+
+  async function handleBulkBreakOverride(value) {
+    const ids = [...selectedTeacherIds];
+    if (ids.length === 0) return;
+    setBulkSaving(true);
+    const result = await bulkUpdateTeachersBreakOverrideEnabledAction(ids, value);
+    setBulkSaving(false);
+    if (result.success) {
+      setToast({
+        message: `${value ? "Enabled" : "Disabled"} Break Override for ${result.count} teacher${result.count !== 1 ? "s" : ""}.`,
         type: "success",
       });
       setSelectedTeacherIds(new Set());
@@ -364,18 +401,36 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
             <div className={styles.bulkActionBar}>
               <span className={styles.bulkActionCount}>{selectedTeacherIds.size} selected</span>
               <div className={styles.bulkActionButtons}>
+                <span className={styles.bulkActionGroupLabel}>Early In, Early Out:</span>
                 <button
                   type="button"
                   className={styles.btnPrimary}
                   onClick={() => handleBulkEarlyCutoff(true)}
                   disabled={bulkSaving}
                 >
-                  Enable Early Start/Early End
+                  Enable
                 </button>
                 <button
                   type="button"
                   className={styles.btnSecondary}
                   onClick={() => handleBulkEarlyCutoff(false)}
+                  disabled={bulkSaving}
+                >
+                  Disable
+                </button>
+                <span className={styles.bulkActionGroupLabel}>Break Override:</span>
+                <button
+                  type="button"
+                  className={styles.btnPrimary}
+                  onClick={() => handleBulkBreakOverride(true)}
+                  disabled={bulkSaving}
+                >
+                  Enable
+                </button>
+                <button
+                  type="button"
+                  className={styles.btnSecondary}
+                  onClick={() => handleBulkBreakOverride(false)}
                   disabled={bulkSaving}
                 >
                   Disable
@@ -421,7 +476,8 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
                       <th key={d.value} className={styles.thCenter}>{d.short}</th>
                     ))}
                     <th className={styles.thCenter}>Coverage</th>
-                    <th className={styles.thCenter}>Early Cutoff</th>
+                    <th className={styles.thCenter}>Early In/Out</th>
+                    <th className={styles.thCenter}>Break Override</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -488,7 +544,14 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
                         </td>
                         <td className={styles.tdCenter}>
                           {teacher.early_day_cutoff_enabled ? (
-                            <span className={styles.earlyCutoffBadgeOn} title="Early Start/Early End is enabled for this teacher">On</span>
+                            <span className={styles.earlyCutoffBadgeOn} title="Early In, Early Out is enabled for this teacher">On</span>
+                          ) : (
+                            <span className={styles.earlyCutoffBadgeOff}>—</span>
+                          )}
+                        </td>
+                        <td className={styles.tdCenter}>
+                          {teacher.break_override_enabled ? (
+                            <span className={styles.earlyCutoffBadgeOn} title="Break Override is enabled for this teacher">On</span>
                           ) : (
                             <span className={styles.earlyCutoffBadgeOff}>—</span>
                           )}
@@ -569,7 +632,7 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
             )}
 
             <div className={styles.earlyCutoffToggleWrap} title="When on, a 7 AM class for this teacher blocks any other class that day at or after the campus-wide cutoff time (set on the Generation Setup page).">
-              <span className={styles.earlyCutoffToggleLabel}>Early Start, Early End</span>
+              <span className={styles.earlyCutoffToggleLabel}>Early In, Early Out</span>
               <label className={styles.toggleSwitch} htmlFor={`early-cutoff-${focusedTeacher.id}`}>
                 <input
                   id={`early-cutoff-${focusedTeacher.id}`}
@@ -578,6 +641,21 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
                   checked={earlyCutoffEnabled}
                   disabled={earlyCutoffSaving}
                   onChange={(e) => handleToggleEarlyCutoff(focusedTeacher.id, e.target.checked)}
+                />
+                <span className={styles.toggleTrack} />
+              </label>
+            </div>
+
+            <div className={styles.earlyCutoffToggleWrap} title="When on, this teacher's break can be crossed as a last resort if nothing else works. You will be asked to approve or reject the placement afterward.">
+              <span className={styles.earlyCutoffToggleLabel}>Break Override</span>
+              <label className={styles.toggleSwitch} htmlFor={`break-override-${focusedTeacher.id}`}>
+                <input
+                  id={`break-override-${focusedTeacher.id}`}
+                  type="checkbox"
+                  className={styles.toggleInput}
+                  checked={breakOverrideEnabled}
+                  disabled={breakOverrideSaving}
+                  onChange={(e) => handleToggleBreakOverride(focusedTeacher.id, e.target.checked)}
                 />
                 <span className={styles.toggleTrack} />
               </label>

@@ -13,7 +13,7 @@ export async function getProgramsSimple() {
 export async function getTeachersSimple() {
   const { data, error } = await supabaseAdmin
     .from("teachers")
-    .select("id, first_name, last_name, employee_no, department_tags, is_active, early_day_cutoff_enabled")
+    .select("id, first_name, last_name, employee_no, department_tags, is_active, early_day_cutoff_enabled, break_override_enabled")
     .order("last_name", { ascending: true });
   if (error) throw new Error(error.message);
   return data ?? [];
@@ -44,6 +44,33 @@ export async function bulkUpdateTeachersEarlyDayCutoffEnabled(teacherIds, value)
   const { error } = await supabaseAdmin
     .from("teachers")
     .update({ early_day_cutoff_enabled: Boolean(value) })
+    .in("id", teacherIds);
+  if (error) return { success: false, message: error.message };
+  return { success: true, count: teacherIds.length };
+}
+
+// Break Override — per-teacher opt-in (see lib/scheduling/loadBalancer.js's
+// checkTeacherEligibility and engine.js's runBreakOverlapFallbackRescue for
+// enforcement). Unlike Early In, Early Out there's no shared "time" setting
+// to go with it — this flag on its own is the entire configuration. Opting
+// in does not relax anything during normal generation; it only lets the
+// last-resort fallback cross THIS teacher's break if nothing else works,
+// and the placement is flagged for the admin to approve or reject.
+export async function updateTeacherBreakOverrideEnabled(teacherId, value) {
+  if (!teacherId) return { success: false, message: "Teacher is required." };
+  const { error } = await supabaseAdmin
+    .from("teachers")
+    .update({ break_override_enabled: Boolean(value) })
+    .eq("id", teacherId);
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}
+
+export async function bulkUpdateTeachersBreakOverrideEnabled(teacherIds, value) {
+  if (!teacherIds?.length) return { success: false, message: "No teachers selected." };
+  const { error } = await supabaseAdmin
+    .from("teachers")
+    .update({ break_override_enabled: Boolean(value) })
     .in("id", teacherIds);
   if (error) return { success: false, message: error.message };
   return { success: true, count: teacherIds.length };

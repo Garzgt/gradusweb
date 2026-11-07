@@ -12,20 +12,33 @@ function formatTime(t) {
   return `${display}:${m} ${ampm}`;
 }
 
-export default function EarlyCutoffExceptionCard({ entry, isBusy, onApprove, onReject }) {
+const REASON_LABEL = {
+  early_cutoff: "Early In/Out Exception",
+  break_overlap: "Break Exception",
+};
+
+function reasonSentence(reason, teacherName) {
+  if (reason === "break_overlap") {
+    return `This class could only be placed by crossing ${teacherName}'s break. Already live on the schedule — approve to keep it, or reject to send it back to unscheduled.`;
+  }
+  return `This class could only be placed by breaking ${teacherName}'s Early In, Early Out cutoff. Already live on the schedule — approve to keep it, or reject to send it back to unscheduled.`;
+}
+
+export default function EarlyCutoffExceptionCard({ entry, reason, isBusy, onApprove, onReject }) {
+  const teacherName = entry.teachers?.last_name ?? "this teacher";
   return (
     <div className={styles.conflictCard}>
       <div className={styles.conflictCardTop}>
         <div className={styles.conflictCardMeta}>
           <span className={`${styles.severityBadge} ${styles.severityBadgeMedium}`}>
-            Cutoff Exception
+            {REASON_LABEL[reason] ?? "Scheduling Exception"}
           </span>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <button
             type="button"
             className={styles.resolveBtn}
-            onClick={() => onApprove(entry.id)}
+            onClick={() => onApprove(entry.id, reason)}
             disabled={isBusy}
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -49,7 +62,7 @@ export default function EarlyCutoffExceptionCard({ entry, isBusy, onApprove, onR
       </div>
 
       <p className={styles.conflictCardDesc}>
-        This class could only be placed by breaking {entry.teachers?.last_name ?? "this teacher"}&apos;s Early Start/Early End cutoff. Already live on the schedule — approve to keep it, or reject to send it back to unscheduled.
+        {reasonSentence(reason, teacherName)}
       </p>
 
       <div className={styles.conflictCardEntry}>

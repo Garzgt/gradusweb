@@ -505,7 +505,7 @@
 .btnDanger:hover { background: #fee2e2; }
 .btnDanger:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* ── Bulk action bar (multi-select Early Start/Early End) ── */
+/* ── Bulk action bar (multi-select Early In/Out + Break Override) ── */
 .bulkActionBar {
   display: flex;
   align-items: center;
@@ -527,9 +527,18 @@
 
 .bulkActionButtons {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
+
+.bulkActionGroupLabel {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #5b7a94;
+  margin-left: 4px;
+}
+.bulkActionGroupLabel:first-child { margin-left: 0; }
 
 .thCheckbox, .tdCheckbox {
   width: 32px;
