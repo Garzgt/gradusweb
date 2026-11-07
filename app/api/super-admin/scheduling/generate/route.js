@@ -3,13 +3,14 @@ import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { runScheduleGeneration } from "../../../../../lib/scheduling/engine";
 import { getGenerationDayEndTime, getIgnoreTeacherWindowEnd, getEarlyDayCutoffTime } from "../../../../../lib/schedulingHours";
 
-// Confirmed against the real deployed project: the actual ceiling here is
-// 100s, not the 300s Fluid-Compute figure Vercel's general docs describe —
-// so this is set to the real observed limit, not the documentation's
-// theoretical one. Normal generation runs 18-51s in practice (see
-// PROJECT_NOTES.md), so this still leaves real margin for anything short of
-// a genuinely pathological run.
-export const maxDuration = 100;
+// Fluid Compute is confirmed enabled on this project (Vercel dashboard,
+// 2026-11-06) — 300s is the real platform ceiling on Hobby with it on, and
+// it's not raisable further without upgrading plans, so this matches that
+// ceiling exactly rather than leaving unused margin on the table. Normal
+// generation runs 18-80s in practice (see PROJECT_NOTES.md), so this is
+// pure headroom for a genuinely pathological run, not something routine
+// runs should ever get close to.
+export const maxDuration = 300;
 
 
 export async function GET() {
