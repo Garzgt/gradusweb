@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
-import { getDayEndTime, getGenerationDayStartTime } from "../../../../../../lib/schedulingHours.js";
+import { getTermScheduleDisplayBounds } from "../../../../../../lib/schedulingHours.js";
 
 export async function getVenueScheduleReportData() {
   const { data: activeTerm, error: termError } = await supabaseAdmin
@@ -13,7 +13,7 @@ export async function getVenueScheduleReportData() {
 
   const termId = activeTerm?.id ?? null;
 
-  const [venuesRes, entryCountRes, dayEndTime, dayStartTime] = await Promise.all([
+  const [venuesRes, entryCountRes, displayBounds] = await Promise.all([
     supabaseAdmin
       .from("venues")
       .select("id, name, venue_type, venue_subtype, is_active")
@@ -27,15 +27,18 @@ export async function getVenueScheduleReportData() {
           .eq("term_id", termId)
       : Promise.resolve({ count: 0, error: null }),
 
-    getDayEndTime(),
-    getGenerationDayStartTime(),
+    // The real window to display — reconstructed from the whole term's
+    // actual schedule_entries, not the live Generation Start/End Time
+    // config and not any one venue's own narrower range. See
+    // getTermScheduleDisplayBounds's own comment.
+    termId ? getTermScheduleDisplayBounds(termId) : Promise.resolve({ dayStartTime: "07:00", dayEndTime: "17:30" }),
   ]);
 
   return {
     activeTerm:   activeTerm ?? null,
     venues:       venuesRes.data ?? [],
     totalEntries: entryCountRes.count ?? 0,
-    dayEndTime,
-    dayStartTime,
+    dayEndTime:   displayBounds.dayEndTime,
+    dayStartTime: displayBounds.dayStartTime,
   };
 }

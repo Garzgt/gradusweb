@@ -12,11 +12,6 @@ const DAYS = [
   { label: "Saturday",  col: 7, value: 6 },
 ];
 
-function toMins(timeStr) {
-  const [h, m] = timeStr.split(":").map(Number);
-  return h * 60 + m;
-}
-
 // Read-only weekly grid for one teacher's or one room's full-term schedule
 // (every section, not just whatever section Manage currently has open).
 // `mode` picks which secondary label a block shows — the identity already
@@ -24,7 +19,12 @@ function toMins(timeStr) {
 // repeating on every block, so the other side shows instead: venue name in
 // "teacher" mode, teacher short name in "room" mode. Section code always
 // shows, since a cross-section view is the whole point of this table.
-export default function ViewScheduleTable({ entries, dayEndTime, dayStartTime = "07:00", mode }) {
+// dayStartTime/dayEndTime here are already the DISPLAY bounds — the
+// caller (ManagePanel.jsx) passes getTermScheduleDisplayBounds' result,
+// reconstructed from the whole term's actual schedule_entries, not the
+// live Generation Start/End Time config and not just this teacher/room's
+// own entries. No further derivation needed in this component.
+export default function ViewScheduleTable({ entries, dayEndTime = "17:30", dayStartTime = "07:00", mode }) {
   const TIME_SLOTS = buildTimeSlots(dayEndTime, dayStartTime);
 
   return (
@@ -64,8 +64,10 @@ export default function ViewScheduleTable({ entries, dayEndTime, dayStartTime = 
 
         {entries.map((entry) => {
           const rowStart = timeToGridRow(entry.start_time, dayEndTime, dayStartTime);
-          const durMins  = entry.duration_minutes ?? (toMins(entry.end_time) - toMins(entry.start_time));
-          const rowSpan  = Math.max(1, Math.round(durMins / 30));
+          // Derived from the clamped end row, not raw duration — see the
+          // matching comment in DraggableScheduleTable.jsx.
+          const rowEndExclusive = timeToGridRow(entry.end_time, dayEndTime, dayStartTime);
+          const rowSpan  = Math.max(1, rowEndExclusive - rowStart);
           const colNum   = entry.day_of_week + 1;
           const color    = colorForSubject(entry.subjects);
           const hasConflict  = entry.conflict_flag;

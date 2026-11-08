@@ -6,7 +6,7 @@ import {
 } from "../../../../../../lib/scheduling/restrictions.js";
 import { checkTeacherEligibility } from "../../../../../../lib/scheduling/loadBalancer.js";
 import { findFreeSlots } from "../../../../../../lib/scheduling/timeSlotUtils.js";
-import { getDayEndTime, updateDayEndTime, getGenerationDayStartTime } from "../../../../../../lib/schedulingHours.js";
+import { getDayEndTime, updateDayEndTime, getGenerationDayStartTime, getTermScheduleDisplayBounds } from "../../../../../../lib/schedulingHours.js";
 import { getRowCount, rowToTime, GRID_ROW_START } from "../../../../../../lib/timeGrid.js";
 
 function toMins(t) {
@@ -41,26 +41,35 @@ function excludeIdsFromQuery(query, excludeIds) {
   return query;
 }
 
-function addMins(timeStr, mins) {
-  const total = toMins(timeStr) + mins;
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
-
 // Admin-configurable day end time (Manage-only — never touches the
 // generator's own generation_end_time/generation_start_time window in
 // lib/scheduling, though both are normally kept in sync via
-// updateGenerationDayEndTime's own floor-raise). Used by the
-// "+30 min"/"-30 min" toolbar control; returns the resulting value so the
-// client can update its own state, matching how every other mutation in
-// this file works (no revalidatePath anywhere here — the client re-fetches
-// or updates its own state after a successful call).
-export async function adjustDayEndTime(deltaMinutes) {
-  const current = await getDayEndTime();
-  const newEndTime = addMins(current, deltaMinutes);
+// updateGenerationDayEndTime's own floor-raise). Absolute-value, not
+// delta-based — the UI picks an exact value directly from a dropdown
+// (see DraggableScheduleTable.jsx), same shape as Setup's
+// setGenerationStartTime/setGenerationEndTime. Returns the resulting value
+// so the client can update its own state, matching how every other
+// mutation in this file works (no revalidatePath anywhere here — the
+// client re-fetches or updates its own state after a successful call).
+//
+// Also re-fetches getTermScheduleDisplayBounds (now that it floors its own
+// end on day_end_time — see that function's own comment) so the GRID's
+// rendered height can update immediately too, without a full page reload.
+// Recomputing client-side instead (e.g. max(old displayDayEndTime,
+// newEndTime)) would be wrong on a LOWER: displayDayEndTime may already sit
+// above newEndTime purely because of the OLD day_end_time floor, not real
+// data, and a plain max() can only ever grow, never shrink back down to
+// what the real data + new floor actually calls for.
+export async function setDayEndTime(newEndTime, termId) {
   const result = await updateDayEndTime(newEndTime);
-  return { ...result, dayEndTime: result.success ? newEndTime : current };
+  if (!result.success) return result;
+  const displayBounds = termId ? await getTermScheduleDisplayBounds(termId) : null;
+  return {
+    ...result,
+    dayEndTime: newEndTime,
+    displayDayStartTime: displayBounds?.dayStartTime,
+    displayDayEndTime: displayBounds?.dayEndTime,
+  };
 }
 
 export async function getEntriesForSection(sectionId, termId) {

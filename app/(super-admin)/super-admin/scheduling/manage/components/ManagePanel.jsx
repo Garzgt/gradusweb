@@ -21,7 +21,7 @@ import {
   batchSaveEntryMoves,
   getEntryAvailabilityMap,
   getAvailableVenues,
-  adjustDayEndTime,
+  setDayEndTime,
   getPoolItemsForTerm,
   savePoolItems,
 } from "../actions/manageActions";
@@ -131,6 +131,18 @@ export default function ManagePanel({
   totalConflicts,
   dayEndTime: initialDayEndTime,
   dayStartTime = "07:00",
+  // Day end time's own real floor (updateDayEndTime can never shrink it
+  // below this) — see the "Day ends at" dropdown's own comment for why
+  // this is fetched instead of a fixed constant.
+  generationEndTime = "17:30",
+  // The real window to DISPLAY — reconstructed from the whole term's
+  // actual schedule_entries (see getTermScheduleDisplayBounds), not the
+  // live dayStartTime/dayEndTime policy above. Those two stay exactly
+  // what they were — the current config, used only for drag/drop/resize
+  // legality — this pair is new and separate, used only for the grid's
+  // shape and for positioning already-placed entries.
+  displayDayStartTime: initialDisplayDayStartTime = "07:00",
+  displayDayEndTime: initialDisplayDayEndTime = "17:30",
 }) {
   // Filter state
   const [filterProgram,     setFilterProgram]     = useState("");
@@ -138,11 +150,17 @@ export default function ManagePanel({
   const [selectedSectionId, setSelectedSectionId] = useState("");
 
   // Admin-configurable grid end time (Manage-only — lib/schedulingHours.js).
-  // Lives in local state, not just the server-fetched prop, so the "+30
-  // min"/"-30 min" toolbar control can update it immediately without a
-  // full page reload.
-  const [dayEndTime, setDayEndTime]   = useState(initialDayEndTime);
+  // Lives in local state, not just the server-fetched prop, so the
+  // dropdown control can update it immediately without a full page reload.
+  const [dayEndTime, setDayEndTimeState] = useState(initialDayEndTime);
   const [isAdjustingDayEnd, setIsAdjustingDayEnd] = useState(false);
+  // The grid's actually-rendered window — same local-state treatment as
+  // dayEndTime above, and for the same reason: setDayEndTime's server
+  // action now returns the freshly-recomputed display bounds alongside the
+  // raw value, so the grid can grow/shrink immediately instead of only
+  // updating after a full page reload re-fetches getManagePageData.
+  const [displayDayStartTime, setDisplayDayStartTimeState] = useState(initialDisplayDayStartTime);
+  const [displayDayEndTime, setDisplayDayEndTimeState] = useState(initialDisplayDayEndTime);
 
   // Data state
   const [entries,       setEntries]       = useState([]);
@@ -381,15 +399,23 @@ export default function ManagePanel({
   const visiblePooledSubjects = [...manuallyPooledSubjects, ...generationGapItems];
 
   // ── Grid end time (Manage-only — never affects auto-generation) ────────────
-  async function handleAdjustDayEndTime(deltaMinutes) {
+  async function handleSetDayEndTime(newEndTime) {
+    const previous = dayEndTime;
+    setDayEndTimeState(newEndTime); // optimistic
     setIsAdjustingDayEnd(true);
-    const result = await adjustDayEndTime(deltaMinutes);
+    const result = await setDayEndTime(newEndTime, activeTerm?.id);
     setIsAdjustingDayEnd(false);
-    if (result.success) {
-      setDayEndTime(result.dayEndTime);
-    } else if (result.message) {
-      showPoolToast(result.message);
+    if (!result.success) {
+      setDayEndTimeState(previous);
+      if (result.message) showPoolToast(result.message);
+      return;
     }
+    // Not optimistic (unlike dayEndTime above) — the action returns the
+    // freshly-recomputed bounds, so this is already the real server answer,
+    // not a guess. Undefined only if activeTerm.id was missing; fall back
+    // to the existing value rather than clobbering a known-good one.
+    if (result.displayDayEndTime !== undefined) setDisplayDayEndTimeState(result.displayDayEndTime);
+    if (result.displayDayStartTime !== undefined) setDisplayDayStartTimeState(result.displayDayStartTime);
   }
 
   // ── Section change ──────────────────────────────────────────────────────────
@@ -1862,9 +1888,12 @@ export default function ManagePanel({
                   onOpenTeacherPicker={handleOpenTeacherPicker}
                   onUnclaimGapSubject={handleUnclaimGapSubject}
                   dayEndTime={dayEndTime}
-                  dayStartTime={dayStartTime}
+                  generationEndTime={generationEndTime}
+                  generationStartTime={dayStartTime}
+                  displayDayStartTime={displayDayStartTime}
+                  displayDayEndTime={displayDayEndTime}
                   isAdjustingDayEnd={isAdjustingDayEnd}
-                  onAdjustDayEndTime={handleAdjustDayEndTime}
+                  onSetDayEndTime={handleSetDayEndTime}
                 />
               </div>
             </>
@@ -1910,8 +1939,8 @@ export default function ManagePanel({
       <ViewScheduleModal
         state={scheduleModal}
         termId={activeTerm?.id}
-        dayEndTime={dayEndTime}
-        dayStartTime={dayStartTime}
+        dayEndTime={displayDayEndTime}
+        dayStartTime={displayDayStartTime}
         onClose={() => setScheduleModal(null)}
       />
 

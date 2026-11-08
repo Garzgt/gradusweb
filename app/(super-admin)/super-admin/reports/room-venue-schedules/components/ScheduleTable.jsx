@@ -12,11 +12,8 @@ const DAYS = [
   { label: "Saturday",  col: 7, value: 6 },
 ];
 
-function toMins(timeStr) {
-  const [h, m] = timeStr.split(":").map(Number);
-  return h * 60 + m;
-}
-
+// dayStartTime/dayEndTime here are already the DISPLAY bounds — see the
+// matching comment in the teacher-schedules report's ScheduleTable.jsx.
 export default function ScheduleTable({ entries, dayEndTime = "17:30", dayStartTime = "07:00" }) {
   const TIME_SLOTS = buildTimeSlots(dayEndTime, dayStartTime);
 
@@ -57,8 +54,10 @@ export default function ScheduleTable({ entries, dayEndTime = "17:30", dayStartT
 
         {entries.map((entry) => {
           const rowStart = timeToGridRow(entry.start_time, dayEndTime, dayStartTime);
-          const durMins  = entry.duration_minutes ?? (toMins(entry.end_time) - toMins(entry.start_time));
-          const rowSpan  = Math.max(1, Math.round(durMins / 30));
+          // Derived from the clamped end row, not raw duration — see the
+          // matching comment in Manage's DraggableScheduleTable.jsx.
+          const rowEndExclusive = timeToGridRow(entry.end_time, dayEndTime, dayStartTime);
+          const rowSpan  = Math.max(1, rowEndExclusive - rowStart);
           const colNum   = entry.day_of_week + 1;
           return (
             <ScheduleBlock

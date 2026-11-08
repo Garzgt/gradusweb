@@ -35,6 +35,14 @@ export const POOL_ELIGIBLE_SUBJECT_TYPES = new Set(["lecture_only", "lecture_lab
 const GRID_ROW_PX = 25;
 const GRID_COL_PX = 114;
 
+// Mirrors lib/schedulingHours.js's MAX_DAY_END_TIME/MIN_GENERATION_GAP_MINUTES
+// — duplicated here the same way Setup's GenerationWindowControl.jsx
+// duplicates its own constants, since this is a plain client component with
+// no DB access of its own. The floor for the "Day ends at" dropdown isn't a
+// bare constant — see dayEndFloor's own comment below, where it's computed.
+const MAX_DAY_END_TIME = "20:30";
+const MIN_GENERATION_GAP_MINUTES = 630; // 10h30m
+
 const DAYS = [
   { label: "Monday",    col: 2, value: 1 },
   { label: "Tuesday",   col: 3, value: 2 },
@@ -59,6 +67,16 @@ function addMinsToTime(timeStr, mins) {
 
 function timesOverlap(s1, e1, s2, e2) {
   return toMins(s1) < toMins(e2) && toMins(s2) < toMins(e1);
+}
+
+// Every half-hour mark in [minTime, maxTime], inclusive — same helper
+// Setup's GenerationWindowControl.jsx already uses for its own dropdowns.
+function marksBetween(minTime, maxTime) {
+  const marks = [];
+  for (let m = toMins(minTime); m <= toMins(maxTime); m += 30) {
+    marks.push(addMinsToTime(minTime, m - toMins(minTime)));
+  }
+  return marks;
 }
 
 function fmt12(t) {
@@ -189,10 +207,32 @@ export default function DraggableScheduleTable({
   onOpenTeacherPicker, // (item, rect) => void — open the teacher picker for a from-scratch gap card
   onUnclaimGapSubject, // (poolItemId) => void — undo a still-unplaced claim
   onViewTeacherSchedule, // (item) => void — open the read-only teacher schedule modal for a pooled item
-  dayEndTime,        // "HH:MM" — admin-configurable grid end time (lib/schedulingHours.js)
-  dayStartTime = "07:00", // "HH:MM" — admin-configurable grid start time (generation_start_time, read-only here — no Manage-side stepper for it)
-  isAdjustingDayEnd, // boolean — true while a +/-30min request is in flight
-  onAdjustDayEndTime, // (deltaMinutes) => void
+  dayEndTime,        // "HH:MM" — LIVE policy end time (lib/schedulingHours.js). Every drag/drop/resize overflow
+                     // check in this component uses this raw value, unchanged, since a brand-new placement
+                     // should respect the CURRENT config. There's no symmetric start-side policy check — only
+                     // an end/overflow guard has ever existed here — so no raw dayStartTime prop is needed.
+  // Display-only bounds — the real window to render the grid in and to
+  // position EXISTING entries within (see getTermScheduleDisplayBounds's
+  // own comment: reconstructed from the whole term's actual data, not the
+  // live config and not this section's own narrower range). Named
+  // "effective" to match every existing internal usage below.
+  displayDayStartTime: effectiveDayStartTime = "07:00",
+  displayDayEndTime: effectiveDayEndTime = "17:30",
+  // updateDayEndTime (lib/schedulingHours.js) can never shrink dayEndTime
+  // below this — the DB enforces day_end_time >= generation_end_time
+  // regardless of what the dropdown offers. Only used as a safety clamp on
+  // dayEndFloor below (see its own comment) now that the dropdown's real
+  // floor tracks the displayed grid's start time instead.
+  generationEndTime = "17:30",
+  // Live generation_start_time — informational only, NOT used in any grid
+  // math or in dayEndFloor (effectiveDayStartTime is what both of those
+  // use). Setup can change this without regenerating, so it can disagree
+  // with what the grid is actually showing (reconstructed from the last
+  // real run) — the one thing this prop exists for is to surface that
+  // disagreement in the "Day ends at" hint below.
+  generationStartTime = "07:00",
+  isAdjustingDayEnd, // boolean — true while a dropdown-pick request is in flight
+  onSetDayEndTime, // (newEndTime) => void
 }) {
   // ── State ─────────────────────────────────────────────────────────────────
   const [activeId,        setActiveId]        = useState(null);  // dnd-kit drag id
@@ -207,8 +247,23 @@ export default function DraggableScheduleTable({
   // ManualSubjectPool.jsx).
   const [activeDragPart,  setActiveDragPart]  = useState(null);
 
-  const TIME_SLOTS   = useMemo(() => buildTimeSlots(dayEndTime, dayStartTime), [dayEndTime, dayStartTime]);
-  const lastRow       = GRID_ROW_START + getRowCount(dayEndTime, dayStartTime) - 1;
+  const TIME_SLOTS   = useMemo(() => buildTimeSlots(effectiveDayEndTime, effectiveDayStartTime), [effectiveDayEndTime, effectiveDayStartTime]);
+  const lastRow       = GRID_ROW_START + getRowCount(effectiveDayEndTime, effectiveDayStartTime) - 1;
+
+  // "Day ends at" dropdown floor — tracks the TIME TABLE'S own start time
+  // (effectiveDayStartTime, the real start shown in the grid above) rather
+  // than Setup's live generationEndTime alone: start 6:00 AM -> floor 4:30
+  // PM, start 7:00 AM -> floor 5:30 PM (always start + 10h30m), matching
+  // what's actually on screen instead of whatever Setup currently says.
+  // Still clamped up to generationEndTime so a value this dropdown offers
+  // can never violate the DB's own day_end_time >= generation_end_time
+  // constraint — only matters when Setup's live window has drifted higher
+  // than what's displayed (the same drift dayEndDriftNotice warns about
+  // below); in the common case the two agree and this is a no-op.
+  const displayBasedDayEndFloor = addMinsToTime(effectiveDayStartTime, MIN_GENERATION_GAP_MINUTES);
+  const dayEndFloor = toMins(displayBasedDayEndFloor) > toMins(generationEndTime)
+    ? displayBasedDayEndFloor
+    : generationEndTime;
   // Two 30px header rows + one 25px row per data row, +2px border, plus the
   // day-end-time control stacked below the grid (its own ~46px — 8+8
   // padding, 1+1 border, 28px button row — plus .tableColumn's 10px gap)
@@ -413,7 +468,11 @@ export default function DraggableScheduleTable({
 
     const durMins  = activeEntry.duration_minutes ?? 30;
     const rowSpan  = Math.max(1, Math.round(durMins / 30));
-    const newStart = rowToTime(overRow, dayStartTime);
+    // effectiveDayStartTime, not the raw prop — overRow is a row index into
+    // the actually-rendered (possibly widened) grid, so converting it back
+    // to a real time has to use the same bounds the grid itself was built
+    // with, or the computed time would be wrong whenever they differ.
+    const newStart = rowToTime(overRow, effectiveDayStartTime);
     const newEnd   = addMinsToTime(newStart, durMins);
 
     // Used to bail out here entirely when the block wouldn't fit before day
@@ -436,7 +495,7 @@ export default function DraggableScheduleTable({
       map.set(`cell-${overDay}-${r}`, state);
     }
     return map;
-  }, [activeEntry, effectiveOverId, entries, dayStartTime]);
+  }, [activeEntry, effectiveOverId, entries, effectiveDayStartTime]);
 
   // ── Rows the Time column (left ruler) should glow while dragging ─────────
   // Same row-span math as dropZoneMap above, but keyed by row only (not day)
@@ -458,7 +517,7 @@ export default function DraggableScheduleTable({
       // current position so the admin sees where it already sits instead
       // of a blank ruler. A freshly-armed pool part has no current
       // position yet (never placed), so it stays blank until hovered.
-      overRow = timeToGridRow(activeEntry.start_time, dayEndTime, dayStartTime);
+      overRow = timeToGridRow(activeEntry.start_time, effectiveDayEndTime, effectiveDayStartTime);
     } else {
       return set;
     }
@@ -468,7 +527,7 @@ export default function DraggableScheduleTable({
 
     for (let r = overRow; r < overRow + rowSpan; r++) set.add(r);
     return set;
-  }, [activeEntry, effectiveOverId, dayEndTime, dayStartTime]);
+  }, [activeEntry, effectiveOverId, effectiveDayEndTime, effectiveDayStartTime]);
 
   // ── Tooltip data ──────────────────────────────────────────────────────────
   const tooltipInfo = useMemo(() => {
@@ -478,7 +537,7 @@ export default function DraggableScheduleTable({
     const overDay = Number(parts[1]);
     const overRow = Number(parts[2]);
     const durMins  = activeEntry.duration_minutes ?? 30;
-    const start    = rowToTime(overRow, dayStartTime);
+    const start    = rowToTime(overRow, effectiveDayStartTime);
     const end      = addMinsToTime(start, durMins);
     // Used to bail out to null here when the block wouldn't fit before day
     // end, which meant the "overflow" branch a few lines below — already
@@ -533,7 +592,7 @@ export default function DraggableScheduleTable({
     const sub = currentVenueFree && venueName ? venueName : (venueName ? "Auto-assign room" : null);
     return { state: "available",  icon: "✓", iconClass: styles.dragTooltipIconAvail,   bgClass: styles.dragTooltipAvailable,
              main: timeRange,     sub };
-  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime, dayStartTime, isDragAvailabilityLoading]);
+  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime, effectiveDayStartTime, isDragAvailabilityLoading]);
 
   // ── Hover ghost info ──────────────────────────────────────────────────────
   // The ghost renders ON TOP of cells (z-index 3), so its own color must
@@ -547,7 +606,7 @@ export default function DraggableScheduleTable({
     const overRow  = Number(parts[2]);
     const durMins  = activeEntry.duration_minutes ?? 30;
     const rowSpan  = Math.max(1, Math.round(durMins / 30));
-    const newStart = rowToTime(overRow, dayStartTime);
+    const newStart = rowToTime(overRow, effectiveDayStartTime);
     const newEnd   = addMinsToTime(newStart, durMins);
     if (toMins(newEnd) > toMins(dayEndTime)) return null;
     // Same "don't default to available while still loading" fix as tooltipInfo.
@@ -578,7 +637,7 @@ export default function DraggableScheduleTable({
                   : "rgba(0,0,0,0.30)",
       borderStyle:  (isTeacherRoomOk || isRoomUnavail || isHardBlock || isRoomSwitch) ? "solid" : "dashed",
     };
-  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime, dayStartTime, isDragAvailabilityLoading]);
+  }, [activeEntry, effectiveOverId, availabilityMap, dayEndTime, effectiveDayStartTime, isDragAvailabilityLoading]);
 
   // ── Click-to-move handlers ────────────────────────────────────────────────
   function startClickMove(entry) {
@@ -604,7 +663,7 @@ export default function DraggableScheduleTable({
     if (parts.length < 3) return;
     const newDay       = Number(parts[1]);
     const newRow       = Number(parts[2]);
-    const newStartTime = rowToTime(newRow, dayStartTime);
+    const newStartTime = rowToTime(newRow, effectiveDayStartTime);
     const durMins      = clickMoveEntry.duration_minutes ?? 30;
     const newEndTime   = addMinsToTime(newStartTime, durMins);
 
@@ -694,7 +753,7 @@ export default function DraggableScheduleTable({
     if (parts.length < 3) return;
     const newDay       = Number(parts[1]);
     const newRow       = Number(parts[2]);
-    const newStartTime = rowToTime(newRow, dayStartTime);
+    const newStartTime = rowToTime(newRow, effectiveDayStartTime);
     const durMins      = activeEntry.duration_minutes ?? 30;
     const newEndTime   = addMinsToTime(newStartTime, durMins);
 
@@ -868,10 +927,13 @@ export default function DraggableScheduleTable({
 
           {/* ── Draggable schedule blocks ── */}
           {entries.map((entry) => {
-            const rowStart        = timeToGridRow(entry.start_time, dayEndTime, dayStartTime);
-            const durMins         = entry.duration_minutes
-              ?? (toMins(entry.end_time) - toMins(entry.start_time));
-            const rowSpan         = Math.max(1, Math.round(durMins / 30));
+            // effectiveDayStartTime/effectiveDayEndTime (not the raw props)
+            // so an entry outside the CURRENT config's window still gets a
+            // real, non-clamped position instead of clipping into whatever
+            // comes next in that day's column.
+            const rowStart        = timeToGridRow(entry.start_time, effectiveDayEndTime, effectiveDayStartTime);
+            const rowEndExclusive = timeToGridRow(entry.end_time, effectiveDayEndTime, effectiveDayStartTime);
+            const rowSpan         = Math.max(1, rowEndExclusive - rowStart);
             const colNum          = entry.day_of_week + 1;
             const isLocked        = entry.schedule_status === "published";
             const isDragging      = entry.id === activeId;
@@ -907,27 +969,32 @@ export default function DraggableScheduleTable({
       <div className={styles.dayEndControl}>
         <span className={styles.dayEndControlLabel}>
           Day ends at <strong>{fmt12(dayEndTime)}</strong>
+          {/* Only shown when Setup's live generation window has drifted from
+              what's actually on screen (reconstructed from the last real
+              Generate run) — e.g. Setup was changed but not regenerated
+              yet. Explains why this dropdown's floor can look inconsistent
+              with the start time visible in the grid above. */}
+          {(generationStartTime !== effectiveDayStartTime || generationEndTime !== effectiveDayEndTime) && (
+            <span
+              className={styles.dayEndDriftNotice}
+              title={`Setup is currently configured for ${fmt12(generationStartTime)}–${fmt12(generationEndTime)}, different from the ${fmt12(effectiveDayStartTime)}–${fmt12(effectiveDayEndTime)} schedule shown above (last Generate run). Regenerate to apply the new window.`}
+              aria-label={`Note: Setup is currently configured for ${fmt12(generationStartTime)} to ${fmt12(generationEndTime)}, different from the ${fmt12(effectiveDayStartTime)} to ${fmt12(effectiveDayEndTime)} schedule shown above from the last Generate run. Regenerate to apply the new window.`}
+            >
+              ⓘ
+            </span>
+          )}
         </span>
-        <div className={styles.dayEndControlBtns}>
-          <button
-            type="button"
-            className={styles.dayEndBtn}
-            onClick={() => onAdjustDayEndTime?.(-30)}
-            disabled={isAdjustingDayEnd || dayEndTime <= "17:30"}
-            title="Shrink the grid by 30 minutes"
-          >
-            − 30 min
-          </button>
-          <button
-            type="button"
-            className={styles.dayEndBtn}
-            onClick={() => onAdjustDayEndTime?.(30)}
-            disabled={isAdjustingDayEnd || dayEndTime >= "21:00"}
-            title="Extend the grid by 30 minutes"
-          >
-            + 30 min
-          </button>
-        </div>
+        <select
+          className={styles.dayEndSelect}
+          value={dayEndTime}
+          disabled={isAdjustingDayEnd}
+          onChange={(e) => onSetDayEndTime?.(e.target.value)}
+          aria-label="Day end time"
+        >
+          {marksBetween(dayEndFloor, MAX_DAY_END_TIME).map((t) => (
+            <option key={t} value={t}>{fmt12(t)}</option>
+          ))}
+        </select>
       </div>
       </div>
 

@@ -3,7 +3,7 @@ import { getTeacherScheduleDataByIds } from "../../../../../lib/reports/schedule
 import { getSignatories } from "../../../../../lib/reports/signatoriesService";
 import { buildTeacherScheduleWorkbook } from "../../../../../lib/reports/excelBuilder";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
-import { getDayEndTime, getGenerationDayStartTime } from "../../../../../lib/schedulingHours.js";
+import { getTermScheduleDisplayBounds } from "../../../../../lib/schedulingHours.js";
 
 export async function GET(request) {
   try {
@@ -22,12 +22,16 @@ export async function GET(request) {
       .single();
     if (tErr) throw tErr;
 
-    const [teachers, dayEndTime, dayStartTime, signatories] = await Promise.all([
+    const [teachers, displayBounds, signatories] = await Promise.all([
       getTeacherScheduleDataByIds(teacherIds, termId),
-      getDayEndTime(),
-      getGenerationDayStartTime(),
+      // The real window to display — reconstructed from the whole term's
+      // actual schedule_entries, not the live Generation Start/End Time
+      // config and not just these teachers' own narrower range. See
+      // getTermScheduleDisplayBounds's own comment.
+      getTermScheduleDisplayBounds(termId),
       getSignatories().catch(() => []),
     ]);
+    const { dayStartTime, dayEndTime } = displayBounds;
     if (teachers.length === 0) {
       return NextResponse.json({ error: "None of the selected teachers could be found." }, { status: 404 });
     }

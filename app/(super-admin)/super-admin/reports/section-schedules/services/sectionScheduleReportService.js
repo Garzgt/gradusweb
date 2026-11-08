@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
-import { getDayEndTime, getGenerationDayStartTime } from "../../../../../../lib/schedulingHours.js";
+import { getTermScheduleDisplayBounds } from "../../../../../../lib/schedulingHours.js";
 
 export async function getSectionScheduleReportData() {
   const { data: activeTerm, error: termError } = await supabaseAdmin
@@ -13,7 +13,7 @@ export async function getSectionScheduleReportData() {
 
   const termId = activeTerm?.id ?? null;
 
-  const [programsRes, sectionsRes, entryCountRes, dayEndTime, dayStartTime] = await Promise.all([
+  const [programsRes, sectionsRes, entryCountRes, displayBounds] = await Promise.all([
     supabaseAdmin
       .from("programs")
       .select("id, code, name")
@@ -35,8 +35,11 @@ export async function getSectionScheduleReportData() {
           .eq("term_id", termId)
       : Promise.resolve({ count: 0, error: null }),
 
-    getDayEndTime(),
-    getGenerationDayStartTime(),
+    // The real window to display — reconstructed from the whole term's
+    // actual schedule_entries, not the live Generation Start/End Time
+    // config and not any one section's own narrower range. See
+    // getTermScheduleDisplayBounds's own comment.
+    termId ? getTermScheduleDisplayBounds(termId) : Promise.resolve({ dayStartTime: "07:00", dayEndTime: "17:30" }),
   ]);
 
   return {
@@ -44,7 +47,7 @@ export async function getSectionScheduleReportData() {
     programs:     programsRes.data ?? [],
     sections:     sectionsRes.data ?? [],
     totalEntries: entryCountRes.count ?? 0,
-    dayEndTime,
-    dayStartTime,
+    dayEndTime:   displayBounds.dayEndTime,
+    dayStartTime: displayBounds.dayStartTime,
   };
 }

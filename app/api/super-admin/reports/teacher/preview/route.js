@@ -3,7 +3,7 @@ import { getTeacherScheduleDataByIds } from "../../../../../../lib/reports/sched
 import { getSignatories } from "../../../../../../lib/reports/signatoriesService";
 import { buildPreviewHtml } from "../../../../../../lib/reports/htmlBuilder";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
-import { getDayEndTime, getGenerationDayStartTime } from "../../../../../../lib/schedulingHours.js";
+import { getTermScheduleDisplayBounds } from "../../../../../../lib/schedulingHours.js";
 
 export async function GET(request) {
   try {
@@ -21,12 +21,14 @@ export async function GET(request) {
       .eq("id", termId)
       .single();
 
-    const [teachers, dayEndTime, dayStartTime, signatories] = await Promise.all([
+    const [teachers, displayBounds, signatories] = await Promise.all([
       getTeacherScheduleDataByIds(teacherIds, termId),
-      getDayEndTime(),
-      getGenerationDayStartTime(),
+      // The real window to display — see getTermScheduleDisplayBounds's
+      // own comment.
+      getTermScheduleDisplayBounds(termId),
       getSignatories().catch(() => []),
     ]);
+    const { dayStartTime, dayEndTime } = displayBounds;
     const html = buildPreviewHtml({ type: "teacher", entities: teachers, term, dayEndTime, dayStartTime, signatories });
 
     return new NextResponse(html, {

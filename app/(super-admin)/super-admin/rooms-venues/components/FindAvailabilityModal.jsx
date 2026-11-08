@@ -22,7 +22,7 @@ const DAYS = [
   { value: 6, label: "Sat" },
 ];
 
-// 07:00 is SCHEDULE_START's default (lib/scheduling/timeSlotUtils.js). 21:00
+// 07:00 is SCHEDULE_START's default (lib/scheduling/timeSlotUtils.js). 20:30
 // is MAX_DAY_END_TIME (lib/schedulingHours.js) — the hard app-wide ceiling
 // on Manage's own display window, which every real booking is bounded by
 // regardless of generation's own (possibly smaller) ceiling. Together these
@@ -34,7 +34,7 @@ const DAYS = [
 // 07:00, a booking between the new start and 07:00 won't show up in this
 // modal's results.
 const FLOOR_MINS = 7 * 60;
-const CEIL_MINS  = 21 * 60;
+const CEIL_MINS  = 20.5 * 60;
 
 function buildHalfHourMarks() {
   const marks = [];

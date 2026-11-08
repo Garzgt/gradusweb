@@ -3,7 +3,7 @@ import { getSectionScheduleDataByIds } from "../../../../../lib/reports/schedule
 import { getSignatories } from "../../../../../lib/reports/signatoriesService";
 import { buildSectionScheduleWorkbook } from "../../../../../lib/reports/excelBuilder";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
-import { getDayEndTime, getGenerationDayStartTime } from "../../../../../lib/schedulingHours.js";
+import { getTermScheduleDisplayBounds } from "../../../../../lib/schedulingHours.js";
 
 export async function GET(request) {
   try {
@@ -22,12 +22,14 @@ export async function GET(request) {
       .single();
     if (tErr) throw tErr;
 
-    const [sections, dayEndTime, dayStartTime, signatories] = await Promise.all([
+    const [sections, displayBounds, signatories] = await Promise.all([
       getSectionScheduleDataByIds(sectionIds, termId),
-      getDayEndTime(),
-      getGenerationDayStartTime(),
+      // The real window to display — see getTermScheduleDisplayBounds's
+      // own comment.
+      getTermScheduleDisplayBounds(termId),
       getSignatories().catch(() => []),
     ]);
+    const { dayStartTime, dayEndTime } = displayBounds;
     if (sections.length === 0) {
       return NextResponse.json({ error: "None of the selected sections could be found for this term." }, { status: 404 });
     }

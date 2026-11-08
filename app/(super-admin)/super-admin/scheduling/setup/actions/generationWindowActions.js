@@ -16,7 +16,7 @@ export async function setGenerationStartTime(newStartTime) {
   return result;
 }
 
-// Mirrors Manage's own adjustDayEndTime shape (manageActions.js). A
+// Mirrors Manage's own setDayEndTime shape (manageActions.js). A
 // successful raise here also pulls Manage's own end time up to match (see
 // updateGenerationDayEndTime's own comment), and may pull the Early In,
 // Early Out cutoff time down to match too — both are returned on success
