@@ -535,6 +535,7 @@
 }
 .dayEndSelect:hover:not(:disabled) { border-color: #4a87d0; }
 .dayEndSelect:disabled { opacity: 0.45; cursor: not-allowed; }
+.tableControlsRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 /* ── Timetable card ── */
 .tableCard { background: #fff; border: 1px solid #e4eaf2; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); overflow: hidden; }
@@ -609,6 +610,36 @@
   padding: 0 5px;
 }
 .timeLabelHour { border-bottom: 1px solid #4f4f4f; }
+/* Hourly display mode: suppresses the mid-hour seam (between e.g.
+   7:00-7:30 and 7:30-8:00) so the pair reads as one continuous hour box.
+   Matches .timeLabel's own background exactly, so the line disappears
+   rather than just fades — the real hour-to-hour boundary (7:30-8:00 to
+   8:00-8:30) stays visible via .timeLabelHour, promoted onto the OTHER
+   row of the pair; see DraggableScheduleTable.jsx's canMerge logic. */
+.timeLabelHourSuppressed { border-bottom: 1px solid #efefef; }
+/* Hourly mode's merged "H:00 -H:00" text — a separate overlay spanning
+   both real rows of the pair (grid-row: "N / span 2"), so the label sits
+   vertically centered across the FULL merged box instead of inside just
+   the top row's own 25px half. Transparent background and no border on
+   purpose: the two underlying .timeLabel cells still own all the actual
+   border/background rendering (suppressed seam + promoted hour divider),
+   this only adds centered text on top. pointer-events: none so it can
+   never intercept a hover/click meant for what's underneath. */
+.timeLabelMerged {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 5px;
+  pointer-events: none;
+  /* The pair's SECOND row comes later in the page's structure and paints
+     its own solid background on top of anything it overlaps with by
+     default — without this, that second row cuts across the middle of
+     this centered label, covering its bottom half. z-index works on grid
+     items even without position set, so this alone is enough to make the
+     label paint above both of the pair's own cells. */
+  z-index: 2;
+}
 .timeLabelText { font-size: 0.7rem; font-weight: 600; color: #1c1c1c; white-space: nowrap; }
 
 /* Glows for the exact rows a dragged subject would occupy — lets the admin
@@ -630,6 +661,8 @@
   background: #e9e9e9;
 }
 .bgCellHour { border-bottom: 1px solid #4f4f4f; }
+/* Mirror of .timeLabelHourSuppressed, matching .bgCell's own background. */
+.bgCellHourSuppressed { border-bottom: 1px solid #e9e9e9; }
 
 /* ── Schedule blocks ── */
 .block {

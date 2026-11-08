@@ -13,7 +13,7 @@ import {
 import styles from "../page.module.css";
 import ScheduleBlock, { colorForSubject, formatTeacherShortName } from "./ScheduleBlock";
 import ManualSubjectPool from "./ManualSubjectPool";
-import { buildTimeSlots, rowToTime, timeToGridRow, getRowCount, GRID_ROW_START } from "../../../../../../lib/timeGrid.js";
+import { buildTimeSlots, rowToTime, timeToGridRow, getRowCount, GRID_ROW_START, buildHourLabel } from "../../../../../../lib/timeGrid.js";
 
 export const UNSCHEDULE_POOL_ID = "unschedule-pool";
 
@@ -233,6 +233,9 @@ export default function DraggableScheduleTable({
   generationStartTime = "07:00",
   isAdjustingDayEnd, // boolean — true while a dropdown-pick request is in flight
   onSetDayEndTime, // (newEndTime) => void
+  gridHourlyView, // boolean — "By hour" ruler display is active (purely visual, see lib/timeGrid.js's buildHourLabel)
+  isAdjustingGridView, // boolean — true while a grid-view toggle request is in flight
+  onSetGridHourlyView, // (value) => void
 }) {
   // ── State ─────────────────────────────────────────────────────────────────
   const [activeId,        setActiveId]        = useState(null);  // dnd-kit drag id
@@ -835,14 +838,57 @@ export default function DraggableScheduleTable({
           })}
 
           {/* ── Rows 3–23: Time labels + droppable background cells ── */}
-          {TIME_SLOTS.map((slot) => (
+          {TIME_SLOTS.map((slot) => {
+            // "By hour" display toggle — purely visual, computed once per
+            // slot, never read by anything below that computes activeClass/
+            // dz/bg/cellId (the color guide), so it cannot affect those.
+            // See lib/timeGrid.js's buildHourLabel and this file's own
+            // header comment on MIN_GENERATION_GAP_MINUTES-adjacent
+            // constants for the full "border-bottom falls on the NEXT
+            // boundary, not this row's own start" geometry explanation —
+            // merging a pair into one hour box means suppressing the
+            // isHour row's own border (canMerge) and promoting the OTHER
+            // row's border to the strong style instead.
+            const canMerge = slot.isHour && slot.row < lastRow;
+
+            const timeLabelHourClass = !gridHourlyView
+              ? (slot.isHour ? styles.timeLabelHour : "")
+              : (canMerge ? styles.timeLabelHourSuppressed : styles.timeLabelHour);
+
+            const bgCellHourClass = !gridHourlyView
+              ? (slot.isHour ? styles.bgCellHour : "")
+              : (canMerge ? styles.bgCellHourSuppressed : styles.bgCellHour);
+
+            // The merged "H:00 -H:00" label is rendered separately below,
+            // spanning both of the pair's real rows, so it can sit
+            // vertically centered across the FULL merged box instead of
+            // being centered inside just this row's own 25px half (which
+            // would read as sitting near the top of the box). This row's
+            // own .timeLabel stays blank but still present — it still owns
+            // the suppressed/promoted border and (if hovered mid-drag) the
+            // .timeLabelActive highlight for this exact 30-min row.
+            const labelText = !gridHourlyView
+              ? slot.label
+              : canMerge
+                ? ""
+                : (slot.isHour || slot.row === GRID_ROW_START ? slot.label : "");
+
+            return (
             <div key={`row-${slot.row}`} style={{ display: "contents" }}>
               <div
-                className={`${styles.timeLabel} ${slot.isHour ? styles.timeLabelHour : ""} ${hoveredTimeRows.has(slot.row) ? styles.timeLabelActive : ""}`}
+                className={`${styles.timeLabel} ${timeLabelHourClass} ${hoveredTimeRows.has(slot.row) ? styles.timeLabelActive : ""}`}
                 style={{ gridRow: slot.row, gridColumn: 1 }}
               >
-                <span className={styles.timeLabelText}>{slot.label}</span>
+                <span className={styles.timeLabelText}>{labelText}</span>
               </div>
+              {gridHourlyView && canMerge && (
+                <div
+                  className={styles.timeLabelMerged}
+                  style={{ gridRow: `${slot.row} / span 2`, gridColumn: 1 }}
+                >
+                  <span className={styles.timeLabelText}>{buildHourLabel(slot.row, effectiveDayStartTime)}</span>
+                </div>
+              )}
               {DAYS.map((day) => {
                 const cellId  = `cell-${day.value}-${slot.row}`;
 
@@ -897,7 +943,7 @@ export default function DraggableScheduleTable({
                   <DropCell
                     key={cellId}
                     id={cellId}
-                    baseClass={`${styles.bgCell} ${slot.isHour ? styles.bgCellHour : ""}`}
+                    baseClass={`${styles.bgCell} ${bgCellHourClass}`}
                     extraClass={activeClass}
                     style={{ gridRow: slot.row, gridColumn: day.col }}
                     clickMoveActive={isClickMoveActive}
@@ -908,7 +954,8 @@ export default function DraggableScheduleTable({
                 );
               })}
             </div>
-          ))}
+            );
+          })}
 
           {/* ── Hover ghost preview at target position ── */}
           {hoverGhost && (
@@ -966,6 +1013,7 @@ export default function DraggableScheduleTable({
       {/* Same width as the grid above it — both are plain block children of
           .tableColumn, which owns the flex sizing .tableWrap alone used to
           have (see page.module.css). */}
+      <div className={styles.tableControlsRow}>
       <div className={styles.dayEndControl}>
         <span className={styles.dayEndControlLabel}>
           Day ends at <strong>{fmt12(dayEndTime)}</strong>
@@ -995,6 +1043,21 @@ export default function DraggableScheduleTable({
             <option key={t} value={t}>{fmt12(t)}</option>
           ))}
         </select>
+      </div>
+
+      <div className={styles.dayEndControl}>
+        <span className={styles.dayEndControlLabel}>Grid view</span>
+        <select
+          className={styles.dayEndSelect}
+          value={gridHourlyView ? "hour" : "half"}
+          disabled={isAdjustingGridView}
+          onChange={(e) => onSetGridHourlyView?.(e.target.value === "hour")}
+          aria-label="Grid time display"
+        >
+          <option value="half">By 30 min</option>
+          <option value="hour">By hour</option>
+        </select>
+      </div>
       </div>
       </div>
 

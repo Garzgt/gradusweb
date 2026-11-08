@@ -6,7 +6,7 @@ import {
 } from "../../../../../../lib/scheduling/restrictions.js";
 import { checkTeacherEligibility } from "../../../../../../lib/scheduling/loadBalancer.js";
 import { findFreeSlots } from "../../../../../../lib/scheduling/timeSlotUtils.js";
-import { getDayEndTime, updateDayEndTime, getGenerationDayStartTime, getTermScheduleDisplayBounds } from "../../../../../../lib/schedulingHours.js";
+import { getDayEndTime, updateDayEndTime, getGenerationDayStartTime, getTermScheduleDisplayBounds, updateGridHourlyView } from "../../../../../../lib/schedulingHours.js";
 import { getRowCount, rowToTime, GRID_ROW_START } from "../../../../../../lib/timeGrid.js";
 
 function toMins(t) {
@@ -70,6 +70,14 @@ export async function setDayEndTime(newEndTime, termId) {
     displayDayStartTime: displayBounds?.dayStartTime,
     displayDayEndTime: displayBounds?.dayEndTime,
   };
+}
+
+// Manage grid display toggle — global, no termId/recompute needed (unlike
+// setDayEndTime, nothing else derives from this value). No revalidatePath,
+// same as every other mutation in this file — the client updates its own
+// state after a successful call.
+export async function setGridHourlyView(value) {
+  return updateGridHourlyView(value);
 }
 
 export async function getEntriesForSection(sectionId, termId) {

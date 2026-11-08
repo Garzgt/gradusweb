@@ -10,7 +10,7 @@ import { getEntriesForVenue } from "../../../reports/room-venue-schedules/action
 // full report under Reports and Export. Reuses the exact same per-entity
 // fetchers those report pages already use (getEntriesForTeacher/
 // getEntriesForVenue) — no new query, no new server action.
-export default function ViewScheduleModal({ state, termId, dayEndTime, dayStartTime, onClose }) {
+export default function ViewScheduleModal({ state, termId, dayEndTime, dayStartTime, gridHourlyView, onClose }) {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState(null);
@@ -61,7 +61,7 @@ export default function ViewScheduleModal({ state, termId, dayEndTime, dayStartT
           )}
           {error && <p style={{ color: "#dc2626" }}>{error}</p>}
           {!loading && !error && (
-            <ViewScheduleTable entries={entries} dayEndTime={dayEndTime} dayStartTime={dayStartTime} mode={state.mode} />
+            <ViewScheduleTable entries={entries} dayEndTime={dayEndTime} dayStartTime={dayStartTime} mode={state.mode} gridHourlyView={gridHourlyView} />
           )}
         </div>
       </div>

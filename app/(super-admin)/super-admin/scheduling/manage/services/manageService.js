@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
-import { getDayEndTime, getGenerationDayStartTime, getGenerationDayEndTime, getTermScheduleDisplayBounds } from "../../../../../../lib/schedulingHours.js";
+import { getDayEndTime, getGenerationDayStartTime, getGenerationDayEndTime, getTermScheduleDisplayBounds, getGridHourlyView } from "../../../../../../lib/schedulingHours.js";
 
 export const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
@@ -15,7 +15,7 @@ export async function getManagePageData() {
 
   const termId = activeTerm?.id ?? null;
 
-  const [programsRes, sectionsRes, entryCountRes, conflictCountRes, dayEndTime, dayStartTime, generationEndTime, displayBounds] = await Promise.all([
+  const [programsRes, sectionsRes, entryCountRes, conflictCountRes, dayEndTime, dayStartTime, generationEndTime, displayBounds, gridHourlyView] = await Promise.all([
     supabaseAdmin
       .from("programs")
       .select("id, code, name")
@@ -53,6 +53,7 @@ export async function getManagePageData() {
     // server will actually accept, instead of offering one it would reject.
     getGenerationDayEndTime(),
     termId ? getTermScheduleDisplayBounds(termId) : Promise.resolve({ dayStartTime: "07:00", dayEndTime: "17:30" }),
+    getGridHourlyView(),
   ]);
 
   return {
@@ -72,5 +73,8 @@ export async function getManagePageData() {
     // two are separate and both needed.
     displayDayStartTime: displayBounds.dayStartTime,
     displayDayEndTime:   displayBounds.dayEndTime,
+    // Manage-only grid display toggle (lib/timeGrid.js's buildHourLabel) —
+    // purely visual, never affects row math/positioning/drag-drop.
+    gridHourlyView,
   };
 }

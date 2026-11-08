@@ -1,7 +1,7 @@
 "use client";
 import styles from "../page.module.css";
 import { colorForSubject, formatTeacherShortName } from "./ScheduleBlock";
-import { buildTimeSlots, timeToGridRow } from "../../../../../../lib/timeGrid.js";
+import { buildTimeSlots, timeToGridRow, GRID_ROW_START, buildHourLabel } from "../../../../../../lib/timeGrid.js";
 
 const DAYS = [
   { label: "Monday",    col: 2, value: 1 },
@@ -24,8 +24,11 @@ const DAYS = [
 // reconstructed from the whole term's actual schedule_entries, not the
 // live Generation Start/End Time config and not just this teacher/room's
 // own entries. No further derivation needed in this component.
-export default function ViewScheduleTable({ entries, dayEndTime = "17:30", dayStartTime = "07:00", mode }) {
+export default function ViewScheduleTable({ entries, dayEndTime = "17:30", dayStartTime = "07:00", mode, gridHourlyView = false }) {
   const TIME_SLOTS = buildTimeSlots(dayEndTime, dayStartTime);
+  // Last real row index — used by canMerge below to detect the trailing-
+  // orphan case (an isHour row with no next row to merge into).
+  const lastRow = GRID_ROW_START + TIME_SLOTS.length - 1;
 
   return (
     <div className={styles.tableWrap}>
@@ -44,23 +47,59 @@ export default function ViewScheduleTable({ entries, dayEndTime = "17:30", daySt
           </div>
         ))}
 
-        {TIME_SLOTS.map((slot) => (
-          <div key={`row-${slot.row}`} style={{ display: "contents" }}>
-            <div
-              className={`${styles.timeLabel} ${slot.isHour ? styles.timeLabelHour : ""}`}
-              style={{ gridRow: slot.row, gridColumn: 1 }}
-            >
-              <span className={styles.timeLabelText}>{slot.label}</span>
-            </div>
-            {DAYS.map((day) => (
+        {TIME_SLOTS.map((slot) => {
+          // See DraggableScheduleTable.jsx's matching logic for the full
+          // "non-obvious geometry trap" explanation: isHour's border-bottom
+          // falls at the HALF-hour mark, not the true hour mark, so merging
+          // a pair into one hour box means suppressing the isHour row's own
+          // border (canMerge) and promoting the OTHER row's to the strong
+          // style instead.
+          const canMerge = slot.isHour && slot.row < lastRow;
+
+          const timeLabelHourClass = !gridHourlyView
+            ? (slot.isHour ? styles.timeLabelHour : "")
+            : (canMerge ? styles.timeLabelHourSuppressed : styles.timeLabelHour);
+
+          const bgCellHourClass = !gridHourlyView
+            ? (slot.isHour ? styles.bgCellHour : "")
+            : (canMerge ? styles.bgCellHourSuppressed : styles.bgCellHour);
+
+          // The merged label is rendered separately below, spanning both
+          // real rows, so it centers across the full merged box instead of
+          // just this row's own 25px half — see DraggableScheduleTable.jsx's
+          // matching comment.
+          const labelText = !gridHourlyView
+            ? slot.label
+            : canMerge
+              ? ""
+              : (slot.isHour || slot.row === GRID_ROW_START ? slot.label : "");
+
+          return (
+            <div key={`row-${slot.row}`} style={{ display: "contents" }}>
               <div
-                key={`bg-${slot.row}-${day.value}`}
-                className={`${styles.bgCell} ${slot.isHour ? styles.bgCellHour : ""}`}
-                style={{ gridRow: slot.row, gridColumn: day.col }}
-              />
-            ))}
-          </div>
-        ))}
+                className={`${styles.timeLabel} ${timeLabelHourClass}`}
+                style={{ gridRow: slot.row, gridColumn: 1 }}
+              >
+                <span className={styles.timeLabelText}>{labelText}</span>
+              </div>
+              {gridHourlyView && canMerge && (
+                <div
+                  className={styles.timeLabelMerged}
+                  style={{ gridRow: `${slot.row} / span 2`, gridColumn: 1 }}
+                >
+                  <span className={styles.timeLabelText}>{buildHourLabel(slot.row, dayStartTime)}</span>
+                </div>
+              )}
+              {DAYS.map((day) => (
+                <div
+                  key={`bg-${slot.row}-${day.value}`}
+                  className={`${styles.bgCell} ${bgCellHourClass}`}
+                  style={{ gridRow: slot.row, gridColumn: day.col }}
+                />
+              ))}
+            </div>
+          );
+        })}
 
         {entries.map((entry) => {
           const rowStart = timeToGridRow(entry.start_time, dayEndTime, dayStartTime);

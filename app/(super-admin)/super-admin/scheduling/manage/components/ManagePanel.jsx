@@ -22,6 +22,7 @@ import {
   getEntryAvailabilityMap,
   getAvailableVenues,
   setDayEndTime,
+  setGridHourlyView,
   getPoolItemsForTerm,
   savePoolItems,
 } from "../actions/manageActions";
@@ -143,6 +144,9 @@ export default function ManagePanel({
   // shape and for positioning already-placed entries.
   displayDayStartTime: initialDisplayDayStartTime = "07:00",
   displayDayEndTime: initialDisplayDayEndTime = "17:30",
+  // Manage grid display toggle — purely visual (see
+  // lib/timeGrid.js's buildHourLabel), never affects row math/positioning.
+  gridHourlyView: initialGridHourlyView = false,
 }) {
   // Filter state
   const [filterProgram,     setFilterProgram]     = useState("");
@@ -161,6 +165,10 @@ export default function ManagePanel({
   // updating after a full page reload re-fetches getManagePageData.
   const [displayDayStartTime, setDisplayDayStartTimeState] = useState(initialDisplayDayStartTime);
   const [displayDayEndTime, setDisplayDayEndTimeState] = useState(initialDisplayDayEndTime);
+  // Grid display toggle (By 30 min / By hour) — same local-state treatment
+  // so the ruler updates immediately without a page reload.
+  const [gridHourlyView, setGridHourlyViewState] = useState(initialGridHourlyView);
+  const [isAdjustingGridView, setIsAdjustingGridView] = useState(false);
 
   // Data state
   const [entries,       setEntries]       = useState([]);
@@ -416,6 +424,19 @@ export default function ManagePanel({
     // to the existing value rather than clobbering a known-good one.
     if (result.displayDayEndTime !== undefined) setDisplayDayEndTimeState(result.displayDayEndTime);
     if (result.displayDayStartTime !== undefined) setDisplayDayStartTimeState(result.displayDayStartTime);
+  }
+
+  // ── Grid display toggle (Manage-only, purely visual) ────────────────────────
+  async function handleSetGridHourlyView(value) {
+    const previous = gridHourlyView;
+    setGridHourlyViewState(value); // optimistic
+    setIsAdjustingGridView(true);
+    const result = await setGridHourlyView(value);
+    setIsAdjustingGridView(false);
+    if (!result.success) {
+      setGridHourlyViewState(previous);
+      if (result.message) showPoolToast(result.message);
+    }
   }
 
   // ── Section change ──────────────────────────────────────────────────────────
@@ -1894,6 +1915,9 @@ export default function ManagePanel({
                   displayDayEndTime={displayDayEndTime}
                   isAdjustingDayEnd={isAdjustingDayEnd}
                   onSetDayEndTime={handleSetDayEndTime}
+                  gridHourlyView={gridHourlyView}
+                  isAdjustingGridView={isAdjustingGridView}
+                  onSetGridHourlyView={handleSetGridHourlyView}
                 />
               </div>
             </>
@@ -1941,6 +1965,7 @@ export default function ManagePanel({
         termId={activeTerm?.id}
         dayEndTime={displayDayEndTime}
         dayStartTime={displayDayStartTime}
+        gridHourlyView={gridHourlyView}
         onClose={() => setScheduleModal(null)}
       />
 
