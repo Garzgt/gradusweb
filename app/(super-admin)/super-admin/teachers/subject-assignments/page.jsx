@@ -7,6 +7,7 @@ import {
   getCurriculumVersions,
   getSectionsForCoverage,
   getVenuesForRoomPicker,
+  getOtherTasks,
 } from "./services/assignmentService";
 import AssignmentList from "./components/AssignmentList";
 import styles from "./page.module.css";
@@ -14,13 +15,14 @@ import styles from "./page.module.css";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const [terms, teachers, assignments, subjects, programs, versions] = await Promise.all([
+  const [terms, teachers, assignments, subjects, programs, versions, otherTasks] = await Promise.all([
     getTerms(),
     getTeachersSimple(),
     getAllAssignments(),
     getSubjects(),
     getPrograms(),
     getCurriculumVersions(),
+    getOtherTasks(),
   ]);
 
   // Sections are fetched per-term (coverage is only meaningful for one term
@@ -44,6 +46,7 @@ export default async function Page() {
         initialSections={sections}
         initialSectionsTermId={activeTerm?.id ?? null}
         venues={venues}
+        otherTasks={otherTasks}
       />
     </main>
   );

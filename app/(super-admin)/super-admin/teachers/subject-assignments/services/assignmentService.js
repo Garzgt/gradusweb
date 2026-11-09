@@ -161,6 +161,51 @@ export async function deleteAssignment(id) {
   return { success: true };
 }
 
+// "Other tasks" — non-subject weekly load (committee work, research load,
+// guidance counseling, etc.) that still counts toward a teacher's Teaching
+// Hours / Week cap but has no subject, department, units, sections, or room
+// of its own. Loaded all-up-front and filtered client-side the same way
+// assignments already are (see getAllAssignments/termAssignments in
+// AssignmentList.jsx), so switching terms there doesn't need a refetch.
+export async function getOtherTasks() {
+  const { data, error } = await supabaseAdmin
+    .from("teacher_other_tasks")
+    .select("id, teacher_id, term_id, task_name, hours_per_week")
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function createOtherTask({ teacher_id, term_id, task_name, hours_per_week }) {
+  if (!teacher_id || !term_id) {
+    return { success: false, message: "Teacher and term are required." };
+  }
+  const name = (task_name ?? "").trim();
+  if (!name) {
+    return { success: false, message: "Task name is required." };
+  }
+  const hrs = Number(hours_per_week);
+  if (!Number.isFinite(hrs) || hrs <= 0 || hrs > 80) {
+    return { success: false, message: "Hours per week must be between 0 and 80." };
+  }
+
+  const { error } = await supabaseAdmin
+    .from("teacher_other_tasks")
+    .insert({ teacher_id, term_id, task_name: name, hours_per_week: hrs });
+
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}
+
+export async function deleteOtherTask(id) {
+  const { error } = await supabaseAdmin
+    .from("teacher_other_tasks")
+    .delete()
+    .eq("id", id);
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}
+
 // Optional per-assignment preferences — both nullable, both default to "no
 // preference" (today's behavior). max_sections is a soft cap the engine
 // prefers but can exceed rather than leave a subject unscheduled;

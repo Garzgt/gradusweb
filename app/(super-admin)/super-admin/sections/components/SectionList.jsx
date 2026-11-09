@@ -51,6 +51,16 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
 
   const activeTerm = terms.find((t) => t.is_active);
 
+  // Scoped to the active term only (Summer included, via activeTerm.is_summer
+  // same as termPill below) — deliberately NOT the search/program/year/status
+  // filters further down, so these two header stats stay a stable "how many
+  // sections exist for the current term" reference regardless of whatever
+  // the admin currently has typed or picked in the filter row.
+  const activeTermSections = useMemo(
+    () => activeTerm ? sections.filter((s) => s.term_id === activeTerm.id) : sections,
+    [sections, activeTerm]
+  );
+
   const filteredSections = useMemo(() => {
     const q = search.trim().toLowerCase();
     return sections.filter((s) => {
@@ -72,7 +82,7 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
   const showFrom          = totalCount === 0 ? 0 : fromIdx + 1;
   const showTo            = Math.min(safePage * pageSize, totalCount);
 
-  const activeSectionCount = sections.filter((s) => s.is_active).length;
+  const activeSectionCount = activeTermSections.filter((s) => s.is_active).length;
   const termPill = activeTerm
     ? `Active: ${activeTerm.school_year} ${activeTerm.is_summer ? "Summer Term" : (SEMESTER_LABEL[activeTerm.semester] ?? "")}`
     : "No active term";
@@ -138,7 +148,7 @@ export default function SectionList({ sections, programs, terms, curriculumVersi
             Manage class sections per term and program. Monitor blocked class days.
           </p>
           <div className={styles.metaRow}>
-            <span className={styles.metaPill}>{sections.length} total</span>
+            <span className={styles.metaPill}>{activeTermSections.length} total</span>
             <span className={styles.metaPill}>{activeSectionCount} active</span>
             <span className={styles.metaPill}>{termPill}</span>
           </div>

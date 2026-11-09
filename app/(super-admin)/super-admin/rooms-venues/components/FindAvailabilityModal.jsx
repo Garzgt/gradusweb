@@ -22,18 +22,17 @@ const DAYS = [
   { value: 6, label: "Sat" },
 ];
 
-// 07:00 is SCHEDULE_START's default (lib/scheduling/timeSlotUtils.js). 20:30
-// is MAX_DAY_END_TIME (lib/schedulingHours.js) — the hard app-wide ceiling
-// on Manage's own display window, which every real booking is bounded by
-// regardless of generation's own (possibly smaller) ceiling. Together these
-// are the true outer bound of every possible real booking, so hardcoding
-// them here avoids an extra query + loading state just to narrow a range
-// that can never actually extend past this anyway. Known gap, not fixed
-// here (flagged in the Configurable Generation Start Time plan as
-// out-of-scope): if generation_start_time is ever configured earlier than
-// 07:00, a booking between the new start and 07:00 won't show up in this
-// modal's results.
-const FLOOR_MINS = 7 * 60;
+// 20:30 is MAX_DAY_END_TIME (lib/schedulingHours.js) — the hard app-wide
+// ceiling on Manage's own display window, which every real booking is
+// bounded by regardless of generation's own (possibly smaller) ceiling, so
+// hardcoding it here avoids an extra query + loading state just to narrow a
+// range that can never actually extend past this anyway. The floor used to
+// be 07:00 (SCHEDULE_START's default), which left a known gap for any
+// booking earlier than that — lowered to 06:00 on request to cover that
+// case; the query itself has no floor of its own, this only widens what the
+// picker lets you choose. Default selected values (start "07:00", end
+// "09:00" below) are unchanged — only the earliest you CAN pick moved.
+const FLOOR_MINS = 6 * 60;
 const CEIL_MINS  = 20.5 * 60;
 
 function buildHalfHourMarks() {
@@ -53,6 +52,60 @@ function fmt12(t) {
   const h12 = h % 12 || 12;
   return `${h12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
+
+// toMins only reads the first two colon-separated parts, so it treats
+// "07:00" and "07:00:00" identically — schedule_entries' start_time/end_time
+// come back from the DB as "HH:MM:SS", while the picker's rangeStart/rangeEnd
+// are plain "HH:MM". Comparing those two shapes as raw strings is broken
+// exactly at a boundary where a class starts right at rangeStart: "07:00" <
+// "07:00:00" lexically (a prefix string sorts before a longer string sharing
+// it), even though they're the same moment — that produced a bogus
+// near-zero-length "free" window at the very start of the range instead of
+// correctly treating it as no gap at all. Converting everything to minutes
+// first removes the format mismatch entirely.
+function toMins(t) {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+function minsToTimeStr(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+// The gaps left over inside [rangeStart, rangeEnd] once every conflict is
+// carved out — conflicts are already sorted by startTime (venueService.js),
+// so one pass across them is enough. Each conflict is clipped to the
+// requested range first, since a real class can start before/end after it
+// (e.g. a 6:30-9:00 class against a 7:00-11:00 query only actually eats
+// 7:00-9:00 of the window). A room with zero conflicts never calls this —
+// the whole range is free by definition — and a room with conflicts but no
+// resulting gaps here is genuinely fully busy for the whole range, not
+// partial.
+function computeFreeWindows(conflicts, rangeStart, rangeEnd) {
+  const rangeStartMins = toMins(rangeStart);
+  const rangeEndMins   = toMins(rangeEnd);
+  const windows = [];
+  let cursor = rangeStartMins;
+  for (const c of conflicts) {
+    const cStart = Math.max(rangeStartMins, toMins(c.startTime));
+    const cEnd   = Math.min(rangeEndMins,   toMins(c.endTime));
+    if (cStart > cursor) windows.push({ start: minsToTimeStr(cursor), end: minsToTimeStr(cStart) });
+    if (cEnd > cursor) cursor = cEnd;
+  }
+  if (cursor < rangeEndMins) windows.push({ start: minsToTimeStr(cursor), end: minsToTimeStr(rangeEndMins) });
+  return windows;
+}
+
+// "available" / "partial" / "busy" — available/busy keep the server's own
+// isAvailable (zero vs. some conflicts); "partial" is the new middle case,
+// some conflicts but still real free time left inside the requested range.
+function venueStatus(venue, start, end) {
+  if (venue.isAvailable) return "available";
+  const freeWindows = computeFreeWindows(venue.conflicts, start, end);
+  return freeWindows.length > 0 ? "partial" : "busy";
+}
+const STATUS_RANK = { available: 0, partial: 1, busy: 2 };
 
 export default function FindAvailabilityModal({ termId, onClose }) {
   const [day, setDay]     = useState(1);
@@ -123,23 +176,36 @@ export default function FindAvailabilityModal({ termId, onClose }) {
     return venueType ? venues.filter((v) => v.venue_type === venueType) : venues;
   }, [venues, venueType]);
 
+  // Available, then Partially Available, then Busy — alphabetical within
+  // each tier. Status/free windows depend on the query range, not just the
+  // raw venue data, so they're computed here rather than carried on the
+  // fetched venue object itself.
   const grouped = useMemo(() => {
     if (!visibleVenues) return [];
     return AVAILABILITY_VENUE_TYPE_OPTIONS.map((opt) => ({
       ...opt,
       rows: visibleVenues
         .filter((v) => v.venue_type === opt.value)
+        .map((v) => ({
+          ...v,
+          status: venueStatus(v, start, end),
+          freeWindows: v.isAvailable ? [] : computeFreeWindows(v.conflicts, start, end),
+        }))
         .sort((a, b) =>
-          a.isAvailable !== b.isAvailable
-            ? (a.isAvailable ? -1 : 1)
+          STATUS_RANK[a.status] !== STATUS_RANK[b.status]
+            ? STATUS_RANK[a.status] - STATUS_RANK[b.status]
             : a.name.localeCompare(b.name)
         ),
     })).filter((g) => g.rows.length > 0);
-  }, [visibleVenues]);
+  }, [visibleVenues, start, end]);
 
+  const totalCount     = visibleVenues?.length ?? 0;
   const availableCount = visibleVenues?.filter((v) => v.isAvailable).length ?? 0;
-  const totalCount = visibleVenues?.length ?? 0;
-  const availablePct = totalCount > 0 ? Math.round((availableCount / totalCount) * 100) : 0;
+  const partialCount   = visibleVenues?.filter((v) => !v.isAvailable && computeFreeWindows(v.conflicts, start, end).length > 0).length ?? 0;
+  const busyCount      = totalCount - availableCount - partialCount;
+  const availablePct   = totalCount > 0 ? Math.round((availableCount / totalCount) * 100) : 0;
+  const partialPct     = totalCount > 0 ? Math.round((partialCount / totalCount) * 100) : 0;
+  const busyPct        = totalCount > 0 ? Math.round((busyCount / totalCount) * 100) : 0;
 
   return (
     <div className={styles.formOverlay}>
@@ -273,11 +339,15 @@ export default function FindAvailabilityModal({ termId, onClose }) {
                 <>
                   <div className={styles.faSummaryBar}>
                     <span>
-                      <strong>{availableCount}</strong> of {totalCount} rooms available
+                      <strong>{availableCount}</strong> fully free
+                      {partialCount > 0 && <>, <strong>{partialCount}</strong> partially free</>}
+                      {" "}of {totalCount} rooms
                       {" — "}{DAYS.find((d) => d.value === day)?.label} {fmt12(start)}–{fmt12(end)}
                     </span>
                     <span className={styles.faSummaryBarTrack}>
                       <span className={styles.faSummaryBarFill} style={{ width: `${availablePct}%` }} />
+                      <span className={styles.faSummaryBarFillPartial} style={{ width: `${partialPct}%` }} />
+                      <span className={styles.faSummaryBarFillBusy} style={{ width: `${busyPct}%` }} />
                     </span>
                   </div>
 
@@ -309,9 +379,13 @@ export default function FindAvailabilityModal({ termId, onClose }) {
   );
 }
 
+const STATUS_CARD_CLASS = { available: "faCardAvailable", partial: "faCardPartial", busy: "faCardBusy" };
+const STATUS_BADGE_CLASS = { available: "faStatusAvail", partial: "faStatusPartial", busy: "faStatusBusy" };
+const STATUS_LABEL = { available: "Available", partial: "Partially Available", busy: "Busy" };
+
 function VenueResultCard({ venue }) {
   return (
-    <div className={`${styles.faCard} ${venue.isAvailable ? styles.faCardAvailable : styles.faCardBusy}`}>
+    <div className={`${styles.faCard} ${styles[STATUS_CARD_CLASS[venue.status]]}`}>
       <div className={styles.faCardHead}>
         <div className={styles.faCardHeadText}>
           <p className={styles.faCardName}>{venue.name}</p>
@@ -320,12 +394,25 @@ function VenueResultCard({ venue }) {
             {venue.venue_subtype && <span className={styles.faCardSubtype}>{venue.venue_subtype}</span>}
           </div>
         </div>
-        <span className={venue.isAvailable ? styles.faStatusAvail : styles.faStatusBusy}>
-          {venue.isAvailable ? "Available" : "Busy"}
-        </span>
+        <span className={styles[STATUS_BADGE_CLASS[venue.status]]}>{STATUS_LABEL[venue.status]}</span>
       </div>
 
-      {!venue.isAvailable && venue.conflicts.length > 0 && (
+      {/* Free windows shown first (the actionable part — this is what you
+          can actually book), conflicts after, for both partial and fully
+          busy rooms (a fully busy room's conflicts already span the whole
+          range, so there's nothing to add there — freeWindows is just
+          empty and this section is skipped). */}
+      {venue.freeWindows.length > 0 && (
+        <div className={styles.faFreeList}>
+          {venue.freeWindows.map((w, i) => (
+            <span key={i} className={styles.faFreeChip}>
+              Free {fmt12(w.start)}–{fmt12(w.end)}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {venue.conflicts.length > 0 && (
         <div className={styles.faConflictList}>
           {venue.conflicts.map((c, i) => (
             <div key={i} className={styles.faConflictRow}>

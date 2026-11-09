@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { createAssignment, deleteAssignment, updateAssignment, getSectionsForCoverage, updateTeacherLoadLimits } from "../services/assignmentService";
+import { createAssignment, deleteAssignment, updateAssignment, getSectionsForCoverage, updateTeacherLoadLimits, createOtherTask, deleteOtherTask } from "../services/assignmentService";
 
 export async function getSectionsForCoverageAction(termId) {
   return getSectionsForCoverage(termId);
@@ -55,6 +55,18 @@ export async function updateAssignmentAction(id, payload) {
 
 export async function updateTeacherLoadLimitsAction(teacherId, payload) {
   const result = await updateTeacherLoadLimits(teacherId, payload);
+  if (result.success) revalidatePath("/super-admin/teachers/subject-assignments");
+  return result;
+}
+
+export async function createOtherTaskAction(payload) {
+  const result = await createOtherTask(payload);
+  if (result.success) revalidatePath("/super-admin/teachers/subject-assignments");
+  return result;
+}
+
+export async function deleteOtherTaskAction(id) {
+  const result = await deleteOtherTask(id);
   if (result.success) revalidatePath("/super-admin/teachers/subject-assignments");
   return result;
 }

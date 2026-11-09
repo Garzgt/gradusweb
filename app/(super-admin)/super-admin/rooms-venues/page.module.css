@@ -1409,9 +1409,16 @@
 }
 .faSummaryBar strong { color: #1c3356; }
 
+/* display: flex so the three fill segments (fully free, partially free,
+   busy) sit side by side as actual flex items — makes their widths honored
+   regardless of being <span>s, and keeps them from stacking vertically or
+   needing absolute positioning. Busy is an explicit red segment rather than
+   just leftover empty track, so all three statuses read at a glance
+   instead of only two being visibly colored. */
 .faSummaryBarTrack {
-  width: 110px;
-  height: 6px;
+  display: flex;
+  width: 150px;
+  height: 9px;
   border-radius: 100px;
   background: #e4eaf2;
   overflow: hidden;
@@ -1420,7 +1427,16 @@
 .faSummaryBarFill {
   height: 100%;
   background: #16a34a;
-  border-radius: 100px;
+  transition: width 200ms ease;
+}
+.faSummaryBarFillPartial {
+  height: 100%;
+  background: #f0ad24;
+  transition: width 200ms ease;
+}
+.faSummaryBarFillBusy {
+  height: 100%;
+  background: #dc2626;
   transition: width 200ms ease;
 }
 
@@ -1469,6 +1485,7 @@
   box-shadow: 0 1px 3px rgba(16, 24, 40, 0.04);
 }
 .faCardBusy { background: #fafbfc; }
+.faCardPartial { background: #fffbf2; }
 
 .faCardHead {
   display: flex;
@@ -1505,6 +1522,7 @@
 }
 
 .faStatusAvail,
+.faStatusPartial,
 .faStatusBusy {
   font-size: 0.68rem;
   font-weight: 700;
@@ -1513,8 +1531,31 @@
   white-space: nowrap;
   flex-shrink: 0;
 }
-.faStatusAvail { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
-.faStatusBusy  { background: #fef2f2; color: #dc2626; border: 1px solid #fcd5d5; }
+.faStatusAvail   { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+.faStatusPartial { background: #fff7e8; color: #b45309; border: 1px solid #fcdfa6; }
+.faStatusBusy    { background: #fef2f2; color: #dc2626; border: 1px solid #fcd5d5; }
+
+/* Free sub-windows within the query range for a partial (or, degenerately,
+   fully busy — always empty there) room — shown as small chips above the
+   conflict list, the "here's what you CAN actually book" counterpart to it. */
+.faFreeList {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e4eaf2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.faFreeChip {
+  font-size: 0.70rem;
+  font-weight: 600;
+  color: #15803d;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
 
 .faConflictList {
   margin-top: 10px;

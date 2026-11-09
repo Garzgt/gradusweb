@@ -7,6 +7,8 @@ import {
   updateAssignmentAction,
   getSectionsForCoverageAction,
   updateTeacherLoadLimitsAction,
+  createOtherTaskAction,
+  deleteOtherTaskAction,
 } from "../actions/assignmentActions";
 import styles from "../page.module.css";
 
@@ -18,6 +20,13 @@ function termLabelFor(t) {
   return t.is_summer ? "Summer Term" : SEMESTER_LABEL[t.semester];
 }
 const EMPLOYMENT_LABEL = { full_time: "Full Time", part_time: "Part Time" };
+
+// 0.5h steps up to 40 (a full week) — a dropdown instead of a free-typed
+// number removes the two most common slip-ups with a plain number input:
+// a value that doesn't line up with how the rest of the app schedules in
+// half-hour blocks, and an accidental multi-digit typo (e.g. "30" meant as
+// "3.0").
+const TASK_HOUR_OPTIONS = Array.from({ length: 80 }, (_, i) => (i + 1) * 0.5);
 
 function buildPageNums(current, total) {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
@@ -35,6 +44,7 @@ function buildPageNums(current, total) {
 export default function AssignmentList({
   terms, teachers, assignments, subjects, programs, versions,
   initialSections = [], initialSectionsTermId = null, venues = [],
+  otherTasks = [],
 }) {
   const [search, setSearch] = useState("");
   const [deptFilter, setDeptFilter] = useState("");
@@ -62,6 +72,15 @@ export default function AssignmentList({
   const [editHours, setEditHours] = useState("");
   const [editUnits, setEditUnits] = useState("");
   const [savingLoadLimits, setSavingLoadLimits] = useState(false);
+
+  // "Other tasks" — non-subject weekly load, own state kept separate from
+  // the subject-assignment equivalents above (showAdd/pendingDelete) so the
+  // two forms/delete-spinners can never cross-wire.
+  const [showAddTask, setShowAddTask] = useState(false);
+  const [taskName, setTaskName] = useState("");
+  const [taskHours, setTaskHours] = useState("");
+  const [savingTask, setSavingTask] = useState(false);
+  const [taskPendingDelete, setTaskPendingDelete] = useState(null);
 
   useEffect(() => {
     if (!selectedTermId || selectedTermId === sectionsTermId) return;
@@ -131,6 +150,27 @@ export default function AssignmentList({
     return m;
   }, [termAssignments]);
 
+  // Other tasks for the selected term — same shape as termAssignments/
+  // teacherAssignmentMap above, kept as its own pair rather than merged into
+  // those, since a task has no subject_id to key off of.
+  const termOtherTasks = useMemo(() => {
+    if (!selectedTermId) return [];
+    return otherTasks.filter((t) => t.term_id === selectedTermId);
+  }, [otherTasks, selectedTermId]);
+
+  const teacherOtherTasksMap = useMemo(() => {
+    const m = {};
+    for (const t of termOtherTasks) {
+      if (!m[t.teacher_id]) m[t.teacher_id] = [];
+      m[t.teacher_id].push(t);
+    }
+    return m;
+  }, [termOtherTasks]);
+
+  function getTeacherOtherTaskHours(teacherId) {
+    return (teacherOtherTasksMap[teacherId] ?? []).reduce((sum, t) => sum + Number(t.hours_per_week), 0);
+  }
+
   // filtered teachers for overview
   const filteredTeachers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -162,6 +202,10 @@ export default function AssignmentList({
   const focusedAssignments = useMemo(
     () => (focusedTeacherId ? (teacherAssignmentMap[focusedTeacherId] ?? []) : []),
     [focusedTeacherId, teacherAssignmentMap]
+  );
+  const focusedOtherTasks = useMemo(
+    () => (focusedTeacherId ? (teacherOtherTasksMap[focusedTeacherId] ?? []) : []),
+    [focusedTeacherId, teacherOtherTasksMap]
   );
   const assignedSubjectIds = useMemo(
     () => new Set(focusedAssignments.map((a) => a.subject_id)),
@@ -387,7 +431,11 @@ export default function AssignmentList({
       : policies.maxTeachingHoursPartTime;
   }
 
-  const focusedTeachingHours = focusedTeacher ? getTeacherTeachingHours(focusedTeacher.id) : 0;
+  // Subject-derived hours plus other-task hours — both count against the
+  // same weekly cap (see the Add Task modal's own note on this).
+  const focusedTeachingHours = focusedTeacher
+    ? getTeacherTeachingHours(focusedTeacher.id) + getTeacherOtherTaskHours(focusedTeacher.id)
+    : 0;
   const focusedLimit = focusedTeacher ? getTeachingHoursLimit(focusedTeacher) : policies.maxTeachingHoursFullTime;
   const focusedCreditUnits = focusedTeacher
     ? (teacherAssignmentMap[focusedTeacher.id] ?? []).reduce(
@@ -408,6 +456,59 @@ export default function AssignmentList({
     setPendingDelete(null);
     if (result.success) {
       setToast({ message: "Assignment removed.", type: "success" });
+    } else {
+      setToast({ message: result.message || "Failed to remove.", type: "error" });
+    }
+  }
+
+  // ── Other tasks ──────────────────────────────────────────────────────────
+  function openAddTask() {
+    setTaskName("");
+    setTaskHours("");
+    setShowAddTask(true);
+  }
+
+  function closeAddTask() {
+    setShowAddTask(false);
+  }
+
+  async function saveNewTask() {
+    if (!focusedTeacher || !selectedTerm) return;
+
+    const name = taskName.trim();
+    if (!name) {
+      setToast({ message: "Task name is required.", type: "error" });
+      return;
+    }
+    const hrs = Number(taskHours);
+    if (!Number.isFinite(hrs) || hrs <= 0 || hrs > 80) {
+      setToast({ message: "Hours per week must be between 0 and 80.", type: "error" });
+      return;
+    }
+
+    setSavingTask(true);
+    const result = await createOtherTaskAction({
+      teacher_id: focusedTeacher.id,
+      term_id: selectedTerm.id,
+      task_name: name,
+      hours_per_week: hrs,
+    });
+    setSavingTask(false);
+
+    if (result.success) {
+      setShowAddTask(false);
+      setToast({ message: "Task added.", type: "success" });
+    } else {
+      setToast({ message: result.message || "Failed to add task.", type: "error" });
+    }
+  }
+
+  async function handleDeleteTask(id) {
+    setTaskPendingDelete(id);
+    const result = await deleteOtherTaskAction(id);
+    setTaskPendingDelete(null);
+    if (result.success) {
+      setToast({ message: "Task removed.", type: "success" });
     } else {
       setToast({ message: result.message || "Failed to remove.", type: "error" });
     }
@@ -438,12 +539,14 @@ export default function AssignmentList({
     setFocusedTeacherId(teacherId);
     setShowAdd(false);
     setEditingLoadLimits(false);
+    setShowAddTask(false);
   }
 
   function handleBack() {
     setFocusedTeacherId(null);
     setShowAdd(false);
     setEditingLoadLimits(false);
+    setShowAddTask(false);
   }
 
   const hasFilters = search !== "" || deptFilter !== "";
@@ -503,7 +606,7 @@ export default function AssignmentList({
                 disabled={availableSubjects.length === 0 || focusedAtLimit}
                 title={
                   focusedAtLimit
-                    ? `Teacher has reached the ${focusedLimit}-hour weekly teaching hour limit`
+                    ? `Teacher has reached the ${focusedLimit}-hour weekly load limit`
                     : availableSubjects.length === 0
                     ? "All active subjects are already assigned for this term"
                     : ""
@@ -514,8 +617,10 @@ export default function AssignmentList({
             </div>
           </div>
 
-          {/* Load summary card */}
-          {focusedAssignments.length > 0 && (
+          {/* Load summary card — shown once there's ANY load to summarize,
+              subjects or other tasks, not just subjects, since a teacher
+              could have only one of the two. */}
+          {(focusedAssignments.length > 0 || focusedOtherTasks.length > 0) && (
             <div className={styles.loadSummaryCard}>
               {editingLoadLimits ? (
                 <div className={styles.loadEditActions}>
@@ -551,7 +656,7 @@ export default function AssignmentList({
               <div className={styles.loadSummaryRow}>
                 <div className={styles.loadSummaryBlock}>
                   <span className={styles.loadSummaryLabel}>
-                    Teaching Hours / Week
+                    Weekly Load
                     {!editingLoadLimits && focusedTeacher.max_teaching_hours != null && (
                       <span title="This teacher has a custom hour limit"> (custom)</span>
                     )}
@@ -752,6 +857,122 @@ export default function AssignmentList({
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {/* Other tasks — non-subject weekly load, always shown in detail
+              mode (unlike the subjects table/empty-state split above) so
+              it's discoverable even for a teacher with zero subjects. */}
+          <div className={styles.otherTasksCard}>
+            <div className={styles.otherTasksHeader}>
+              <div>
+                <p className={styles.otherTasksTitle}>Other Tasks</p>
+                <p className={styles.otherTasksSub}>Non-subject weekly load — counts toward Weekly Load above.</p>
+              </div>
+              <button
+                type="button"
+                className={styles.btnManage}
+                onClick={openAddTask}
+                disabled={focusedAtLimit}
+                title={focusedAtLimit ? `Teacher has reached the ${focusedLimit}-hour weekly load limit` : ""}
+              >
+                + Add Task
+              </button>
+            </div>
+
+            {focusedOtherTasks.length === 0 ? (
+              <p className={styles.otherTasksEmptyText}>No other tasks added for this term.</p>
+            ) : (
+              <div className={styles.otherTasksList}>
+                {focusedOtherTasks.map((t) => (
+                  <div key={t.id} className={styles.otherTaskRow}>
+                    <span className={styles.otherTaskName}>{t.task_name}</span>
+                    <span className={styles.otherTaskHours}>{t.hours_per_week} hrs/wk</span>
+                    <button
+                      className={`${styles.iconBtn} ${styles.iconBtnDelete}`}
+                      onClick={() => handleDeleteTask(t.id)}
+                      disabled={taskPendingDelete === t.id}
+                      title="Remove task"
+                    >
+                      <TrashIcon />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Add task modal — same compact-popup shell as the Teaching Hours
+              config popup below (hoursConfig*), new vertical field layout
+              (taskFormField/taskNameInput) since a free-text name needs a
+              full-width input, unlike that popup's fixed-width number pairs. */}
+          {showAddTask && selectedTerm && (
+            <div
+              className={styles.hoursConfigOverlay}
+              onClick={(e) => e.target === e.currentTarget && closeAddTask()}
+            >
+              <div className={styles.hoursConfigPanel}>
+                <div className={styles.hoursConfigHeader}>
+                  <div className={styles.hoursConfigHeaderLeft}>
+                    <div className={styles.hoursConfigIcon}>
+                      <TaskIcon />
+                    </div>
+                    <div>
+                      <p className={styles.hoursConfigTitle}>Add Other Task</p>
+                      <p className={styles.hoursConfigSub}>Non-subject load for {teacherDisplayName(focusedTeacher)}</p>
+                    </div>
+                  </div>
+                  <button
+                    className={styles.hoursConfigClose}
+                    onClick={closeAddTask}
+                    aria-label="Close"
+                    disabled={savingTask}
+                  >
+                    <ClearIcon />
+                  </button>
+                </div>
+                <div className={styles.hoursConfigBody}>
+                  <div className={styles.taskFormField}>
+                    <label className={styles.hoursConfigLabel} htmlFor="task-name-input">Task Name</label>
+                    <input
+                      id="task-name-input"
+                      type="text"
+                      className={styles.taskNameInput}
+                      placeholder="e.g. Research Load, Committee Work"
+                      value={taskName}
+                      onChange={(e) => setTaskName(e.target.value)}
+                      disabled={savingTask}
+                      autoFocus
+                    />
+                  </div>
+                  <div className={styles.taskFormField}>
+                    <label className={styles.hoursConfigLabel} htmlFor="task-hours-input">Hours per Week</label>
+                    <div className={styles.taskHoursSelectWrap}>
+                      <select
+                        id="task-hours-input"
+                        className={styles.taskHoursSelect}
+                        value={taskHours}
+                        onChange={(e) => setTaskHours(e.target.value)}
+                        disabled={savingTask}
+                      >
+                        <option value="">Select hours…</option>
+                        {TASK_HOUR_OPTIONS.map((h) => (
+                          <option key={h} value={h}>{h} hrs / week</option>
+                        ))}
+                      </select>
+                      <span className={styles.taskHoursSelectIcon}><ChevronDownIcon /></span>
+                    </div>
+                  </div>
+                </div>
+                <div className={styles.hoursConfigFooter}>
+                  <button className={styles.btnCancel} onClick={closeAddTask} disabled={savingTask}>
+                    Cancel
+                  </button>
+                  <button className={styles.btnPrimary} onClick={saveNewTask} disabled={savingTask}>
+                    {savingTask ? "Adding…" : "Add Task"}
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
@@ -978,7 +1199,10 @@ export default function AssignmentList({
                   {pagedTeachers.map((teacher) => {
                     const displayName = teacherDisplayName(teacher);
                     const ta = teacherAssignmentMap[teacher.id] ?? [];
-                    const usedHrs = ta.reduce((sum, a) => sum + assignmentTeachingHours(a), 0);
+                    // + other-task hours, same as focusedTeachingHours in
+                    // detail mode — keeps this row's Hrs figure consistent
+                    // with what "Manage" shows for the same teacher.
+                    const usedHrs = ta.reduce((sum, a) => sum + assignmentTeachingHours(a), 0) + getTeacherOtherTaskHours(teacher.id);
                     const usedUnits = ta.reduce(
                       (sum, a) => sum + (subjectMap[a.subject_id]?.credit_units ?? 0),
                       0
@@ -1158,6 +1382,15 @@ function BookIcon() {
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
       <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+    </svg>
+  );
+}
+
+function TaskIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 11l3 3L22 4" />
+      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
     </svg>
   );
 }
