@@ -537,6 +537,68 @@
 .dayEndSelect:disabled { opacity: 0.45; cursor: not-allowed; }
 .tableControlsRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
+/* ── Resting color visibility toggle (left of Day ends at) ── */
+.colorToggleControl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+}
+.colorToggleSwatches { display: flex; align-items: center; gap: 7px; }
+.colorToggleSwatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border-width: 2px;
+  border-style: solid;
+  padding: 0;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease, transform 80ms ease;
+}
+.colorToggleSwatch:hover  { transform: scale(1.12); }
+.colorToggleSwatch:focus-visible {
+  outline: 2px solid #4a87d0;
+  outline-offset: 2px;
+}
+.colorToggleSwatchOn {
+  background: var(--swatch-bg);
+  border-color: var(--swatch-border);
+}
+.colorToggleSwatchOff {
+  background: #eef1f6;
+  border-color: var(--swatch-border);
+  opacity: 0.45;
+}
+
+/* ── Resting grid display mode (Per Row / Per Subject) ── */
+.rowDisplayModeControl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+}
+.rowDisplayModeBtn {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border: 1.5px solid #5a5a5a;
+  border-radius: 6px;
+  background: #fff;
+  color: #1c1c1c;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.rowDisplayModeBtn:hover { border-color: #1c1c1c; color: #121212; }
+.rowDisplayModeBtnActive { background: #1c1c1c; border-color: #1c1c1c; color: #fff; }
+
 /* "Unschedule All" — sits in the same row as Day ends at / Grid view, so
    the resting button matches their neutral styling instead of looking
    alarmingly different from its neighbors; the amber/caution treatment

@@ -52,6 +52,76 @@ const DAYS = [
   { label: "Saturday",  col: 7, value: 6 },
 ];
 
+// ── Resting background color visibility ────────────────────────────────────
+// Toggling a color off makes bgAvailMap skip painting any row whose own
+// real candidate has that color — that row just goes blank, nothing else
+// is shown in its place (see bgAvailMap's own comment for why it was built
+// this strict: an earlier, more "helpful" version let a different row's
+// status bleed in as a substitute, which could show a conflict color on a
+// row that would genuinely succeed if dropped, or vice versa). This only
+// affects the IDLE grid (not hovered, not loading) — hover and the Drop
+// Guide legend are untouched, hover has never been found wrong, this
+// control only exists for the resting preview. Order matches the Drop
+// Guide legend below exactly, so the toggle box and the legend always read
+// as the same 5 things.
+const COLOR_TOGGLE_DEFS = [
+  { key: "free",            label: "Free slot",             bg: "rgba(21,128,61,0.55)",  border: "#16a34a" },
+  { key: "venueConflict",   label: "Room auto-switch",       bg: "rgba(217,119,6,0.55)",  border: "#d97706" },
+  { key: "teacherRoomOk",   label: "Teacher busy, room OK",  bg: "rgba(139,92,246,0.55)", border: "#8b5cf6" },
+  { key: "roomUnavailable", label: "No room available",      bg: "rgba(8,145,178,0.55)",  border: "#0891b2" },
+  { key: "blocked",         label: "Blocked",                bg: "rgba(220,38,38,0.55)",  border: "#dc2626" },
+];
+const DEFAULT_COLOR_VISIBILITY = Object.fromEntries(COLOR_TOGGLE_DEFS.map((d) => [d.key, true]));
+const COLOR_VISIBILITY_STORAGE_KEY = "gradus-manage-color-visibility-v1";
+
+function loadColorVisibility() {
+  if (typeof window === "undefined") return DEFAULT_COLOR_VISIBILITY;
+  try {
+    const raw = window.localStorage.getItem(COLOR_VISIBILITY_STORAGE_KEY);
+    if (!raw) return DEFAULT_COLOR_VISIBILITY;
+    return { ...DEFAULT_COLOR_VISIBILITY, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_COLOR_VISIBILITY;
+  }
+}
+
+// Same bucketing the idle-cell render branch already uses to pick a CSS
+// class from bgStatus (see the bgStatus === … chain below) — kept as one
+// shared function so the toggle box and the actual paint logic can never
+// drift out of sync with each other.
+function colorKeyForBgStatus(status) {
+  if (status === "available")      return "free";
+  if (status === "venue-conflict") return "venueConflict";
+  if (status === "conflict-teacher-roomok" || status === "conflict-teacher-unavail-roomok" || status === "overflow")
+    return "teacherRoomOk";
+  if (status === "conflict-room")  return "roomUnavailable";
+  if (status === "conflict" || status?.startsWith("conflict-")) return "blocked";
+  return null;
+}
+
+// ── Resting grid display mode ───────────────────────────────────────────────
+// "per-row" (default): bgAvailMap's single native pass — every row shows
+// only its own real candidate, exact, always matching hover. "per-subject":
+// adds a second pass that spans EVERY color across the dragged subject's
+// full duration footprint (not just its own starting row), matching how
+// the grid looked before this file ever filtered anything — easier to read
+// as solid blocks, at the cost of a block occasionally covering a row whose
+// own real answer differs (hover always still tells the truth for that
+// exact row; a real drop is always independently re-checked at save time
+// regardless of what any preview shows, so this can never cause a bad
+// placement, only a misleading shape). Persisted the same way as
+// COLOR_VISIBILITY_STORAGE_KEY, a personal display preference.
+const ROW_DISPLAY_MODE_STORAGE_KEY = "gradus-manage-row-display-mode-v1";
+
+function loadRowDisplayMode() {
+  if (typeof window === "undefined") return "per-row";
+  try {
+    return window.localStorage.getItem(ROW_DISPLAY_MODE_STORAGE_KEY) === "per-subject" ? "per-subject" : "per-row";
+  } catch {
+    return "per-row";
+  }
+}
+
 // ── Time helpers ──────────────────────────────────────────────────────────────
 function toMins(t) {
   const [h, m] = t.split(":").map(Number);
@@ -260,6 +330,27 @@ export default function DraggableScheduleTable({
   const [unscheduleAllArmed, setUnscheduleAllArmed] = useState(false);
   const unscheduleAllTimerRef = useRef(null);
 
+  // Resting background color visibility toggles — a personal display
+  // preference, not schedule data, so it's kept in localStorage rather than
+  // the DB and intentionally NOT scoped to section/term/sectionCode (unlike
+  // unscheduleAllArmed just above) — an admin's choice to hide a color
+  // should stick no matter which section they're looking at.
+  const [visibleColors, setVisibleColors] = useState(loadColorVisibility);
+  useEffect(() => {
+    try { window.localStorage.setItem(COLOR_VISIBILITY_STORAGE_KEY, JSON.stringify(visibleColors)); } catch { /* ignore */ }
+  }, [visibleColors]);
+  const toggleColorVisibility = useCallback((key) => {
+    setVisibleColors((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
+
+  // Resting grid display mode — same persistence pattern as visibleColors
+  // above, see ROW_DISPLAY_MODE_STORAGE_KEY's own comment for what each
+  // mode actually does.
+  const [rowDisplayMode, setRowDisplayMode] = useState(loadRowDisplayMode);
+  useEffect(() => {
+    try { window.localStorage.setItem(ROW_DISPLAY_MODE_STORAGE_KEY, rowDisplayMode); } catch { /* ignore */ }
+  }, [rowDisplayMode]);
+
   const TIME_SLOTS   = useMemo(() => buildTimeSlots(effectiveDayEndTime, effectiveDayStartTime), [effectiveDayEndTime, effectiveDayStartTime]);
   const lastRow       = GRID_ROW_START + getRowCount(effectiveDayEndTime, effectiveDayStartTime) - 1;
 
@@ -381,109 +472,69 @@ export default function DraggableScheduleTable({
   }, [clickMoveEntry, activeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Background availability map ───────────────────────────────────────────
-  // Span-expanded so the full block footprint is visible (not single lines).
-  // When multiple start rows' footprints overlap on the same physical cell,
-  // BEST status wins: a cell is green if ANY valid start position covers it.
-  // Red only appears when EVERY covering start position is hard-blocked.
-  // The hover ghost always shows the exact start-row status, correcting the bg.
+  // Pass 1 (always runs, both modes) — NATIVE: every row shows its own real
+  // candidate's status (the one whose own start row IS this row — the exact
+  // same thing hover reads for that row) if its color is currently visible,
+  // otherwise the cell is left blank. No other, differently-starting
+  // candidate claims a row it doesn't own here. This is deliberate — an
+  // earlier version let a longer/different candidate's status "bleed" onto
+  // rows it merely passed through, which could paint a cell as blocked even
+  // though dropping exactly there would genuinely succeed (confirmed live:
+  // a cell showing "No room available" while its own real candidate was
+  // actually available, since the cyan was borrowed from a neighbor). In
+  // "per-row" mode (the default) this is the whole story — resting color,
+  // whenever shown, always exactly matches hover for that same row.
+  //
+  // Pass 2 (only in "per-subject" mode) — every color spans its full
+  // duration footprint instead of just its own row, same best-wins order
+  // the app originally used (available > venue-conflict > teacher-roomok >
+  // room-unavailable > blocked) when two different spans overlap one row.
+  // See ROW_DISPLAY_MODE_STORAGE_KEY's own comment for why this trade-off
+  // is acceptable when the admin opts into it — a real drop is always
+  // independently re-checked at save time, so this pass can only ever
+  // change what shape you SEE, never what a drop actually does.
   const bgAvailMap = useMemo(() => {
     const map = new Map();
     if (!activeEntry || !availabilityMap) return map;
-    const durMins = activeEntry.duration_minutes ?? 30;
-    const rowSpan = Math.max(1, Math.round(durMins / 30));
-    const preciseFacts = availabilityMap.preciseFacts ?? {};
 
-    // Does this exact row's own duration-independent teacher/section facts
-    // genuinely support painting a candidate's conflict status here? Room
-    // availability isn't checked per-row — it's inherently about whether a
-    // room stays free for the WHOLE dragged duration, not any one 30-min
-    // slice, so there's no meaningful per-row answer for it. The room part
-    // of each candidate's own conclusion is simply trusted; only the
-    // teacher/section part has to be true for this specific row.
-    function rowSupportsStatus(cellKey, status) {
-      const facts = preciseFacts[cellKey];
-      if (!facts) return false;
-      switch (status) {
-        case "conflict-teacher-roomok":
-        case "conflict-teacher-unavail-roomok":
-        case "conflict-blocked":                 return facts.teacherBlocked;
-        case "conflict-room":                    return !facts.teacherBlocked;
-        case "conflict-section":                 return facts.sectionBusy;
-        default:                                 return true; // unknown conflict type — don't suppress
-      }
+    for (const [key, info] of Object.entries(availabilityMap.slots)) {
+      const colorKey = colorKeyForBgStatus(info.status);
+      if (colorKey && visibleColors[colorKey] === false) continue;
+      const [dayStr, rowStr] = key.split("-");
+      const day = Number(dayStr);
+      const row = Number(rowStr);
+      if (row > lastRow) continue;
+      map.set(`cell-${day}-${row}`, info);
     }
 
-    // A single physical cell can be covered by several different candidate
-    // start rows for the dragged block (a 3h block starting at 11:00 and
-    // one starting at 12:30 both touch 12:30-1:00), each already carrying
-    // its own resolved status from getEntryAvailabilityMap. This picks
-    // which one to actually paint — the "is there any hope for this cell"
-    // order: available and venue-conflict (auto-fixable) on top, since
-    // those are genuinely achievable outcomes — a cell is green if ANY
-    // candidate covering it is fully free. Red (hard-blocked or section
-    // conflict) sits at the very bottom, shown only when nothing better is
-    // achievable anywhere for that cell. This is the final, settled order
-    // after trying red at several higher positions earlier — putting any
-    // conflict above green/orange buried real opportunities behind
-    // unrelated problems from a different candidate touching the same
-    // cell, which made the guide less useful, not more. Hover and the
-    // per-slot server cascade are a separate ranking (see computeRowStatus
-    // in manageActions.js) — this only decides which of several DIFFERENT
-    // candidates' results wins for one shared cell here.
-    function statusScore(s) {
+    if (rowDisplayMode !== "per-subject") return map;
+
+    const durMins = activeEntry.duration_minutes ?? 30;
+    const rowSpan = Math.max(1, Math.round(durMins / 30));
+    function spanScore(s) {
       if (s === "available")             return 6;
       if (s === "venue-conflict")        return 5;
       if (s === "conflict-teacher-roomok" || s === "conflict-teacher-unavail-roomok") return 3;
       if (s === "conflict-room")          return 2;
-      // conflict-room was checked above before this generic catch-all —
-      // it also starts with "conflict-" and would otherwise match here
-      // first, landing on the wrong score.
-      if (s === "conflict" || s?.startsWith("conflict-")) return 1; // conflict-blocked, conflict-section — worst
+      if (s === "conflict" || s?.startsWith("conflict-")) return 1; // conflict-blocked, conflict-section
       return 0; // overflow / unknown
     }
-
     for (const [key, info] of Object.entries(availabilityMap.slots)) {
-      // "overflow" (the block wouldn't fit before day end starting here) used
-      // to be skipped entirely here, which left these rows with no candidate
-      // ever claiming them — blank, not red — whenever no other, differently-
-      // starting candidate's span happened to reach them. It's let through
-      // now, painted purple (the same "teacher-roomok" visual as a teacher
-      // conflict with a free room — see the matching bgStatus === "overflow"
-      // case in the render loop below) even though statusScore still ranks
-      // it at the very bottom, since nothing can actually fix it.
+      const colorKey = colorKeyForBgStatus(info.status);
+      if (colorKey && visibleColors[colorKey] === false) continue;
       const [dayStr, rowStr] = key.split("-");
       const day      = Number(dayStr);
       const startRow = Number(rowStr);
-      for (let r = startRow; r < startRow + rowSpan && r <= lastRow; r++) {
-        // A candidate's OWN verdict can be a conflict type just because its
-        // full span touches that problem somewhere — don't let any conflict
-        // color smear across its whole footprint. Only paint a conflict on
-        // a row whose own teacher/section facts genuinely support it (room
-        // availability is trusted from the candidate itself — see
-        // rowSupportsStatus above for why); other rows fall back to
-        // whatever other candidate (if any) actually covers them.
-        // Non-conflict statuses (available, venue-conflict) aren't
-        // duration-sensitive the same way, so they're untouched by this
-        // check. The candidate's OWN starting row is exempt from this
-        // filter entirely — that row is literally "what happens if I start
-        // here", same question hover answers with no filtering at all, so
-        // it must always show this candidate's real verdict. Without this
-        // exemption, a conflict that happens later in the block's duration
-        // (not right at its own start) could get filtered off its own
-        // anchor row too, leaving that row with no color painted by
-        // anything — the blank/uncolored cells this is fixing.
-        const cellKey = `${day}-${r}`;
-        if (r !== startRow && info.status.startsWith("conflict-") && !rowSupportsStatus(cellKey, info.status)) continue;
+      for (let r = startRow + 1; r < startRow + rowSpan && r <= lastRow; r++) {
         const cellId   = `cell-${day}-${r}`;
         const existing = map.get(cellId);
-        if (!existing || statusScore(info.status) > statusScore(existing.status)) {
-          map.set(cellId, info);
-        }
+        if (existing && spanScore(existing.status) >= spanScore(info.status)) continue;
+        map.set(cellId, info);
       }
     }
 
     return map;
-  }, [activeEntry, availabilityMap, lastRow]);
+  }, [activeEntry, availabilityMap, lastRow, visibleColors, rowDisplayMode]);
 
   // ── Server status of the actual hovered START row ────────────────────────
   // Used to colour the entire hover span uniformly (not each cell's own status).
@@ -981,6 +1032,11 @@ export default function DraggableScheduleTable({
                 } else if (isDragAvailabilityLoading) {
                   activeClass = styles.bgAvailPending;
                 } else {
+                  // bgAvailMap itself already excludes any candidate whose
+                  // color is toggled off (see visibleColors inside that
+                  // useMemo), so bgStatus here can never be a hidden color —
+                  // it's either the next-best VISIBLE status that fell
+                  // through to win instead, or no candidate at all (blank).
                   if (bgStatus === "available")                                          activeClass = styles.bgAvailFree;
                   else if (bgStatus === "venue-conflict")                                activeClass = styles.bgAvailVenueConflict;
                   else if (bgStatus === "conflict-teacher-roomok" || bgStatus === "conflict-teacher-unavail-roomok" || bgStatus === "overflow")
@@ -1066,6 +1122,45 @@ export default function DraggableScheduleTable({
           .tableColumn, which owns the flex sizing .tableWrap alone used to
           have (see page.module.css). */}
       <div className={styles.tableControlsRow}>
+      <div className={styles.colorToggleControl} role="group" aria-label="Resting grid color visibility">
+        <span className={styles.dayEndControlLabel}>Show colors</span>
+        <div className={styles.colorToggleSwatches}>
+          {COLOR_TOGGLE_DEFS.map((def) => {
+            const isOn = visibleColors[def.key] !== false;
+            return (
+              <button
+                key={def.key}
+                type="button"
+                className={`${styles.colorToggleSwatch} ${isOn ? styles.colorToggleSwatchOn : styles.colorToggleSwatchOff}`}
+                style={{ "--swatch-bg": def.bg, "--swatch-border": def.border }}
+                onClick={() => toggleColorVisibility(def.key)}
+                aria-pressed={isOn}
+                aria-label={`${def.label} — ${isOn ? "shown" : "hidden"} on the resting grid. Click to ${isOn ? "hide" : "show"}.`}
+                title={`${def.label} — click to ${isOn ? "hide" : "show"}`}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      <div className={styles.rowDisplayModeControl} role="group" aria-label="Resting grid display mode">
+        {[
+          { key: "per-row",     label: "Per Row",     title: "Every row shows only its own real answer, always exact, matching hover" },
+          { key: "per-subject", label: "Per Subject", title: "Every color spans the subject's full duration as a block, can occasionally cover a row's own different real answer (hover still tells the truth, a real drop always re-checks regardless)" },
+        ].map((opt) => (
+          <button
+            key={opt.key}
+            type="button"
+            className={`${styles.rowDisplayModeBtn} ${rowDisplayMode === opt.key ? styles.rowDisplayModeBtnActive : ""}`}
+            onClick={() => setRowDisplayMode(opt.key)}
+            aria-pressed={rowDisplayMode === opt.key}
+            title={opt.title}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
       <div className={styles.dayEndControl}>
         <span className={styles.dayEndControlLabel}>
           Day ends at <strong>{fmt12(dayEndTime)}</strong>
