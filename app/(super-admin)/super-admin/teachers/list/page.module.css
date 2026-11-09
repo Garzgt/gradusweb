@@ -708,7 +708,7 @@
 .formPanelV2 {
   background: #ffffff;
   border-radius: 14px;
-  width: min(580px, 94vw);
+  width: min(720px, 94vw);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.20);
   max-height: calc(100vh - 32px);
   display: flex;

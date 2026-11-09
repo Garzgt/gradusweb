@@ -20,6 +20,9 @@ export default function TeacherForm({ teacher, programs = [], onCancel, onSucces
     middle_name:      teacher?.middle_name ?? "",
     last_name:        teacher?.last_name ?? "",
     employment_type:  teacher?.employment_type ?? "full_time",
+    position:         teacher?.position ?? "",
+    designation:      teacher?.designation ?? "",
+    appointment_status: teacher?.appointment_status ?? "",
     max_teaching_days: teacher?.max_teaching_days ?? 6,
     max_load_units:   teacher?.max_load_units ?? 24,
     max_teaching_hours: teacher?.max_teaching_hours ?? null,
@@ -52,6 +55,12 @@ export default function TeacherForm({ teacher, programs = [], onCancel, onSucces
     else if (fields.last_name.trim().length > 80) errs.last_name = "Max 80 characters.";
     if (fields.employee_no && fields.employee_no.trim().length > 40)
       errs.employee_no = "Max 40 characters.";
+    if (fields.position && fields.position.trim().length > 80)
+      errs.position = "Max 80 characters.";
+    if (fields.designation && fields.designation.trim().length > 80)
+      errs.designation = "Max 80 characters.";
+    if (fields.appointment_status && fields.appointment_status.trim().length > 80)
+      errs.appointment_status = "Max 80 characters.";
     const days = Number(fields.max_teaching_days);
     if (isNaN(days) || days < 1 || days > 6)
       errs.max_teaching_days = "Must be 1–6.";
@@ -78,6 +87,9 @@ export default function TeacherForm({ teacher, programs = [], onCancel, onSucces
       last_name:         fields.last_name.trim(),
       employee_no:       fields.employee_no.trim() || null,
       employment_type:   fields.employment_type,
+      position:          fields.position.trim() || null,
+      designation:       fields.designation.trim() || null,
+      appointment_status: fields.appointment_status.trim() || null,
       max_teaching_days: Number(fields.max_teaching_days),
       max_load_units:    Number(fields.max_load_units),
       max_teaching_hours: fields.max_teaching_hours === null || fields.max_teaching_hours === ""
@@ -232,6 +244,48 @@ export default function TeacherForm({ teacher, programs = [], onCancel, onSucces
                   <option key={p.code} value={p.code}>{p.code} — {p.name}</option>
                 ))}
               </select>
+            </div>
+
+            {/* Position / Designation / Appointment Status */}
+            <div className={styles.formGridV2} style={{ gridTemplateColumns: "1fr 1fr 1fr", marginBottom: 14 }}>
+              <div className={styles.formField}>
+                <label className={styles.formLabel}>Position <span className={styles.opt}>optional</span></label>
+                <input
+                  className={`${styles.inputV2} ${errors.position ? styles.inputError : ""}`}
+                  type="text"
+                  placeholder="Instructor I"
+                  value={fields.position}
+                  onChange={(e) => set("position", e.target.value)}
+                  disabled={submitting}
+                />
+                {errors.position && <span className={styles.fieldError}>{errors.position}</span>}
+              </div>
+
+              <div className={styles.formField}>
+                <label className={styles.formLabel}>Designation <span className={styles.opt}>optional</span></label>
+                <input
+                  className={`${styles.inputV2} ${errors.designation ? styles.inputError : ""}`}
+                  type="text"
+                  placeholder="e.g. Program Chair"
+                  value={fields.designation}
+                  onChange={(e) => set("designation", e.target.value)}
+                  disabled={submitting}
+                />
+                {errors.designation && <span className={styles.fieldError}>{errors.designation}</span>}
+              </div>
+
+              <div className={styles.formField}>
+                <label className={styles.formLabel}>Appointment Status <span className={styles.opt}>optional</span></label>
+                <input
+                  className={`${styles.inputV2} ${errors.appointment_status ? styles.inputError : ""}`}
+                  type="text"
+                  placeholder="Contract of Service"
+                  value={fields.appointment_status}
+                  onChange={(e) => set("appointment_status", e.target.value)}
+                  disabled={submitting}
+                />
+                {errors.appointment_status && <span className={styles.fieldError}>{errors.appointment_status}</span>}
+              </div>
             </div>
 
             {/* Max days + units — stepper row */}
