@@ -191,16 +191,21 @@ export default function ManagePanel({
   // page-wide isSaving flag the floating save bar already shows.
   const [savingEntryIds, setSavingEntryIds] = useState(() => new Set());
   // Two autoSaveChange calls can overlap (e.g. dragging a second subject to
-  // Unscheduled before the first one's save+refetch round trip has
-  // returned, on a slow connection) and their getEntriesForSection refetches
-  // can resolve out of order. Without a sequence guard, the EARLIER call's
-  // slower refetch can land last and overwrite the newer, more-current
-  // entries with a stale snapshot — visibly un-deleting/un-moving something
-  // that actually saved fine. appliedEntriesSeqRef only ever moves forward:
-  // a refetch is applied only if no later-started call's refetch already
-  // landed. Mirrors dragRequestIdRef's "ignore the superseded one" pattern.
-  const entriesSaveSeqRef   = useRef(0);
-  const appliedEntriesSeqRef = useRef(0);
+  // Unscheduled before the first one's save round trip has returned, on a
+  // slow connection). A sequence-number guard alone ("only apply a refetch
+  // if no later-STARTED call's refetch already landed") isn't actually
+  // enough — it only orders refetches by which call started first, not by
+  // which writes have actually committed. A real, confirmed case: call A
+  // starts, call B starts before A's write finishes, A's write (and
+  // refetch) resolves FIRST — a sequence guard happily applies it, but
+  // that snapshot was taken before B's own delete committed, so B's
+  // just-unscheduled block comes right back onto the grid even though it's
+  // also now sitting correctly in the pool — a visible duplicate. The fix
+  // is to count in-flight saves instead: only the call that brings the
+  // count back to 0 (i.e. genuinely the LAST one to finish writing, not
+  // just the last one to have started) does the one refetch, which by
+  // construction can only run after every overlapping write has landed.
+  const inFlightSavesRef = useRef(0);
   // Synchronous mirror of pendingChanges, same reasoning as
   // pooledSubjectsRef below — autoSaveChange reads/writes this instead of
   // the closed-over pendingChanges state so two overlapping calls can't
@@ -807,18 +812,31 @@ export default function ManagePanel({
   // flow, completely unchanged.
   async function autoSaveChange(change, poolItemId = null) {
     if (!activeTerm?.id) return false;
-    const mySeq     = ++entriesSaveSeqRef.current;
     const changeIds = changeIdsOf(change);
     setSavingEntryIds(prev => new Set([...prev, ...changeIds]));
     setIsSaving(true);
+    inFlightSavesRef.current += 1;
+    // Guards against double-decrementing — the success path settles right
+    // after its own write commits (see below), so the finally block's
+    // settle() becomes a no-op there; on a thrown error it's the finally
+    // block that actually decrements, since the success path's call is
+    // never reached.
+    let settled = false;
+    const settle = () => { if (!settled) { settled = true; inFlightSavesRef.current -= 1; } };
     try {
       await batchSaveEntryMoves({ termId: activeTerm.id, moves: [pendingChangeToMove(change)] });
 
-      const entryData = await getEntriesForSection(selectedSectionId, activeTerm.id);
-      // Only apply if no later-started autoSaveChange call's refetch has
-      // already landed — see entriesSaveSeqRef's comment above.
-      if (mySeq > appliedEntriesSeqRef.current) {
-        appliedEntriesSeqRef.current = mySeq;
+      // This call's own write just committed — settle it now, before the
+      // refetch, not in the shared finally below. If inFlightSavesRef is
+      // still above 0 here, some sibling call's write hasn't landed yet;
+      // skip refetching entirely and let THAT call's own eventual settle()
+      // (whichever one actually brings the count to 0) do the one refetch
+      // guaranteed to reflect every overlapping write, this one included —
+      // see inFlightSavesRef's own comment for the duplicate-block bug this
+      // replaced.
+      settle();
+      if (inFlightSavesRef.current === 0) {
+        const entryData = await getEntriesForSection(selectedSectionId, activeTerm.id);
         setEntries(entryData);
         setSavedEntries(entryData);
       }
@@ -848,6 +866,7 @@ export default function ManagePanel({
       setSaveError(err.message ?? "Failed to save changes.");
       return false;
     } finally {
+      settle();
       setIsSaving(false);
       setSavingEntryIds(prev => {
         const next = new Set(prev);
