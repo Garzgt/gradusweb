@@ -496,14 +496,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: 7px;
+  padding: 5px 9px;
   background: #fff;
   border: 1px solid #e4eaf2;
-  border-radius: 10px;
+  border-radius: 9px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.04);
 }
-.dayEndControlLabel { font-size: 0.82rem; color: #4b5568; }
+.dayEndControlLabel { font-size: 0.76rem; color: #4b5568; }
 .dayEndControlLabel strong { color: #1c3356; }
 .dayEndDriftNotice {
   display: inline-flex;
@@ -522,37 +522,39 @@
   vertical-align: middle;
 }
 .dayEndSelect {
-  height: 28px;
-  padding: 0 8px;
+  height: 25px;
+  padding: 0 6px;
   border: 1.5px solid #d0d8e4;
-  border-radius: 7px;
+  border-radius: 6px;
   background: #f9fbfd;
   color: #1c3356;
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
   transition: border-color 80ms ease;
 }
 .dayEndSelect:hover:not(:disabled) { border-color: #4a87d0; }
 .dayEndSelect:disabled { opacity: 0.45; cursor: not-allowed; }
-.tableControlsRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tableControlsRow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 /* ── Resting color visibility toggle (left of Day ends at) ── */
 .colorToggleControl {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
+  margin-left: 6px;
+  padding: 8px 14px;
   background: #fff;
   border: 1px solid #e4eaf2;
-  border-radius: 10px;
+  border-radius: 9px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.04);
 }
-.colorToggleSwatches { display: flex; align-items: center; gap: 7px; }
+.colorToggleSwatches { display: flex; align-items: center; gap: 9px; }
+.colorToggleSwatchWrap { position: relative; display: inline-flex; }
 .colorToggleSwatch {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
   border-width: 2px;
   border-style: solid;
   padding: 0;
@@ -573,22 +575,60 @@
   border-color: var(--swatch-border);
   opacity: 0.45;
 }
+/* One combined reset, sitting after every swatch rather than one per
+   swatch — resets all 5 colors in a single click. Disabled (not hidden)
+   when nothing's customized, so it's still discoverable at a glance. */
+.colorResetAllBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  margin-left: 2px;
+  border: 1.5px solid #d0d8e4;
+  border-radius: 6px;
+  background: #f9fbfd;
+  color: #4b5568;
+  cursor: pointer;
+  transition: background-color 100ms ease, border-color 100ms ease, color 100ms ease, transform 80ms ease;
+}
+.colorResetAllBtn:hover:not(:disabled) { background: #eef2f7; border-color: #9aabbc; color: #1c3356; transform: scale(1.08); }
+.colorResetAllBtn:disabled { opacity: 0.35; cursor: not-allowed; }
+/* Visually hidden, not display:none or zero-size — several browsers
+   silently refuse to open the native color picker on a programmatic
+   .click() when the <input type="color"> has no real rendering box at
+   all (0 width/height, or display:none). Anchored (1x1px) to its own
+   swatch via the wrap's position: relative, rather than one shared spot,
+   so the native picker it opens appears near the swatch that was actually
+   right-clicked instead of always popping up from the same corner. */
+.colorPickerHiddenInput {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  border: none;
+  padding: 0;
+  pointer-events: none;
+}
 
 /* ── Resting grid display mode (Per Row / Per Subject) ── */
 .rowDisplayModeControl {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 8px;
+  gap: 3px;
+  padding: 5px;
   background: #fff;
   border: 1px solid #e4eaf2;
-  border-radius: 10px;
+  border-radius: 9px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.04);
 }
 .rowDisplayModeBtn {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  padding: 5px 10px;
+  padding: 4px 8px;
   border: 1.5px solid #5a5a5a;
   border-radius: 6px;
   background: #fff;
@@ -607,23 +647,30 @@
 .unscheduleAllControl {
   display: flex;
   align-items: center;
-  padding: 8px 12px;
+  padding: 5px 9px;
   background: #fff;
   border: 1px solid #e4eaf2;
-  border-radius: 10px;
+  border-radius: 9px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.04);
 }
 .unscheduleAllBtn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
+  justify-content: center;
+  gap: 5px;
+  height: 25px;
+  /* Fixed rather than just a min — "Unscheduling…" plus its spinner is
+     wider than the resting "Unschedule All" label, and that width jump
+     was enough to push the whole box past the toolbar row's wrap point
+     the moment loading started. Same width in both states means the row
+     layout never shifts mid-click. */
+  width: 100px;
+  padding: 0 6px;
   border: 1.5px solid #d0d8e4;
-  border-radius: 7px;
+  border-radius: 6px;
   background: #f9fbfd;
   color: #1c3356;
-  font-size: 0.76rem;
+  font-size: 0.68rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -640,32 +687,21 @@
   animation: mSpin 0.65s linear infinite;
   flex-shrink: 0;
 }
-.unscheduleAllConfirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.unscheduleAllConfirmText { font-size: 0.78rem; color: #92400e; font-weight: 600; max-width: 360px; }
-.unscheduleAllConfirmCancel {
-  height: 26px;
-  padding: 0 10px;
-  border: 1.5px solid #d0d8e4;
-  border-radius: 6px;
-  background: #fff;
-  color: #4b5568;
-  font-size: 0.74rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.unscheduleAllConfirmCancel:hover { border-color: #9aabbc; }
+/* Sized to match .deleteModalCancelBtn (36px) since this now lives in the
+   same deleteModalFooter shell as that button, not the old 26px inline
+   toolbar row it used to sit in. */
 .unscheduleAllConfirmOk {
-  height: 26px;
-  padding: 0 12px;
+  height: 36px;
+  padding: 0 16px;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   background: linear-gradient(135deg, #b45309 0%, #d97706 100%);
   color: #fff;
-  font-size: 0.74rem;
+  font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  transition: opacity 80ms ease;
 }
 .unscheduleAllConfirmOk:hover { opacity: 0.9; }
 
@@ -1117,30 +1153,36 @@
   opacity: 1 !important;
 }
 
-/* ── Background availability cells (shown across entire grid during drag) ── */
+/* ── Background availability cells (shown across entire grid during drag) ──
+   Colors read from --status-KEY-bg-rgb/--status-KEY-border-rgb (set on an
+   ancestor by colorCssVars in DraggableScheduleTable.jsx) instead of a
+   hardcoded rgb triplet, so a color picked via the Show colors box's
+   right-click reaches the resting grid automatically. Each rule keeps its
+   own original alpha exactly as before — only the base rgb is now a
+   variable. */
 .bgAvailFree {
-  background: rgba(21,128,61,0.42) !important;
-  outline: 1px solid rgba(22,163,74,0.60);
+  background: rgba(var(--status-free-bg-rgb), 0.42) !important;
+  outline: 1px solid rgba(var(--status-free-border-rgb), 0.60);
   outline-offset: -1px;
 }
 .bgAvailVenueConflict {
-  background: rgba(217,119,6,0.22) !important;
-  outline: 1px solid rgba(217,119,6,0.35);
+  background: rgba(var(--status-venueConflict-bg-rgb), 0.22) !important;
+  outline: 1px solid rgba(var(--status-venueConflict-border-rgb), 0.35);
   outline-offset: -1px;
 }
 .bgAvailConflict {
-  background: rgba(220,38,38,0.22) !important;
-  outline: 1px solid rgba(220,38,38,0.35);
+  background: rgba(var(--status-blocked-bg-rgb), 0.22) !important;
+  outline: 1px solid rgba(var(--status-blocked-border-rgb), 0.35);
   outline-offset: -1px;
 }
 .bgAvailTeacherRoomOk {
-  background: rgba(139,92,246,0.22) !important;
-  outline: 1px solid rgba(139,92,246,0.35);
+  background: rgba(var(--status-teacherRoomOk-bg-rgb), 0.22) !important;
+  outline: 1px solid rgba(var(--status-teacherRoomOk-border-rgb), 0.35);
   outline-offset: -1px;
 }
 .bgAvailRoomUnavailable {
-  background: rgba(8,145,178,0.22) !important;
-  outline: 1px solid rgba(8,145,178,0.35);
+  background: rgba(var(--status-roomUnavailable-bg-rgb), 0.22) !important;
+  outline: 1px solid rgba(var(--status-roomUnavailable-border-rgb), 0.35);
   outline-offset: -1px;
 }
 /* Shown on every cell while the color-guide fetch is still in flight —
@@ -1153,34 +1195,35 @@
   outline-offset: -1px;
 }
 
-/* ── Drop zone visual states (hover — overrides bgAvail) ── */
+/* ── Drop zone visual states (hover — overrides bgAvail) ──
+   Same --status-KEY-*-rgb custom properties as .bgAvail* above. */
 .dropZoneValid {
-  background: rgba(21,128,61,0.42) !important;
-  outline: 2.5px solid #16a34a;
+  background: rgba(var(--status-free-bg-rgb), 0.42) !important;
+  outline: 2.5px solid rgb(var(--status-free-border-rgb));
   outline-offset: -1px;
   z-index: 1;
 }
 .dropZoneConflict {
-  background: rgba(220,38,38,0.40) !important;
-  outline: 2.5px solid #dc2626;
+  background: rgba(var(--status-blocked-bg-rgb), 0.40) !important;
+  outline: 2.5px solid rgb(var(--status-blocked-border-rgb));
   outline-offset: -1px;
   z-index: 1;
 }
 .dropZoneWarn {
-  background: rgba(217,119,6,0.38) !important;
-  outline: 2.5px solid #d97706;
+  background: rgba(var(--status-venueConflict-bg-rgb), 0.38) !important;
+  outline: 2.5px solid rgb(var(--status-venueConflict-border-rgb));
   outline-offset: -1px;
   z-index: 1;
 }
 .dropZoneTeacherRoomOk {
-  background: rgba(139,92,246,0.40) !important;
-  outline: 2.5px solid #8b5cf6;
+  background: rgba(var(--status-teacherRoomOk-bg-rgb), 0.40) !important;
+  outline: 2.5px solid rgb(var(--status-teacherRoomOk-border-rgb));
   outline-offset: -1px;
   z-index: 1;
 }
 .dropZoneRoomUnavailable {
-  background: rgba(8,145,178,0.40) !important;
-  outline: 2.5px solid #0891b2;
+  background: rgba(var(--status-roomUnavailable-bg-rgb), 0.40) !important;
+  outline: 2.5px solid rgb(var(--status-roomUnavailable-border-rgb));
   outline-offset: -1px;
   z-index: 1;
 }
@@ -1550,28 +1593,6 @@
   color: #dc2626;
   font-size: 0.82rem;
   font-weight: 600;
-}
-
-.manualScheduleBanner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  margin-bottom: 10px;
-  background: #f5f9ff;
-  border: 1px solid #cfe0f5;
-  border-radius: 9px;
-  color: #3a5a80;
-  font-size: 0.8rem;
-  font-weight: 500;
-  line-height: 1.4;
-}
-.manualScheduleBanner svg { flex-shrink: 0; color: #4a87d0; }
-.manualScheduleBannerLink {
-  margin: 0 4px;
-  font-weight: 700;
-  color: #2563eb;
-  text-decoration: underline;
 }
 
 /* ── Venue edit popover ── */

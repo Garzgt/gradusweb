@@ -85,6 +85,65 @@ function loadColorVisibility() {
   }
 }
 
+// ── Custom color values (right-click a swatch to recolor it) ───────────────
+// Every place a status's color shows up — the toggle swatch, the resting
+// grid fill, the hover highlight while dragging, and the Drop Guide legend
+// — is driven from the SAME rgb triplet, via the --status-KEY-bg-rgb /
+// --status-KEY-border-rgb custom properties set on both DOM roots this
+// component renders into (the main tree AND the portal, since a plain
+// inline style only cascades to actual descendants — see where these are
+// applied below). Defaults below are the exact rgb components the five
+// colors already used, hardcoded, throughout page.module.css — matching
+// them exactly means an admin who's never customized anything sees pixel-
+// identical output to before this feature existed. "free" (green) is the
+// one color whose default fill and border were already two distinct
+// shades (a deliberate two-tone); picking a custom color collapses that
+// back to one shade for both, the native color picker only returns one.
+const DEFAULT_COLOR_RGB = {
+  free:            { bgRgb: "21,128,61",  borderRgb: "22,163,74" },
+  venueConflict:   { bgRgb: "217,119,6",  borderRgb: "217,119,6" },
+  teacherRoomOk:   { bgRgb: "139,92,246", borderRgb: "139,92,246" },
+  roomUnavailable: { bgRgb: "8,145,178",  borderRgb: "8,145,178" },
+  blocked:         { bgRgb: "220,38,38",  borderRgb: "220,38,38" },
+};
+// The solid hex a swatch's border already renders as by default — also
+// what a right-click color picker opens pre-set to, so it starts on the
+// color actually on screen rather than some arbitrary neutral.
+const DEFAULT_COLOR_HEX = {
+  free: "#16a34a", venueConflict: "#d97706", teacherRoomOk: "#8b5cf6", roomUnavailable: "#0891b2", blocked: "#dc2626",
+};
+const COLOR_VALUES_STORAGE_KEY = "gradus-manage-color-values-v1";
+
+function loadCustomColors() {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(COLOR_VALUES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return {};
+    // Defend against a stale key no longer in DEFAULT_COLOR_HEX (a status
+    // that no longer exists) rather than carrying dead entries forward.
+    return Object.fromEntries(Object.entries(parsed).filter(([k]) => k in DEFAULT_COLOR_HEX));
+  } catch {
+    return {};
+  }
+}
+
+function hexToRgbTriplet(hex) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex ?? "");
+  if (!m) return null;
+  return `${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)}`;
+}
+
+// Effective rgb triplets for one status — the custom pick (same shade for
+// both roles) if set, otherwise the exact original two-role default.
+function effectiveColorRgb(key, customColors) {
+  const customHex = customColors[key];
+  const customRgb = customHex ? hexToRgbTriplet(customHex) : null;
+  if (customRgb) return { bgRgb: customRgb, borderRgb: customRgb };
+  return DEFAULT_COLOR_RGB[key] ?? { bgRgb: "0,0,0", borderRgb: "0,0,0" };
+}
+
 // Same bucketing the idle-cell render branch already uses to pick a CSS
 // class from bgStatus (see the bgStatus === … chain below) — kept as one
 // shared function so the toggle box and the actual paint logic can never
@@ -97,6 +156,18 @@ function colorKeyForBgStatus(status) {
   if (status === "conflict-room")  return "roomUnavailable";
   if (status === "conflict" || status?.startsWith("conflict-")) return "blocked";
   return null;
+}
+
+// Drop Guide legend swatch style — reads the same --status-KEY-*-rgb custom
+// properties colorCssVars sets on an ancestor (see its own comment), so a
+// custom color picked via right-click reaches the legend automatically with
+// no extra plumbing. Pure CSS var() lookups, no customColors dependency
+// needed here at all.
+function legendSwatchStyle(key) {
+  return {
+    background: `rgba(var(--status-${key}-bg-rgb), 0.55)`,
+    border: `2px solid rgb(var(--status-${key}-border-rgb))`,
+  };
 }
 
 // ── Resting grid display mode ───────────────────────────────────────────────
@@ -325,15 +396,18 @@ export default function DraggableScheduleTable({
   // ManualSubjectPool.jsx).
   const [activeDragPart,  setActiveDragPart]  = useState(null);
 
-  // "Unschedule All" arm-then-confirm — local UI state only, the actual
-  // move happens in onUnscheduleAll (ManagePanel.jsx) once confirmed.
-  const [unscheduleAllArmed, setUnscheduleAllArmed] = useState(false);
-  const unscheduleAllTimerRef = useRef(null);
+  // "Unschedule All" confirmation modal — local UI state only, the actual
+  // move happens in onUnscheduleAll (ManagePanel.jsx) once confirmed. Used
+  // to be an inline arm-then-auto-expire row swap in the toolbar itself;
+  // replaced with a real modal (same shell as ManagePanel.jsx's Delete
+  // Schedules modal) so it doesn't resize the toolbar and doesn't need a
+  // timeout — a modal just stays open until the admin explicitly acts.
+  const [unscheduleAllConfirmOpen, setUnscheduleAllConfirmOpen] = useState(false);
 
   // Resting background color visibility toggles — a personal display
   // preference, not schedule data, so it's kept in localStorage rather than
   // the DB and intentionally NOT scoped to section/term/sectionCode (unlike
-  // unscheduleAllArmed just above) — an admin's choice to hide a color
+  // unscheduleAllConfirmOpen just above) — an admin's choice to hide a color
   // should stick no matter which section they're looking at.
   const [visibleColors, setVisibleColors] = useState(loadColorVisibility);
   useEffect(() => {
@@ -342,6 +416,54 @@ export default function DraggableScheduleTable({
   const toggleColorVisibility = useCallback((key) => {
     setVisibleColors((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
+
+  // Custom color values — right-click a swatch to recolor it, same
+  // persistence pattern as visibleColors above. One real <input
+  // type="color"> per status (colorPickerRefs, keyed by color key) rather
+  // than a single shared input re-targeted on every right-click — a
+  // native color picker popup is effectively modal, and re-pointing one
+  // shared input at a new key while the browser is still in the middle of
+  // dismissing the PREVIOUS popup proved unreliable (right-clicking a
+  // second swatch while the first one's picker was still up silently did
+  // nothing, needing an unrelated click elsewhere first to "reset" it).
+  // Five independent inputs don't have that hand-off at all — each one's
+  // open/close lifecycle is its own.
+  const [customColors, setCustomColors] = useState(loadCustomColors);
+  useEffect(() => {
+    try { window.localStorage.setItem(COLOR_VALUES_STORAGE_KEY, JSON.stringify(customColors)); } catch { /* ignore */ }
+  }, [customColors]);
+  const colorPickerRefs = useRef({});
+  const openColorPicker = useCallback((key) => {
+    const input = colorPickerRefs.current[key];
+    if (!input) return;
+    input.value = customColors[key] ?? DEFAULT_COLOR_HEX[key] ?? "#000000";
+    input.click();
+  }, [customColors]);
+  const handleColorPickerChange = useCallback((key, e) => {
+    setCustomColors((prev) => ({ ...prev, [key]: e.target.value }));
+  }, []);
+  // One combined reset for all 5 colors — a per-swatch reset icon used to
+  // sit on each customized swatch individually; replaced with a single
+  // button after the swatches instead, so resetting is one click regardless
+  // of how many colors were changed.
+  const resetAllCustomColors = useCallback(() => setCustomColors({}), []);
+
+  // CSS custom properties for every status's effective color, applied on
+  // BOTH DOM roots this component renders into (see the two style={colorCssVars}
+  // usages below) — a plain inline style only cascades to real descendants,
+  // and the Drop Guide legend/tooltip render through a separate createPortal
+  // tree, so the main grid root alone wouldn't reach it. page.module.css's
+  // .bgAvailFree/.dropZoneValid/etc. and the legend's own swatch style all
+  // read these instead of a hardcoded rgb triplet now.
+  const colorCssVars = useMemo(() => {
+    const vars = {};
+    for (const key of Object.keys(DEFAULT_COLOR_RGB)) {
+      const { bgRgb, borderRgb } = effectiveColorRgb(key, customColors);
+      vars[`--status-${key}-bg-rgb`]     = bgRgb;
+      vars[`--status-${key}-border-rgb`] = borderRgb;
+    }
+    return vars;
+  }, [customColors]);
 
   // Resting grid display mode — same persistence pattern as visibleColors
   // above, see ROW_DISPLAY_MODE_STORAGE_KEY's own comment for what each
@@ -425,30 +547,24 @@ export default function DraggableScheduleTable({
     return () => window.removeEventListener("keydown", handler);
   }, [clickMoveEntry]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── "Unschedule All" arm/confirm lifecycle ────────────────────────────────
-  // Switching sections always disarms — a confirm armed for one section's
+  // ── "Unschedule All" confirmation modal lifecycle ─────────────────────────
+  // Switching sections always closes it — a confirm open for one section's
   // count/code can never be fired against a different one.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setUnscheduleAllArmed(false);
+    setUnscheduleAllConfirmOpen(false);
   }, [sectionCode]);
 
-  // Escape cancels the armed confirm too, same affordance already trained
-  // for every other in-progress action in this component.
+  // Escape closes it too, same affordance already trained for every other
+  // in-progress action in this component.
   useEffect(() => {
-    if (!unscheduleAllArmed) return;
+    if (!unscheduleAllConfirmOpen) return;
     function handler(e) {
-      if (e.key === "Escape") {
-        clearTimeout(unscheduleAllTimerRef.current);
-        setUnscheduleAllArmed(false);
-      }
+      if (e.key === "Escape") setUnscheduleAllConfirmOpen(false);
     }
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [unscheduleAllArmed]);
-
-  // Clear the auto-disarm timer on unmount.
-  useEffect(() => () => clearTimeout(unscheduleAllTimerRef.current), []);
+  }, [unscheduleAllConfirmOpen]);
 
   // ── Right-click also cancels — either click-move or an in-progress native
   // (press-and-hold) drag. preventDefault suppresses the browser's own
@@ -895,7 +1011,7 @@ export default function DraggableScheduleTable({
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
-      <div className={styles.tableAndPoolRow}>
+      <div className={styles.tableAndPoolRow} style={colorCssVars}>
       <div className={styles.tableColumn}>
       <div className={styles.tableWrap}>
         <div className={styles.grid} style={{ gridTemplateRows: `30px 30px repeat(${TIME_SLOTS.length}, ${GRID_ROW_PX}px)` }}>
@@ -1127,20 +1243,52 @@ export default function DraggableScheduleTable({
         <div className={styles.colorToggleSwatches}>
           {COLOR_TOGGLE_DEFS.map((def) => {
             const isOn = visibleColors[def.key] !== false;
+            const { bgRgb, borderRgb } = effectiveColorRgb(def.key, customColors);
             return (
-              <button
-                key={def.key}
-                type="button"
-                className={`${styles.colorToggleSwatch} ${isOn ? styles.colorToggleSwatchOn : styles.colorToggleSwatchOff}`}
-                style={{ "--swatch-bg": def.bg, "--swatch-border": def.border }}
-                onClick={() => toggleColorVisibility(def.key)}
-                aria-pressed={isOn}
-                aria-label={`${def.label} — ${isOn ? "shown" : "hidden"} on the resting grid. Click to ${isOn ? "hide" : "show"}.`}
-                title={`${def.label} — click to ${isOn ? "hide" : "show"}`}
-              />
+              <div key={def.key} className={styles.colorToggleSwatchWrap}>
+                <button
+                  type="button"
+                  className={`${styles.colorToggleSwatch} ${isOn ? styles.colorToggleSwatchOn : styles.colorToggleSwatchOff}`}
+                  style={{ "--swatch-bg": `rgba(${bgRgb},0.55)`, "--swatch-border": `rgb(${borderRgb})` }}
+                  onClick={() => toggleColorVisibility(def.key)}
+                  onContextMenu={(e) => { e.preventDefault(); openColorPicker(def.key); }}
+                  aria-pressed={isOn}
+                  aria-label={`${def.label} — ${isOn ? "shown" : "hidden"} on the resting grid. Click to ${isOn ? "hide" : "show"}. Right-click to recolor.`}
+                  title={`${def.label} — click to ${isOn ? "hide" : "show"}, right-click to recolor`}
+                />
+                {/* This swatch's own native color picker — right-click above
+                    opens it pre-set to the current color (see
+                    openColorPicker). One per swatch, not shared, so right-
+                    clicking a different swatch while this one's popup is
+                    still open doesn't need an unrelated click first to
+                    reset it (see colorPickerRefs' own comment). Visually
+                    hidden but still clickable, not display:none or zero-
+                    size, either of which silently no-ops .click() in some
+                    browsers. */}
+                <input
+                  ref={(el) => { colorPickerRefs.current[def.key] = el; }}
+                  type="color"
+                  className={styles.colorPickerHiddenInput}
+                  onChange={(e) => handleColorPickerChange(def.key, e)}
+                  aria-hidden="true"
+                  tabIndex={-1}
+                />
+              </div>
             );
           })}
         </div>
+        <button
+          type="button"
+          className={styles.colorResetAllBtn}
+          onClick={resetAllCustomColors}
+          disabled={Object.keys(customColors).length === 0}
+          aria-label="Reset all colors to their defaults"
+          title="Reset all colors to their defaults"
+        >
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+          </svg>
+        </button>
       </div>
 
       <div className={styles.rowDisplayModeControl} role="group" aria-label="Resting grid display mode">
@@ -1207,50 +1355,81 @@ export default function DraggableScheduleTable({
       </div>
 
       <div className={styles.unscheduleAllControl}>
-        {!unscheduleAllArmed ? (
-          <button
-            type="button"
-            className={styles.unscheduleAllBtn}
-            disabled={isUnschedulingAll || Boolean(activeId) || Boolean(clickMoveEntry) || !unscheduleAllEligibleCount}
-            title={
-              !unscheduleAllEligibleCount
-                ? "Nothing on this screen can be moved to Unscheduled right now."
-                : `Move all ${unscheduleAllEligibleCount} subject(s) in ${sectionCode} back to Unscheduled.`
-            }
-            onClick={() => {
-              setUnscheduleAllArmed(true);
-              clearTimeout(unscheduleAllTimerRef.current);
-              unscheduleAllTimerRef.current = setTimeout(() => setUnscheduleAllArmed(false), 6000);
-            }}
-          >
-            {isUnschedulingAll && <span className={styles.unscheduleAllSpinner} />}
-            {isUnschedulingAll ? "Unscheduling…" : "Unschedule All"}
-          </button>
-        ) : (
-          <div className={styles.unscheduleAllConfirm}>
-            <span className={styles.unscheduleAllConfirmText}>
-              Move all {unscheduleAllEligibleCount} subject{unscheduleAllEligibleCount === 1 ? "" : "s"} in {sectionCode} back to Unscheduled?
-              {unscheduleAllSkippedCount > 0 ? ` (${unscheduleAllSkippedCount} published will stay.)` : ""}
-            </span>
-            <button
-              type="button"
-              className={styles.unscheduleAllConfirmCancel}
-              onClick={() => { clearTimeout(unscheduleAllTimerRef.current); setUnscheduleAllArmed(false); }}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className={styles.unscheduleAllConfirmOk}
-              onClick={() => { clearTimeout(unscheduleAllTimerRef.current); setUnscheduleAllArmed(false); onUnscheduleAll?.(); }}
-            >
-              Confirm
-            </button>
+        <button
+          type="button"
+          className={styles.unscheduleAllBtn}
+          disabled={isUnschedulingAll || Boolean(activeId) || Boolean(clickMoveEntry) || !unscheduleAllEligibleCount}
+          title={
+            !unscheduleAllEligibleCount
+              ? "Nothing on this screen can be moved to Unscheduled right now."
+              : `Move all ${unscheduleAllEligibleCount} subject(s) in ${sectionCode} back to Unscheduled.`
+          }
+          onClick={() => setUnscheduleAllConfirmOpen(true)}
+        >
+          {isUnschedulingAll && <span className={styles.unscheduleAllSpinner} />}
+          {isUnschedulingAll ? "Unscheduling…" : "Unschedule All"}
+        </button>
+      </div>
+      </div>
+      </div>
+
+      {/* ── "Unschedule All" confirm modal — same shell ManagePanel.jsx's own
+          Delete Schedules modal uses (deleteModal*), so a bulk action on
+          this page always looks like the same kind of decision, not two
+          different patterns. Doesn't need a portal — position: fixed
+          escapes this component's own DOM nesting regardless, same as
+          ViewScheduleModal.jsx elsewhere in Manage. */}
+      {unscheduleAllConfirmOpen && (
+        <div
+          className={styles.deleteModalOverlay}
+          onClick={(e) => e.target === e.currentTarget && setUnscheduleAllConfirmOpen(false)}
+        >
+          <div className={styles.deleteModal}>
+            <div className={styles.deleteModalHeader}>
+              <div className={styles.deleteModalHeaderLeft}>
+                <span className={styles.deleteCardHeaderIcon}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                  </svg>
+                </span>
+                <div>
+                  <p className={styles.deleteCardTitle}>Unschedule All</p>
+                  <p className={styles.deleteCardSub}>Moves every eligible subject in this section back to Unscheduled.</p>
+                </div>
+              </div>
+              <button className={styles.deleteModalClose} onClick={() => setUnscheduleAllConfirmOpen(false)} aria-label="Close">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <div className={styles.deleteModalBody}>
+              <div className={styles.deleteModalSummary}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+                <p className={styles.deleteHint}>
+                  Move all <strong>{unscheduleAllEligibleCount}</strong> subject{unscheduleAllEligibleCount === 1 ? "" : "s"} in{" "}
+                  <strong>{sectionCode}</strong> back to Unscheduled?
+                  {unscheduleAllSkippedCount > 0 ? ` ${unscheduleAllSkippedCount} published will stay.` : ""}
+                </p>
+              </div>
+            </div>
+            <div className={styles.deleteModalFooter}>
+              <button type="button" className={styles.deleteModalCancelBtn} onClick={() => setUnscheduleAllConfirmOpen(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.unscheduleAllConfirmOk}
+                onClick={() => { setUnscheduleAllConfirmOpen(false); onUnscheduleAll?.(); }}
+              >
+                Confirm
+              </button>
+            </div>
           </div>
-        )}
-      </div>
-      </div>
-      </div>
+        </div>
+      )}
 
       {/* ── Unscheduled pool — lives inside DndContext so the drag-out gesture works ── */}
       <ManualSubjectPool
@@ -1275,7 +1454,11 @@ export default function DraggableScheduleTable({
 
       {/* ── Portals: tooltip + legend + click-move banner ── */}
       {typeof document !== "undefined" && activeEntry && createPortal(
-        <>
+        // A real element (not a bare fragment) so colorCssVars can be set
+        // here too — this portal renders straight into document.body, a
+        // separate DOM subtree from the main grid root above, so the
+        // legend below needs its own copy of the same custom properties.
+        <div style={colorCssVars}>
           {/* Drop indicator tooltip near cursor */}
           {tooltipInfo && cursorPos.x > 0 && (
             <div
@@ -1313,7 +1496,7 @@ export default function DraggableScheduleTable({
             )}
 
             <div className={styles.dragLegendItem}>
-              <span className={styles.dragLegendSwatch} style={{ background: "rgba(21,128,61,0.55)", border: "2px solid #16a34a" }} />
+              <span className={styles.dragLegendSwatch} style={legendSwatchStyle("free")} />
               <div className={styles.dragLegendItemBody}>
                 <span className={styles.dragLegendItemLabel}>Free slot</span>
                 <span className={styles.dragLegendItemSub}>Teacher, section &amp; room available</span>
@@ -1321,7 +1504,7 @@ export default function DraggableScheduleTable({
             </div>
 
             <div className={styles.dragLegendItem}>
-              <span className={styles.dragLegendSwatch} style={{ background: "rgba(217,119,6,0.55)", border: "2px solid #d97706" }} />
+              <span className={styles.dragLegendSwatch} style={legendSwatchStyle("venueConflict")} />
               <div className={styles.dragLegendItemBody}>
                 <span className={styles.dragLegendItemLabel}>Room auto-switch</span>
                 <span className={styles.dragLegendItemSub}>Room busy — a free room is assigned</span>
@@ -1329,7 +1512,7 @@ export default function DraggableScheduleTable({
             </div>
 
             <div className={styles.dragLegendItem}>
-              <span className={styles.dragLegendSwatch} style={{ background: "rgba(139,92,246,0.55)", border: "2px solid #8b5cf6" }} />
+              <span className={styles.dragLegendSwatch} style={legendSwatchStyle("teacherRoomOk")} />
               <div className={styles.dragLegendItemBody}>
                 <span className={styles.dragLegendItemLabel}>Teacher busy, room OK</span>
                 <span className={styles.dragLegendItemSub}>Teacher can&apos;t make it, but a room is free</span>
@@ -1337,7 +1520,7 @@ export default function DraggableScheduleTable({
             </div>
 
             <div className={styles.dragLegendItem}>
-              <span className={styles.dragLegendSwatch} style={{ background: "rgba(8,145,178,0.55)", border: "2px solid #0891b2" }} />
+              <span className={styles.dragLegendSwatch} style={legendSwatchStyle("roomUnavailable")} />
               <div className={styles.dragLegendItemBody}>
                 <span className={styles.dragLegendItemLabel}>No room available</span>
                 <span className={styles.dragLegendItemSub}>Teacher is free, but no room fits</span>
@@ -1345,7 +1528,7 @@ export default function DraggableScheduleTable({
             </div>
 
             <div className={styles.dragLegendItem}>
-              <span className={styles.dragLegendSwatch} style={{ background: "rgba(220,38,38,0.55)", border: "2px solid #dc2626" }} />
+              <span className={styles.dragLegendSwatch} style={legendSwatchStyle("blocked")} />
               <div className={styles.dragLegendItemBody}>
                 <span className={styles.dragLegendItemLabel}>Blocked</span>
                 <span className={styles.dragLegendItemSub}>Neither teacher nor room works, or section conflict</span>
@@ -1363,7 +1546,7 @@ export default function DraggableScheduleTable({
               &nbsp;to cancel
             </div>
           )}
-        </>,
+        </div>,
         document.body
       )}
     </DndContext>

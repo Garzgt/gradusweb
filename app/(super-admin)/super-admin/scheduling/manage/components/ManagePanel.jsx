@@ -360,7 +360,6 @@ export default function ManagePanel({
   const [liveConflicts,    setLiveConflicts]    = useState(totalConflicts ?? 0);
 
   const selectedSection  = sections.find(s => s.id === selectedSectionId) ?? null;
-  const hasEntries       = entries.length > 0;
   const hasSubjects      = subjects.length > 0;
   const selectedProgram  = programs.find(p => p.id === deleteProgramId) ?? null;
 
@@ -1273,7 +1272,23 @@ export default function ManagePanel({
       }));
       if (existing) {
         nextPool = nextPool.map(item => item.poolItemId === existing.poolItemId
-          ? { ...item, sourceEntryIds: [...new Set([...item.sourceEntryIds, ...group.map(e => e.id)])], parts: [...item.parts, ...newParts] }
+          ? {
+              ...item,
+              sourceEntryIds: [...new Set([...item.sourceEntryIds, ...group.map(e => e.id)])],
+              // Drop every currently-placed part before appending the fresh
+              // replacements below — this is the part of a split/multi-part
+              // subject whose grid row IS one of this group's entries, about
+              // to be deleted by the "unschedule" save just below. Appending
+              // onto the untouched array used to leave that stale
+              // placed:true part sitting there forever (its real row gone,
+              // nothing left pointing back to it), which kept anyPlaced
+              // stuck true — "Placed" pill and disabled duration buttons
+              // never cleared even once everything was genuinely back in
+              // the pool. A part already sitting unplaced (this subject's
+              // other, never-dragged-out session) is untouched by the
+              // filter, same as before.
+              parts: [...item.parts.filter((p) => !p.placed), ...newParts],
+            }
           : item);
       } else {
         const first = group[0];
@@ -1982,14 +1997,6 @@ export default function ManagePanel({
                 <div className={styles.saveErrorBanner}>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                   {saveError}
-                </div>
-              )}
-              {!hasEntries && (
-                <div className={styles.manualScheduleBanner}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                  This section hasn&apos;t been generated yet — every required subject is sitting in the pool below, ready to configure by hand. Or use
-                  <Link href="/super-admin/scheduling/generate" className={styles.manualScheduleBannerLink}>Generate</Link>
-                  to build it automatically instead.
                 </div>
               )}
               <div className={styles.tableCard}>
