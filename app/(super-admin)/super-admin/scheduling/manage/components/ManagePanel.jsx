@@ -181,6 +181,11 @@ export default function ManagePanel({
   const [pendingChanges, setPendingChanges] = useState([]);
   const [isSaving,       setIsSaving]       = useState(false);
   const [saveError,      setSaveError]      = useState(null);
+  // "Unschedule All" (current section's whole timetable, moved to the
+  // Unscheduled pool in one action) — own loading flag, separate from the
+  // generic isSaving above, so the toolbar button's own spinner/disabled
+  // state doesn't get tangled up with unrelated single-entry saves.
+  const [isUnschedulingAll, setIsUnschedulingAll] = useState(false);
   // Entry ids currently mid-autoSaveChange — lets the specific block(s)
   // being saved show their own loading effect, instead of only the
   // page-wide isSaving flag the floating save bar already shows.
@@ -405,6 +410,21 @@ export default function ManagePanel({
   }));
 
   const visiblePooledSubjects = [...manuallyPooledSubjects, ...generationGapItems];
+
+  // "Unschedule All" eligibility — mirrors the same rules a single
+  // drag-to-pool already enforces: published/locked entries can't be
+  // dragged at all (see ScheduleBlock.jsx's DraggableBlock), so bulk must
+  // skip them too rather than force something a single drag can't do.
+  // _isPoolPart entries are excluded — see handleUnscheduleAllOnScreen's
+  // own comment for why that's safe to leave untouched here.
+  const unscheduleAllTargets = entries.filter(e =>
+    !e._isPoolPart &&
+    e.schedule_status !== "published" &&
+    POOL_ELIGIBLE_SUBJECT_TYPES.has(e.subjects?.subject_type)
+  );
+  const unscheduleAllSkippedCount = entries.filter(e =>
+    !e._isPoolPart && e.schedule_status === "published"
+  ).length;
 
   // ── Grid end time (Manage-only — never affects auto-generation) ────────────
   async function handleSetDayEndTime(newEndTime) {
@@ -1208,6 +1228,91 @@ export default function ManagePanel({
     if (!ok) revert();
   }
 
+  // Bulk version of handleDropToPool — moves every eligible subject
+  // currently shown for the selected section back to the Unscheduled pool
+  // in one action, instead of dragging each block out individually.
+  // Builds all the pool-item state itself (reusing the exact same
+  // pattern-detection and existing-item-merge logic handleDropToPool uses
+  // for one entry at a time, just grouped per subject), then saves with a
+  // SINGLE call to autoSaveChange carrying every target id — one network
+  // round trip no matter how many subjects are being unscheduled, instead
+  // of one round trip per subject.
+  //
+  // _isPoolPart entries are excluded from the target set entirely (see
+  // unscheduleAllTargets above) rather than handled here — tracing every
+  // placement path (handlePoolPlace) shows an unsaved pool part on the
+  // grid always either auto-saves immediately or fully reverts on any
+  // conflict, so there's no steady-state case of one sitting around
+  // waiting for a manual save. Re-deriving handleDropToPool's
+  // reopen-vs-merge-vs-fresh branching for a state that doesn't
+  // realistically occur here isn't worth the complexity; a stray one (only
+  // possible mid-flight during another save) is simply left on the grid
+  // untouched, same as a published entry.
+  async function handleUnscheduleAllOnScreen() {
+    if (!activeTerm?.id || !selectedSectionId || unscheduleAllTargets.length === 0) return;
+
+    const bySubject = new Map();
+    for (const e of unscheduleAllTargets) {
+      if (!bySubject.has(e.subject_id)) bySubject.set(e.subject_id, []);
+      bySubject.get(e.subject_id).push(e);
+    }
+
+    const prevPool = pooledSubjectsRef.current;
+    let nextPool = prevPool;
+    for (const [subjectId, group] of bySubject) {
+      const existing = nextPool.find(item =>
+        item.sectionId === selectedSectionId && item.subject?.id === subjectId
+      );
+      // Drop the old room for every part — unscheduling starts fresh, same
+      // reasoning as handleDropToPool's own "reopen" branch: placing it
+      // back anywhere later always does a brand new room search instead of
+      // first trying a room that may be taken by then.
+      const newParts = group.map(e => ({
+        partId: crypto.randomUUID(), sessionType: e.session_type,
+        durationMinutes: e.duration_minutes, venueId: null, venue: null, placed: false,
+      }));
+      if (existing) {
+        nextPool = nextPool.map(item => item.poolItemId === existing.poolItemId
+          ? { ...item, sourceEntryIds: [...new Set([...item.sourceEntryIds, ...group.map(e => e.id)])], parts: [...item.parts, ...newParts] }
+          : item);
+      } else {
+        const first = group[0];
+        const t = first.subjects?.subject_type;
+        const pattern = t === "lecture_only" ? (group.length >= 2 ? "split" : "single_day")
+          : t === "lecture_lab" ? (group.length >= 2 ? "split_lec_lab" : "combined_lec_lab")
+          : t === "ojt" ? "ojt" : "pe";
+        nextPool = [...nextPool, {
+          poolItemId: crypto.randomUUID(), subject: first.subjects, sectionId: selectedSectionId,
+          teacherId: first.teacher_id, teacher: first.teachers, pattern,
+          sourceEntryIds: group.map(e => e.id), parts: newParts,
+        }];
+      }
+    }
+
+    const prevEntries = entries;
+    const targetIds = new Set(unscheduleAllTargets.map(e => e.id));
+    pooledSubjectsRef.current = nextPool;
+    setPooledSubjects(nextPool);
+    setEntries(prev => prev.filter(e => !targetIds.has(e.id)));
+    setIsUnschedulingAll(true);
+
+    const ok = await autoSaveChange({ type: "unschedule", entryIds: [...targetIds] });
+    setIsUnschedulingAll(false);
+
+    if (!ok) {
+      pooledSubjectsRef.current = prevPool;
+      setPooledSubjects(prevPool);
+      setEntries(prevEntries);
+      showPoolToast("Failed to unschedule — nothing was changed. Please try again.");
+      return;
+    }
+    const n = targetIds.size;
+    showPoolToast(
+      `Moved ${n} subject${n === 1 ? "" : "s"} to Unscheduled` +
+      (unscheduleAllSkippedCount > 0 ? ` (${unscheduleAllSkippedCount} published ${unscheduleAllSkippedCount === 1 ? "entry stays" : "entries stay"} locked).` : ".")
+    );
+  }
+
   // Placing a pool part onto the grid — mirrors handleDrop, but the entry
   // doesn't exist in the DB yet (checkNewEntryConflicts + an insert-shaped
   // pending change, instead of checkDropConflicts + an update).
@@ -1918,6 +2023,11 @@ export default function ManagePanel({
                   gridHourlyView={gridHourlyView}
                   isAdjustingGridView={isAdjustingGridView}
                   onSetGridHourlyView={handleSetGridHourlyView}
+                  onUnscheduleAll={handleUnscheduleAllOnScreen}
+                  isUnschedulingAll={isUnschedulingAll}
+                  unscheduleAllEligibleCount={unscheduleAllTargets.length}
+                  unscheduleAllSkippedCount={unscheduleAllSkippedCount}
+                  sectionCode={selectedSection?.section_code ?? ""}
                 />
               </div>
             </>

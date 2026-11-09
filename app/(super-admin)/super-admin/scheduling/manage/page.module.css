@@ -537,6 +537,76 @@
 .dayEndSelect:disabled { opacity: 0.45; cursor: not-allowed; }
 .tableControlsRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
+/* "Unschedule All" — sits in the same row as Day ends at / Grid view, so
+   the resting button matches their neutral styling instead of looking
+   alarmingly different from its neighbors; the amber/caution treatment
+   (same palette as the "unsaved" header pill) only appears once armed,
+   at the point of actually committing. */
+.unscheduleAllControl {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+}
+.unscheduleAllBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1.5px solid #d0d8e4;
+  border-radius: 7px;
+  background: #f9fbfd;
+  color: #1c3356;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 80ms ease;
+}
+.unscheduleAllBtn:hover:not(:disabled) { border-color: #4a87d0; }
+.unscheduleAllBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.unscheduleAllSpinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(28,51,86,0.25);
+  border-top-color: #1c3356;
+  animation: mSpin 0.65s linear infinite;
+  flex-shrink: 0;
+}
+.unscheduleAllConfirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.unscheduleAllConfirmText { font-size: 0.78rem; color: #92400e; font-weight: 600; max-width: 360px; }
+.unscheduleAllConfirmCancel {
+  height: 26px;
+  padding: 0 10px;
+  border: 1.5px solid #d0d8e4;
+  border-radius: 6px;
+  background: #fff;
+  color: #4b5568;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.unscheduleAllConfirmCancel:hover { border-color: #9aabbc; }
+.unscheduleAllConfirmOk {
+  height: 26px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #b45309 0%, #d97706 100%);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.unscheduleAllConfirmOk:hover { opacity: 0.9; }
+
 /* ── Timetable card ── */
 .tableCard { background: #fff; border: 1px solid #e4eaf2; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); overflow: hidden; }
 .tableAndPoolRow { display: flex; align-items: stretch; gap: 14px; }
@@ -612,11 +682,15 @@
 .timeLabelHour { border-bottom: 1px solid #4f4f4f; }
 /* Hourly display mode: suppresses the mid-hour seam (between e.g.
    7:00-7:30 and 7:30-8:00) so the pair reads as one continuous hour box.
-   Matches .timeLabel's own background exactly, so the line disappears
-   rather than just fades — the real hour-to-hour boundary (7:30-8:00 to
-   8:00-8:30) stays visible via .timeLabelHour, promoted onto the OTHER
-   row of the pair; see DraggableScheduleTable.jsx's canMerge logic. */
-.timeLabelHourSuppressed { border-bottom: 1px solid #efefef; }
+   No border at all, not just color-matched to .timeLabel's plain
+   background — a color-matched border only stays invisible against THAT
+   one background, and breaks the moment .timeLabelActive (or any future
+   state) paints a different background underneath it. Removing it
+   outright is immune to that by construction. The real hour-to-hour
+   boundary (7:30-8:00 to 8:00-8:30) stays visible via .timeLabelHour,
+   promoted onto the OTHER row of the pair; see DraggableScheduleTable.jsx's
+   canMerge logic. */
+.timeLabelHourSuppressed { border-bottom: none; }
 /* Hourly mode's merged "H:00 -H:00" text — a separate overlay spanning
    both real rows of the pair (grid-row: "N / span 2"), so the label sits
    vertically centered across the FULL merged box instead of inside just
@@ -632,14 +706,18 @@
   justify-content: flex-start;
   padding: 0 5px;
   pointer-events: none;
-  /* The pair's SECOND row comes later in the page's structure and paints
-     its own solid background on top of anything it overlaps with by
-     default — without this, that second row cuts across the middle of
-     this centered label, covering its bottom half. z-index works on grid
-     items even without position set, so this alone is enough to make the
-     label paint above both of the pair's own cells. */
-  z-index: 2;
+  /* Both of the pair's own rows paint below this (z-index 2 or auto) —
+     including .timeLabelActive at z-index 2, which must not be able to
+     cover this label's text when the admin is hovering/dragging over
+     either half of a merged pair (see .timeLabelMergedActive below). */
+  z-index: 3;
 }
+/* Applied when either real row of this merged pair is the active drag
+   target (see DraggableScheduleTable.jsx's isRowActive) — both rows
+   underneath already turn navy via .timeLabelActive in that case, so this
+   only needs to re-color the text to match, the same treatment
+   .timeLabelActive .timeLabelText already gets. */
+.timeLabelMergedActive .timeLabelText { color: #ffffff; font-weight: 800; }
 .timeLabelText { font-size: 0.7rem; font-weight: 600; color: #1c1c1c; white-space: nowrap; }
 
 /* Glows for the exact rows a dragged subject would occupy — lets the admin
@@ -661,8 +739,15 @@
   background: #e9e9e9;
 }
 .bgCellHour { border-bottom: 1px solid #4f4f4f; }
-/* Mirror of .timeLabelHourSuppressed, matching .bgCell's own background. */
-.bgCellHourSuppressed { border-bottom: 1px solid #e9e9e9; }
+/* Mirror of .timeLabelHourSuppressed — no border, not color-matched. This
+   is the one that actually matters most: every hover/status color in the
+   drag color guide below (.bgAvailFree, .dropZoneConflict, etc.) sets its
+   own !important background, and a color-matched border would have shown
+   through as a seam across the middle of a merged, colored cell the same
+   way it did on the ruler — removing the border outright is immune to
+   every one of those colors at once, current and future, instead of
+   needing a compound override per status class. */
+.bgCellHourSuppressed { border-bottom: none; }
 
 /* ── Schedule blocks ── */
 .block {

@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
-import { getTermScheduleDisplayBounds } from "../../../../../../lib/schedulingHours.js";
+import { getTermScheduleDisplayBounds, getGridHourlyView } from "../../../../../../lib/schedulingHours.js";
 
 export async function getTeacherScheduleReportData() {
   const { data: activeTerm, error: termError } = await supabaseAdmin
@@ -13,7 +13,7 @@ export async function getTeacherScheduleReportData() {
 
   const termId = activeTerm?.id ?? null;
 
-  const [teachersRes, entryCountRes, programsRes, displayBounds] = await Promise.all([
+  const [teachersRes, entryCountRes, programsRes, displayBounds, gridHourlyView] = await Promise.all([
     supabaseAdmin
       .from("teachers")
       .select("id, first_name, last_name, employee_no, employment_type, department_tags, is_active")
@@ -38,6 +38,7 @@ export async function getTeacherScheduleReportData() {
     // and not any one teacher's own narrower range. See
     // getTermScheduleDisplayBounds's own comment.
     termId ? getTermScheduleDisplayBounds(termId) : Promise.resolve({ dayStartTime: "07:00", dayEndTime: "17:30" }),
+    getGridHourlyView(),
   ]);
 
   return {
@@ -47,5 +48,6 @@ export async function getTeacherScheduleReportData() {
     programs:     programsRes.data ?? [],
     dayEndTime:   displayBounds.dayEndTime,
     dayStartTime: displayBounds.dayStartTime,
+    gridHourlyView,
   };
 }

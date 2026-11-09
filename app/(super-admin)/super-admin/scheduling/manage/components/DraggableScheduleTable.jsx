@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   DndContext,
@@ -236,6 +236,11 @@ export default function DraggableScheduleTable({
   gridHourlyView, // boolean — "By hour" ruler display is active (purely visual, see lib/timeGrid.js's buildHourLabel)
   isAdjustingGridView, // boolean — true while a grid-view toggle request is in flight
   onSetGridHourlyView, // (value) => void
+  onUnscheduleAll,     // () => void — move every eligible subject on screen back to the Unscheduled pool
+  isUnschedulingAll,   // boolean — true while that bulk save is in flight
+  unscheduleAllEligibleCount, // number — how many subjects would actually move
+  unscheduleAllSkippedCount,  // number — published/locked entries that won't move
+  sectionCode,         // "BSIT 1-A" — named in the confirm text so it's unambiguous which section is affected
 }) {
   // ── State ─────────────────────────────────────────────────────────────────
   const [activeId,        setActiveId]        = useState(null);  // dnd-kit drag id
@@ -249,6 +254,11 @@ export default function DraggableScheduleTable({
   // drag-start from the draggable's own data (see PoolPart in
   // ManualSubjectPool.jsx).
   const [activeDragPart,  setActiveDragPart]  = useState(null);
+
+  // "Unschedule All" arm-then-confirm — local UI state only, the actual
+  // move happens in onUnscheduleAll (ManagePanel.jsx) once confirmed.
+  const [unscheduleAllArmed, setUnscheduleAllArmed] = useState(false);
+  const unscheduleAllTimerRef = useRef(null);
 
   const TIME_SLOTS   = useMemo(() => buildTimeSlots(effectiveDayEndTime, effectiveDayStartTime), [effectiveDayEndTime, effectiveDayStartTime]);
   const lastRow       = GRID_ROW_START + getRowCount(effectiveDayEndTime, effectiveDayStartTime) - 1;
@@ -323,6 +333,31 @@ export default function DraggableScheduleTable({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [clickMoveEntry]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── "Unschedule All" arm/confirm lifecycle ────────────────────────────────
+  // Switching sections always disarms — a confirm armed for one section's
+  // count/code can never be fired against a different one.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setUnscheduleAllArmed(false);
+  }, [sectionCode]);
+
+  // Escape cancels the armed confirm too, same affordance already trained
+  // for every other in-progress action in this component.
+  useEffect(() => {
+    if (!unscheduleAllArmed) return;
+    function handler(e) {
+      if (e.key === "Escape") {
+        clearTimeout(unscheduleAllTimerRef.current);
+        setUnscheduleAllArmed(false);
+      }
+    }
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [unscheduleAllArmed]);
+
+  // Clear the auto-disarm timer on unmount.
+  useEffect(() => () => clearTimeout(unscheduleAllTimerRef.current), []);
 
   // ── Right-click also cancels — either click-move or an in-progress native
   // (press-and-hold) drag. preventDefault suppresses the browser's own
@@ -873,17 +908,34 @@ export default function DraggableScheduleTable({
                 ? ""
                 : (slot.isHour || slot.row === GRID_ROW_START ? slot.label : "");
 
+            // In hourly mode, a merged pair's two real rows should light up
+            // together as one unit — hovering/dragging over EITHER half of
+            // an "H:00 -H:00" box should highlight the whole box, not just
+            // whichever 25px half the cursor happens to be precisely over.
+            // This is ruler-only (hoveredTimeRows never feeds the actual
+            // drop-target cells below, which stay exactly as precise as
+            // before — the tooltip and cell color guide still key off the
+            // real 30-min row regardless of this). mergePartnerRow is null
+            // outside hourly mode, which collapses isRowActive back to
+            // exactly today's hoveredTimeRows.has(slot.row) check.
+            let mergePartnerRow = null;
+            if (gridHourlyView) {
+              if (slot.isHour && slot.row < lastRow) mergePartnerRow = slot.row + 1;
+              else if (!slot.isHour && slot.row > GRID_ROW_START) mergePartnerRow = slot.row - 1;
+            }
+            const isRowActive = hoveredTimeRows.has(slot.row) || (mergePartnerRow !== null && hoveredTimeRows.has(mergePartnerRow));
+
             return (
             <div key={`row-${slot.row}`} style={{ display: "contents" }}>
               <div
-                className={`${styles.timeLabel} ${timeLabelHourClass} ${hoveredTimeRows.has(slot.row) ? styles.timeLabelActive : ""}`}
+                className={`${styles.timeLabel} ${timeLabelHourClass} ${isRowActive ? styles.timeLabelActive : ""}`}
                 style={{ gridRow: slot.row, gridColumn: 1 }}
               >
                 <span className={styles.timeLabelText}>{labelText}</span>
               </div>
               {gridHourlyView && canMerge && (
                 <div
-                  className={styles.timeLabelMerged}
+                  className={`${styles.timeLabelMerged} ${isRowActive ? styles.timeLabelMergedActive : ""}`}
                   style={{ gridRow: `${slot.row} / span 2`, gridColumn: 1 }}
                 >
                   <span className={styles.timeLabelText}>{buildHourLabel(slot.row, effectiveDayStartTime)}</span>
@@ -1057,6 +1109,50 @@ export default function DraggableScheduleTable({
           <option value="half">By 30 min</option>
           <option value="hour">By hour</option>
         </select>
+      </div>
+
+      <div className={styles.unscheduleAllControl}>
+        {!unscheduleAllArmed ? (
+          <button
+            type="button"
+            className={styles.unscheduleAllBtn}
+            disabled={isUnschedulingAll || Boolean(activeId) || Boolean(clickMoveEntry) || !unscheduleAllEligibleCount}
+            title={
+              !unscheduleAllEligibleCount
+                ? "Nothing on this screen can be moved to Unscheduled right now."
+                : `Move all ${unscheduleAllEligibleCount} subject(s) in ${sectionCode} back to Unscheduled.`
+            }
+            onClick={() => {
+              setUnscheduleAllArmed(true);
+              clearTimeout(unscheduleAllTimerRef.current);
+              unscheduleAllTimerRef.current = setTimeout(() => setUnscheduleAllArmed(false), 6000);
+            }}
+          >
+            {isUnschedulingAll && <span className={styles.unscheduleAllSpinner} />}
+            {isUnschedulingAll ? "Unscheduling…" : "Unschedule All"}
+          </button>
+        ) : (
+          <div className={styles.unscheduleAllConfirm}>
+            <span className={styles.unscheduleAllConfirmText}>
+              Move all {unscheduleAllEligibleCount} subject{unscheduleAllEligibleCount === 1 ? "" : "s"} in {sectionCode} back to Unscheduled?
+              {unscheduleAllSkippedCount > 0 ? ` (${unscheduleAllSkippedCount} published will stay.)` : ""}
+            </span>
+            <button
+              type="button"
+              className={styles.unscheduleAllConfirmCancel}
+              onClick={() => { clearTimeout(unscheduleAllTimerRef.current); setUnscheduleAllArmed(false); }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={styles.unscheduleAllConfirmOk}
+              onClick={() => { clearTimeout(unscheduleAllTimerRef.current); setUnscheduleAllArmed(false); onUnscheduleAll?.(); }}
+            >
+              Confirm
+            </button>
+          </div>
+        )}
       </div>
       </div>
       </div>

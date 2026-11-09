@@ -2,7 +2,7 @@ import { getTeacherScheduleReportData } from "./services/teacherScheduleReportSe
 import TeacherScheduleReport from "./components/TeacherScheduleReport";
 
 export default async function TeacherSchedulesPage() {
-  const { activeTerm, teachers, totalEntries, programs, dayEndTime, dayStartTime } =
+  const { activeTerm, teachers, totalEntries, programs, dayEndTime, dayStartTime, gridHourlyView } =
     await getTeacherScheduleReportData();
 
   return (
@@ -13,6 +13,7 @@ export default async function TeacherSchedulesPage() {
       programs={programs}
       dayEndTime={dayEndTime}
       dayStartTime={dayStartTime}
+      gridHourlyView={gridHourlyView}
     />
   );
 }

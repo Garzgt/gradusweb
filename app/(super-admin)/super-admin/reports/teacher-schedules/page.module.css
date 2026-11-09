@@ -142,10 +142,34 @@
 
 .timeLabel { grid-column: 1; background: #efefef; border-right: 1px solid #4f4f4f; border-bottom: 1px solid #5a5a5a; display: flex; align-items: center; justify-content: flex-start; padding: 0 5px; }
 .timeLabelHour { border-bottom: 1px solid #4f4f4f; }
+/* Hourly display mode: suppresses the mid-hour seam so a merged pair reads
+   as one continuous hour box. No border at all, not just color-matched to
+   .timeLabel's plain background — a color-matched border only stays
+   invisible against THAT one background, and breaks the moment any other
+   state paints a different background underneath it. */
+.timeLabelHourSuppressed { border-bottom: none; }
+/* Hourly mode's merged "H:00 -H:00" text — a separate overlay spanning
+   both real rows of the pair (grid-row: "N / span 2"), so the label sits
+   vertically centered across the full merged box instead of inside just
+   the top row's own 25px half. Transparent background, no border: the two
+   underlying .timeLabel cells still own all border/background rendering,
+   this only adds centered text on top. z-index 3 keeps it above anything
+   else that might paint over the ruler. */
+.timeLabelMerged {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 5px;
+  pointer-events: none;
+  z-index: 3;
+}
 .timeLabelText { font-size: 0.7rem; font-weight: 600; color: #1c1c1c; white-space: nowrap; }
 
 .bgCell { border-right: 1px solid #5a5a5a; border-bottom: 1px solid #5a5a5a; background: #e9e9e9; }
 .bgCellHour { border-bottom: 1px solid #4f4f4f; }
+/* Mirror of .timeLabelHourSuppressed — no border, not color-matched. */
+.bgCellHourSuppressed { border-bottom: none; }
 
 /* ── Schedule blocks ── */
 .block {

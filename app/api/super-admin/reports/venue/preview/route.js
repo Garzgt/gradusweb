@@ -3,7 +3,7 @@ import { getVenueScheduleDataByIds } from "../../../../../../lib/reports/schedul
 import { getSignatories } from "../../../../../../lib/reports/signatoriesService";
 import { buildPreviewHtml } from "../../../../../../lib/reports/htmlBuilder";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
-import { getTermScheduleDisplayBounds } from "../../../../../../lib/schedulingHours.js";
+import { getTermScheduleDisplayBounds, getGridHourlyView } from "../../../../../../lib/schedulingHours.js";
 
 export async function GET(request) {
   try {
@@ -21,15 +21,16 @@ export async function GET(request) {
       .eq("id", termId)
       .single();
 
-    const [venues, displayBounds, signatories] = await Promise.all([
+    const [venues, displayBounds, signatories, gridHourlyView] = await Promise.all([
       getVenueScheduleDataByIds(venueIds, termId),
       // The real window to display — see getTermScheduleDisplayBounds's
       // own comment.
       getTermScheduleDisplayBounds(termId),
       getSignatories().catch(() => []),
+      getGridHourlyView(),
     ]);
     const { dayStartTime, dayEndTime } = displayBounds;
-    const html = buildPreviewHtml({ type: "venue", entities: venues, term, dayEndTime, dayStartTime, signatories });
+    const html = buildPreviewHtml({ type: "venue", entities: venues, term, dayEndTime, dayStartTime, signatories, gridHourlyView });
 
     return new NextResponse(html, {
       status: 200,

@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
-import { getTermScheduleDisplayBounds } from "../../../../../../lib/schedulingHours.js";
+import { getTermScheduleDisplayBounds, getGridHourlyView } from "../../../../../../lib/schedulingHours.js";
 
 export async function getSectionScheduleReportData() {
   const { data: activeTerm, error: termError } = await supabaseAdmin
@@ -13,7 +13,7 @@ export async function getSectionScheduleReportData() {
 
   const termId = activeTerm?.id ?? null;
 
-  const [programsRes, sectionsRes, entryCountRes, displayBounds] = await Promise.all([
+  const [programsRes, sectionsRes, entryCountRes, displayBounds, gridHourlyView] = await Promise.all([
     supabaseAdmin
       .from("programs")
       .select("id, code, name")
@@ -40,6 +40,7 @@ export async function getSectionScheduleReportData() {
     // config and not any one section's own narrower range. See
     // getTermScheduleDisplayBounds's own comment.
     termId ? getTermScheduleDisplayBounds(termId) : Promise.resolve({ dayStartTime: "07:00", dayEndTime: "17:30" }),
+    getGridHourlyView(),
   ]);
 
   return {
@@ -49,5 +50,6 @@ export async function getSectionScheduleReportData() {
     totalEntries: entryCountRes.count ?? 0,
     dayEndTime:   displayBounds.dayEndTime,
     dayStartTime: displayBounds.dayStartTime,
+    gridHourlyView,
   };
 }

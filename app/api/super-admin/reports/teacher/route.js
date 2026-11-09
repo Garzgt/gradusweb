@@ -3,7 +3,7 @@ import { getTeacherScheduleDataByIds } from "../../../../../lib/reports/schedule
 import { getSignatories } from "../../../../../lib/reports/signatoriesService";
 import { buildTeacherScheduleWorkbook } from "../../../../../lib/reports/excelBuilder";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
-import { getTermScheduleDisplayBounds } from "../../../../../lib/schedulingHours.js";
+import { getTermScheduleDisplayBounds, getGridHourlyView } from "../../../../../lib/schedulingHours.js";
 
 export async function GET(request) {
   try {
@@ -22,7 +22,7 @@ export async function GET(request) {
       .single();
     if (tErr) throw tErr;
 
-    const [teachers, displayBounds, signatories] = await Promise.all([
+    const [teachers, displayBounds, signatories, gridHourlyView] = await Promise.all([
       getTeacherScheduleDataByIds(teacherIds, termId),
       // The real window to display — reconstructed from the whole term's
       // actual schedule_entries, not the live Generation Start/End Time
@@ -30,12 +30,13 @@ export async function GET(request) {
       // getTermScheduleDisplayBounds's own comment.
       getTermScheduleDisplayBounds(termId),
       getSignatories().catch(() => []),
+      getGridHourlyView(),
     ]);
     const { dayStartTime, dayEndTime } = displayBounds;
     if (teachers.length === 0) {
       return NextResponse.json({ error: "None of the selected teachers could be found." }, { status: 404 });
     }
-    const workbook = await buildTeacherScheduleWorkbook(teachers, term, dayEndTime, signatories, dayStartTime);
+    const workbook = await buildTeacherScheduleWorkbook(teachers, term, dayEndTime, signatories, dayStartTime, gridHourlyView);
     const buffer   = await workbook.xlsx.writeBuffer();
 
     const sySlug   = (term?.school_year ?? "").replace(/[^A-Za-z0-9]/g, "");

@@ -6,7 +6,7 @@ import {
 } from "../../../../../../lib/scheduling/restrictions.js";
 import { checkTeacherEligibility } from "../../../../../../lib/scheduling/loadBalancer.js";
 import { findFreeSlots } from "../../../../../../lib/scheduling/timeSlotUtils.js";
-import { getDayEndTime, updateDayEndTime, getGenerationDayStartTime, getTermScheduleDisplayBounds, updateGridHourlyView } from "../../../../../../lib/schedulingHours.js";
+import { updateDayEndTime, getTermScheduleDisplayBounds, updateGridHourlyView, getIgnoreTeacherWindow } from "../../../../../../lib/schedulingHours.js";
 import { getRowCount, rowToTime, GRID_ROW_START } from "../../../../../../lib/timeGrid.js";
 
 function toMins(t) {
@@ -26,7 +26,19 @@ function timeOverlap(s1, e1, s2, e2) {
 // checked in Manage's schedule grid at all (removed on request — the
 // generator's own isWithinTeacherAvailability, lib/scheduling/restrictions.js,
 // is untouched and still enforces both bounds plus breaks for auto-generation).
-function isAfterTeacherWindowStart(teacherId, day, startTime, availability) {
+//
+// ignoreWindow mirrors the generator's own ignore_teacher_window setting
+// (getIgnoreTeacherWindow, lib/schedulingHours.js) — without this, a class
+// the generator placed before the teacher's own configured start time (the
+// toggle was on during that run) could never be manually placed back at the
+// same time in Manage: the generator's check is gated by the toggle, but
+// this one previously always enforced the teacher's own start regardless of
+// it, so removing such an entry and re-placing it looked like a hard rule
+// that didn't actually exist. Day-level availability (isTeacherAvailableOnDay,
+// whether the teacher has ANY row for this day at all) is unaffected by the
+// toggle either way — only the within-day time window is.
+function isAfterTeacherWindowStart(teacherId, day, startTime, availability, ignoreWindow = false) {
+  if (ignoreWindow) return true;
   const window = getTeacherAvailabilityWindow(teacherId, day, availability);
   if (!window) return true; // dayOpen already gates this before it's called
   return toMins(startTime) >= toMins(window.start_time);
@@ -614,11 +626,14 @@ async function computeConflictsForCandidate({
   // isAfterTeacherWindowStart's comment — only the START bound still
   // applies. Breaks are no longer checked here either (removed on request).
   if (teacherId) {
-    const { data: teacherAvailData, error: availErr } = await supabaseAdmin
-      .from("teacher_availability")
-      .select("teacher_id, day_of_week, start_time, end_time")
-      .eq("teacher_id", teacherId)
-      .eq("term_id", termId);
+    const [{ data: teacherAvailData, error: availErr }, ignoreTeacherWindow] = await Promise.all([
+      supabaseAdmin
+        .from("teacher_availability")
+        .select("teacher_id, day_of_week, start_time, end_time")
+        .eq("teacher_id", teacherId)
+        .eq("term_id", termId),
+      getIgnoreTeacherWindow(),
+    ]);
     if (availErr) throw availErr;
 
     const availSlots = teacherAvailData ?? [];
@@ -629,7 +644,7 @@ async function computeConflictsForCandidate({
     if (availSlots.length > 0) {
       const dayOpen = isTeacherAvailableOnDay(teacherId, newDayOfWeek, availSlots);
       const withinWindow = dayOpen &&
-        isAfterTeacherWindowStart(teacherId, newDayOfWeek, newStartTime, availSlots);
+        isAfterTeacherWindowStart(teacherId, newDayOfWeek, newStartTime, availSlots, ignoreTeacherWindow);
 
       if (!dayOpen || !withinWindow) {
         conflicts.push({
@@ -967,8 +982,20 @@ export async function getEntryAvailabilityMap({
   subjectType, sessionType, programCode, deliveryPattern, requiredVenueSubtype, durationMinutes,
 }) {
   const durMins      = durationMinutes ?? 30;
-  const dayEndTime   = await getDayEndTime();
-  const dayStartTime = await getGenerationDayStartTime();
+  // Must match the CLIENT's own row numbering exactly, or every row key
+  // this builds means a different time than what DraggableScheduleTable.jsx
+  // thinks it means. The client's grid is always built from
+  // getTermScheduleDisplayBounds (the term-wide reconstruction of real
+  // schedule_entries — see that function's own comment), NOT the live
+  // generation_start_time/day_end_time config, since Setup can be changed
+  // without regenerating. This used to read getDayEndTime()/
+  // getGenerationDayStartTime() instead — correct most of the time, but
+  // silently wrong (shifted rows -> wrong colors on the wrong times)
+  // whenever Setup had drifted from what was actually last generated.
+  const [{ dayStartTime, dayEndTime }, ignoreTeacherWindow] = await Promise.all([
+    getTermScheduleDisplayBounds(termId),
+    getIgnoreTeacherWindow(),
+  ]);
   const MAX_MINS   = toMins(dayEndTime);
   const lastRow    = GRID_ROW_START + getRowCount(dayEndTime, dayStartTime) - 1;
   // For a pool part, entryId is a synthetic id that matches no real row —
@@ -1095,7 +1122,7 @@ export async function getEntryAvailabilityMap({
       const dayOpen = isTeacherAvailableOnDay(teacherId, day, availSlots);
       if (!dayOpen) {
         teacherUnavail = true; // teacher has no availability on this day
-      } else if (!isAfterTeacherWindowStart(teacherId, day, startTime, availSlots)) {
+      } else if (!isAfterTeacherWindowStart(teacherId, day, startTime, availSlots, ignoreTeacherWindow)) {
         teacherUnavail = true;
       }
     }
