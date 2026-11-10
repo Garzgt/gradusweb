@@ -297,6 +297,21 @@ function minSessionHoursForSubject(subject) {
   return 1.5; // smallest real session length used anywhere in the pattern system (a split lecture-only half)
 }
 
+// Every active teacher, for the Teacher Schedule modal's own "Switch
+// Teacher" picker — system-wide, not scoped to this term's assignments or
+// to any one subject (same scope the Reports > Teacher Schedules page's own
+// teacher picker already uses), since this is just "let the admin look at a
+// different teacher's calendar," not a claim/assignment flow.
+export async function getActiveTeachersForSwitch() {
+  const { data, error } = await supabaseAdmin
+    .from("teachers")
+    .select("id, first_name, middle_name, last_name, department_tags")
+    .eq("is_active", true)
+    .order("last_name", { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}
+
 // Teachers who can claim an unscheduled subject from the pool. Deliberately
 // NOT gated by teacher_subject_assignments — unlike every other teacher
 // picker in this app (including the placed-block substitute picker,

@@ -13,9 +13,9 @@ import styles from "../page.module.css";
 import { colorForSubject, formatTeacherShortName, lightenHexColor } from "./ScheduleBlock";
 import { buildTimeSlots, timeToGridRow, rowToTime, GRID_ROW_START, buildHourLabel } from "../../../../../../lib/timeGrid.js";
 import {
-  loadColorVisibility, loadCustomColors, colorKeyForBgStatus, legendSwatchStyle,
+  loadColorVisibility, loadCustomColors, colorKeyForBgStatus,
   buildColorCssVars, effectiveColorRgb, pickAutoVenue, describeConflicts, toMins, addMinsToTime,
-  fmt12, loadRowDisplayMode, spanScore, COLOR_TOGGLE_DEFS,
+  fmt12, loadRowDisplayMode, spanScore,
 } from "../lib/dragShared.js";
 import {
   getEntryAvailabilityMap, checkDropConflicts, getAvailableVenues, batchSaveEntryMoves,
@@ -1206,17 +1206,6 @@ export default function ViewScheduleTable({
 
   return (
     <div className={styles.tableWrap} style={colorCssVars}>
-      {editable && (
-        <div className={styles.viewScheduleLegend}>
-          {COLOR_TOGGLE_DEFS.map((def) => (
-            <span key={def.key} className={styles.viewScheduleLegendItem}>
-              <span className={styles.viewScheduleLegendSwatch} style={legendSwatchStyle(def.key)} />
-              {def.label}
-            </span>
-          ))}
-        </div>
-      )}
-
       <DndContext
         sensors={sensors}
         onDragStart={editable ? handleDragStart : undefined}

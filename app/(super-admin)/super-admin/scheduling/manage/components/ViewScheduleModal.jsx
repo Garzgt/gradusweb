@@ -4,6 +4,7 @@ import styles from "../page.module.css";
 import ViewScheduleTable from "./ViewScheduleTable";
 import { getEntriesForTeacher, getTeacherBreaksForDisplay, getTeacherAvailabilityWindows } from "../../../reports/teacher-schedules/actions/reportActions";
 import { getEntriesForVenue } from "../../../reports/room-venue-schedules/actions/reportActions";
+import TeacherSwitchPopover from "./TeacherSwitchPopover";
 
 // Teacher-mode grid is editable — see ViewScheduleTable.jsx — so a drag
 // save needs a way to refresh this modal's own `entries` afterward instead
@@ -21,7 +22,18 @@ export default function ViewScheduleModal({
   // owned by ManagePanel.jsx and passed straight through — this modal has
   // no pool state of its own.
   sections, pooledSubjects, savingPoolItemIds, onTogglePoolPattern, onPlacePoolPart, onDropToPool, onInvalidPoolDrop,
+  // Teacher-mode only — lets the admin view a different teacher's schedule
+  // without closing this modal. ManagePanel.jsx owns scheduleModal itself,
+  // so switching is a callback up to it (same ownership split as onClose),
+  // not local state here. The popover's own open/closed anchor state DOES
+  // live here though, since it's purely a UI concern of this modal's header.
+  onSwitchTeacher,
 }) {
+  const [switchPopover, setSwitchPopover] = useState(null); // { rect, currentTeacherId } | null
+  // Tracks the last `state` this component actually rendered, purely so the
+  // render-phase check below it can tell an open/close/switch transition
+  // apart from an ordinary re-render — see that check's own comment.
+  const [prevModalState, setPrevModalState] = useState(state);
   const [entries, setEntries] = useState([]);
   // Teacher-mode only — permanent "Break Time" blocks on the grid (see
   // ViewScheduleTable.jsx), not fetched at all for room mode (a room has no
@@ -85,7 +97,28 @@ export default function ViewScheduleModal({
     return () => document.removeEventListener("keydown", handler);
   }, [onClose]);
 
+  // This component stays mounted (ManagePanel.jsx always renders it; `state`
+  // just toggles whether it draws anything) — so without resetting this,
+  // closing the whole modal with the switch-teacher popover still open
+  // would leave it open, misplaced, for whatever this modal shows next.
+  // React's own "adjust state when a prop changes" pattern (comparing
+  // during render, not in an effect) — `scheduleModal` only ever gets a new
+  // object identity from an explicit setScheduleModal call in
+  // ManagePanel.jsx, never from an unrelated re-render, so this can't
+  // mis-fire on every render. A legitimate switch (onSwitchTeacher below)
+  // already closes the popover explicitly too, so this re-running then is
+  // harmless, not a conflict.
+  if (state !== prevModalState) {
+    setPrevModalState(state);
+    setSwitchPopover(null);
+  }
+
   if (!state) return null;
+
+  function handleSwitchTeacherSelect(teacher) {
+    setSwitchPopover(null);
+    onSwitchTeacher?.(teacher);
+  }
 
   return (
     <div className={styles.scheduleModalOverlay} onClick={onClose}>
@@ -94,16 +127,41 @@ export default function ViewScheduleModal({
         onClick={e => e.stopPropagation()}
       >
         <div className={styles.scheduleModalHeader}>
-          <div>
-            <p className={styles.scheduleModalKicker}>
-              {state.mode === "teacher" ? "Teacher Schedule" : "Room Schedule"}
-            </p>
-            <h3 className={styles.scheduleModalTitle}>{state.label}</h3>
+          <div className={styles.scheduleModalHeaderLeft}>
+            <div>
+              <p className={styles.scheduleModalKicker}>
+                {state.mode === "teacher" ? "Teacher Schedule" : "Room Schedule"}
+              </p>
+              <h3 className={styles.scheduleModalTitle}>{state.label}</h3>
+            </div>
+            {state.mode === "teacher" && onSwitchTeacher && (
+              <button
+                type="button"
+                className={styles.switchTeacherBtn}
+                onClick={e => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setSwitchPopover(prev => prev ? null : { rect, currentTeacherId: state.id });
+                }}
+              >
+                Switch Teacher
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </button>
+            )}
           </div>
           <button type="button" className={styles.scheduleModalCloseBtn} onClick={onClose} title="Close">
             ✕
           </button>
         </div>
+
+        {switchPopover && (
+          <TeacherSwitchPopover
+            state={switchPopover}
+            onSelect={handleSwitchTeacherSelect}
+            onClose={() => setSwitchPopover(null)}
+          />
+        )}
 
         <div className={styles.scheduleModalBody}>
           {loading && (

@@ -168,6 +168,33 @@ export async function clearTeacherTermBreaks(teacherId, termId) {
   return { success: true };
 }
 
+// Bulk variant of clearTeacherTermBreaks above, for the overview table's
+// multi-select — same resolve-slot-ids-then-delete-by-availability_id shape,
+// just `.in("teacher_id", teacherIds)` instead of `.eq("teacher_id", teacherId)`.
+// `count` is the number of teachers acted on (not an actual deleted-row
+// count), matching the convention the other bulk functions above already use
+// for their toast messages.
+export async function bulkClearTeacherTermBreaks(teacherIds, termId) {
+  if (!teacherIds?.length || !termId) return { success: false, message: "Teachers and term are required." };
+
+  const { data: slots, error: slotsErr } = await supabaseAdmin
+    .from("teacher_availability")
+    .select("id")
+    .in("teacher_id", teacherIds)
+    .eq("term_id", termId);
+  if (slotsErr) return { success: false, message: slotsErr.message };
+
+  const slotIds = (slots ?? []).map((s) => s.id);
+  if (slotIds.length === 0) return { success: true, count: teacherIds.length };
+
+  const { error } = await supabaseAdmin
+    .from("teacher_availability_breaks")
+    .delete()
+    .in("availability_id", slotIds);
+  if (error) return { success: false, message: error.message };
+  return { success: true, count: teacherIds.length };
+}
+
 export async function getAllBreaks() {
   const { data, error } = await supabaseAdmin
     .from("teacher_availability_breaks")

@@ -1770,6 +1770,22 @@ export default function ManagePanel({
     });
   }
 
+  // Teacher Schedule modal's own "Switch Teacher" picker — keeps the modal
+  // open (mode stays "teacher"), just points it at a different id/label/
+  // teacher. ViewScheduleModal.jsx's own data-loading effect is already
+  // keyed on state?.id, so this alone is enough to make it refetch entries/
+  // breaks/windows for the new teacher; the Unscheduled tray's own
+  // `pooledSubjects.filter(item => item.teacherId === scheduleModal?.id)`
+  // at this component's own call site below re-filters the same way.
+  function handleSwitchTeacher(teacher) {
+    setScheduleModal(prev => prev && {
+      mode:  "teacher",
+      id:    teacher.id,
+      label: [teacher.first_name, teacher.middle_name, teacher.last_name].filter(Boolean).join(" "),
+      teacher,
+    });
+  }
+
   // ── Save / Discard ──────────────────────────────────────────────────────────
   async function handleSaveAll() {
     if (!activeTerm?.id || pendingChanges.length === 0) return;
@@ -2269,6 +2285,7 @@ export default function ManagePanel({
         onPlacePoolPart={handlePoolPlace}
         onDropToPool={handleDropToPool}
         onInvalidPoolDrop={handleInvalidPoolDrop}
+        onSwitchTeacher={handleSwitchTeacher}
         onClose={() => setScheduleModal(null)}
       />
 

@@ -10,6 +10,7 @@ import {
   deleteAvailabilityBreak,
   clearAvailabilityBreaksForDay,
   clearTeacherTermBreaks,
+  bulkClearTeacherTermBreaks,
   updateTeacherEarlyDayCutoffEnabled,
   bulkUpdateTeachersEarlyDayCutoffEnabled,
   updateTeacherBreakOverrideEnabled,
@@ -69,6 +70,12 @@ export async function clearAvailabilityBreaksForDayAction(availabilityId) {
 
 export async function clearTeacherTermBreaksAction(teacherId, termId) {
   const result = await clearTeacherTermBreaks(teacherId, termId);
+  if (result.success) revalidatePath(PATH);
+  return result;
+}
+
+export async function bulkClearTeacherTermBreaksAction(teacherIds, termId) {
+  const result = await bulkClearTeacherTermBreaks(teacherIds, termId);
   if (result.success) revalidatePath(PATH);
   return result;
 }

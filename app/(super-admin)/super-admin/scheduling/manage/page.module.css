@@ -1823,12 +1823,25 @@
   border-bottom: 1px solid #e4eaf2;
   flex-shrink: 0;
 }
+.scheduleModalHeaderLeft { display: flex; align-items: center; gap: 12px; }
 .scheduleModalKicker {
   font-size: 0.70rem; font-weight: 700; color: #9aabbc;
   text-transform: uppercase; letter-spacing: 0.03em;
   margin: 0 0 2px;
 }
 .scheduleModalTitle { font-size: 1.05rem; font-weight: 800; color: #1e2f45; margin: 0; }
+/* ── Teacher Schedule modal's own "Switch Teacher" trigger — opens
+   TeacherSwitchPopover.jsx, anchored to this button's own rect. ── */
+.switchTeacherBtn {
+  display: flex; align-items: center; gap: 5px;
+  padding: 6px 12px; margin-top: 2px;
+  border: 1px solid #e4eaf2; border-radius: 999px;
+  background: #f7f9fc; color: #4a87d0;
+  font-size: 0.74rem; font-weight: 700;
+  cursor: pointer; white-space: nowrap;
+  transition: background 80ms ease, border-color 80ms ease;
+}
+.switchTeacherBtn:hover { background: #eff6ff; border-color: #4a87d0; }
 .scheduleModalCloseBtn {
   width: 28px; height: 28px; flex-shrink: 0;
   border: 1px solid #e4eaf2; border-radius: 8px;
@@ -1843,37 +1856,10 @@
   overflow: auto;
 }
 
-/* ── Teacher Schedule modal: drag color guide legend + save toast ──
-   Static legend (no toggle box here — see ViewScheduleTable.jsx's own
-   comment on reusing the main grid's saved color preferences instead of
-   duplicating that UI in this smaller modal) and a small save/conflict
-   toast. The toast is position:fixed with a z-index ABOVE
-   .scheduleModalOverlay's own 400, not .poolActionToast's 260, since this
-   needs to float above the modal dialog itself, not just the page behind it. */
-.viewScheduleLegend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin-bottom: 10px;
-  padding: 8px 12px;
-  background: #f7f9fc;
-  border: 1px solid #e4eaf2;
-  border-radius: 8px;
-}
-.viewScheduleLegendItem {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.70rem;
-  font-weight: 600;
-  color: #4b5568;
-}
-.viewScheduleLegendSwatch {
-  width: 13px;
-  height: 13px;
-  border-radius: 3px;
-  flex-shrink: 0;
-}
+/* ── Teacher Schedule modal: save/conflict toast ──
+   position:fixed with a z-index ABOVE .scheduleModalOverlay's own 400, not
+   .poolActionToast's 260, since this needs to float above the modal dialog
+   itself, not just the page behind it. */
 .viewScheduleToast {
   position: fixed;
   bottom: 32px;

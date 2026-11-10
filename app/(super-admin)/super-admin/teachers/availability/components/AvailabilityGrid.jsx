@@ -9,6 +9,7 @@ import {
   deleteAvailabilitySlotAction,
   clearTeacherTermAvailabilityAction,
   clearTeacherTermBreaksAction,
+  bulkClearTeacherTermBreaksAction,
   updateTeacherEarlyDayCutoffEnabledAction,
   bulkUpdateTeachersEarlyDayCutoffEnabledAction,
   updateTeacherBreakOverrideEnabledAction,
@@ -86,6 +87,7 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
   // isn't lost by paging.
   const [selectedTeacherIds, setSelectedTeacherIds] = useState(new Set());
   const [bulkSaving, setBulkSaving]                 = useState(false);
+  const [showConfirmBulkClearBreaks, setShowConfirmBulkClearBreaks] = useState(false);
 
   useEffect(() => {
     if (!toast) return;
@@ -174,6 +176,17 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
     () => focusedSlots.flatMap((s) => breaksByAvailabilityId[s.id] ?? []),
     [focusedSlots, breaksByAvailabilityId]
   );
+
+  // Same idea as focusedBreaks above, but across every currently-selected
+  // teacher — for the overview table's bulk "Clear Teacher Breaktime"
+  // confirm dialog, so it can state an exact count instead of a vague
+  // "some breaks will be removed."
+  const selectedTeachersBreaksCount = useMemo(() => {
+    if (selectedTeacherIds.size === 0 || !selectedTermId) return 0;
+    return availability
+      .filter((a) => selectedTeacherIds.has(a.teacher_id) && a.term_id === selectedTermId)
+      .reduce((sum, a) => sum + (breaksByAvailabilityId[a.id]?.length ?? 0), 0);
+  }, [availability, selectedTeacherIds, selectedTermId, breaksByAvailabilityId]);
 
   // Days with hours already set this term — the only valid targets for a bulk break
   const bulkBreakDays = useMemo(() => {
@@ -279,6 +292,24 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
       setSelectedTeacherIds(new Set());
     } else {
       setToast({ message: result.message || "Failed to update selected teachers.", type: "error" });
+    }
+  }
+
+  async function handleBulkClearBreaks() {
+    const ids = [...selectedTeacherIds];
+    setShowConfirmBulkClearBreaks(false);
+    if (ids.length === 0) return;
+    setBulkSaving(true);
+    const result = await bulkClearTeacherTermBreaksAction(ids, selectedTermId);
+    setBulkSaving(false);
+    if (result.success) {
+      setToast({
+        message: `Cleared all breaks for ${result.count} teacher${result.count !== 1 ? "s" : ""}.`,
+        type: "success",
+      });
+      setSelectedTeacherIds(new Set());
+    } else {
+      setToast({ message: result.message || "Failed to clear breaks for selected teachers.", type: "error" });
     }
   }
 
@@ -434,6 +465,15 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
                   disabled={bulkSaving}
                 >
                   Disable
+                </button>
+                <button
+                  type="button"
+                  className={styles.btnDanger}
+                  onClick={() => setShowConfirmBulkClearBreaks(true)}
+                  disabled={bulkSaving}
+                  style={{ background: "#dc2626", color: "#fff", border: "none" }}
+                >
+                  Clear Teacher Breaktime
                 </button>
                 <button
                   type="button"
@@ -893,6 +933,38 @@ export default function AvailabilityGrid({ teachers, terms, availability, breaks
               <button
                 className={styles.btnDanger}
                 onClick={handleClearAllBreaks}
+                style={{ background: "#dc2626", color: "#fff", border: "none" }}
+              >
+                Yes, Clear All Breaks
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm bulk clear breaks — overview table's multi-select version
+          of "Confirm clear breaks" above, across every selected teacher
+          instead of just the focused one. */}
+      {showConfirmBulkClearBreaks && (
+        <div className={styles.dialogOverlay}>
+          <div className={styles.dialog}>
+            <div className={styles.dialogDangerHeader}>
+              <span className={styles.dialogDangerIcon}><ClockIcon /></span>
+              <div>
+                <h2 className={styles.dialogTitle}>Clear Teacher Breaktime?</h2>
+                <p style={{ fontSize: "0.82rem", color: "#6b7d94", margin: "4px 0 0 0" }}>
+                  {selectedTeacherIds.size} teacher{selectedTeacherIds.size !== 1 ? "s" : ""} selected · {termLabel}
+                </p>
+              </div>
+            </div>
+            <p className={styles.dialogBodyWarning}>
+              This will permanently remove all {selectedTeachersBreaksCount} break{selectedTeachersBreaksCount !== 1 ? "s" : ""} across every day for {selectedTeacherIds.size} selected teacher{selectedTeacherIds.size !== 1 ? "s" : ""} in the selected term. Their day/time slots themselves are not affected. This cannot be undone.
+            </p>
+            <div className={styles.dialogActions}>
+              <button className={styles.btnCancel} onClick={() => setShowConfirmBulkClearBreaks(false)}>Cancel</button>
+              <button
+                className={styles.btnDanger}
+                onClick={handleBulkClearBreaks}
                 style={{ background: "#dc2626", color: "#fff", border: "none" }}
               >
                 Yes, Clear All Breaks
