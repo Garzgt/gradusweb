@@ -221,6 +221,7 @@ export default function DraggableScheduleTable({
   onDragEnded,       // () => void
   onDropRejectedWhileLoading, // () => void — a drop/click-place was attempted before availabilityMap finished loading
   pooledSubjects,    // [{ poolItemId, subject, pattern, parts: [...] }]
+  savingPoolItemIds, // Set<string> | undefined — pool item ids currently mid-autoSaveChange (unschedule/reopen)
   onDropToPool,      // (entry) => void — native drag ended on the pool zone
   onInvalidPoolDrop, // () => void — wrong subject type dropped on the pool zone
   onTogglePoolPattern, // (poolItemId) => void
@@ -1277,6 +1278,7 @@ export default function DraggableScheduleTable({
       {/* ── Unscheduled pool — lives inside DndContext so the drag-out gesture works ── */}
       <ManualSubjectPool
         items={pooledSubjects}
+        savingPoolItemIds={savingPoolItemIds}
         onTogglePattern={onTogglePoolPattern}
         onArmPart={startClickMove}
         onOpenTeacherPicker={onOpenTeacherPicker}

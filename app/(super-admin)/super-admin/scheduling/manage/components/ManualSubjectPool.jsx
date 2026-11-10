@@ -1,7 +1,7 @@
 "use client";
 import { useDroppable, useDraggable } from "@dnd-kit/core";
 import styles from "../page.module.css";
-import { colorForSubject } from "./ScheduleBlock";
+import { colorForSubject, lightenHexColor } from "./ScheduleBlock";
 import { UNSCHEDULE_POOL_ID } from "./DraggableScheduleTable";
 
 const PATTERN_LABEL = { single_day: "Single Day", split: "Split" };
@@ -129,7 +129,7 @@ function GapPoolItem({ item, onOpenTeacherPicker }) {
   );
 }
 
-function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onOpenTeacherPicker, onUnclaimGapSubject, onViewTeacherSchedule }) {
+function PoolItem({ item, isSaving, onTogglePattern, onArmPart, armedPartId, onOpenTeacherPicker, onUnclaimGapSubject, onViewTeacherSchedule }) {
   if (item.teacherId == null) {
     return <GapPoolItem item={item} onOpenTeacherPicker={onOpenTeacherPicker} />;
   }
@@ -157,36 +157,60 @@ function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onOpenTeacher
       : (FIXED_PATTERN_LABEL[item.pattern] ?? item.pattern);
 
   return (
-    <div className={styles.poolItem}>
+    <div className={`${styles.poolItem} ${isSaving ? styles.poolItemSaving : ""}`}>
       <div className={styles.poolItemHeader}>
-        <span className={styles.poolItemCode} style={{ backgroundColor: color.bg, color: color.text }} title={item.subject.title}>
-          {item.subject.subject_code}
-        </span>
+        <div className={styles.poolItemCodeGroup}>
+          <span className={styles.poolItemCode} style={{ backgroundColor: color.bg, color: color.text }} title={item.subject.title}>
+            {item.subject.subject_code}
+          </span>
+          {/* Only set by the Teacher Schedule modal's cross-section tray
+              (ViewScheduleTable.jsx) — the same subject can legitimately
+              appear more than once there (different sections, same
+              teacher), so two otherwise-identical cards need to be
+              distinguishable before dragging either one. Absent (undefined)
+              for the main per-section pool, which has no reason to repeat
+              itself this way. */}
+          {item.sectionCode && (
+            <span className={styles.poolItemSectionBadge} title="Section">{item.sectionCode}</span>
+          )}
+        </div>
         <div className={styles.poolItemHeaderActions}>
-          <button
-            type="button"
-            className={styles.poolItemViewBtn}
-            onClick={() => onViewTeacherSchedule?.(item)}
-            title="View teacher's full schedule"
-          >
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-              <circle cx="12" cy="12" r="3"/>
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={styles.poolItemUnclaimBtn}
-            onClick={() => onUnclaimGapSubject?.(item.poolItemId)}
-            disabled={item.hasSiblingOnGrid}
-            title={
-              item.hasSiblingOnGrid
-                ? "Pull the other session into the pool first — changing just this one would leave the subject with two different teachers"
-                : anyPlaced ? "Change teacher (un-places its session(s) too)" : "Change teacher"
-            }
-          >
-            Change
-          </button>
+          {/* Both omitted entirely by the Teacher Schedule modal's own pool
+              tray — "view THIS teacher's schedule" from inside their own
+              schedule is a no-op, and un-claiming here would need a
+              teacher-picker this smaller view deliberately doesn't have
+              (see that file's own top-of-file comment). Guarded on the
+              handler being provided rather than always rendering a button
+              that silently no-ops, which would otherwise look clickable but
+              dead. */}
+          {onViewTeacherSchedule && (
+            <button
+              type="button"
+              className={styles.poolItemViewBtn}
+              onClick={() => onViewTeacherSchedule(item)}
+              title="View teacher's full schedule"
+            >
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          )}
+          {onUnclaimGapSubject && (
+            <button
+              type="button"
+              className={styles.poolItemUnclaimBtn}
+              onClick={() => onUnclaimGapSubject(item.poolItemId)}
+              disabled={item.hasSiblingOnGrid}
+              title={
+                item.hasSiblingOnGrid
+                  ? "Pull the other session into the pool first — changing just this one would leave the subject with two different teachers"
+                  : anyPlaced ? "Change teacher (un-places its session(s) too)" : "Change teacher"
+              }
+            >
+              Change
+            </button>
+          )}
         </div>
       </div>
       <span className={styles.poolItemTeacher} title={teacherName}>{teacherName}</span>
@@ -226,12 +250,30 @@ function PoolItem({ item, onTogglePattern, onArmPart, armedPartId, onOpenTeacher
           />
         ))}
       </div>
+
+      {/* Same bottom-edge loading bar a grid block shows while saving — the
+          card for this item appeared here instantly (handleDropToPool's own
+          optimistic update), with no grid block left behind to decorate, so
+          the saving feedback lives on the card itself instead. */}
+      {isSaving && (
+        <span
+          className={styles.blockSavingBar}
+          style={{ backgroundColor: lightenHexColor(color.bg, 0.75) }}
+          aria-hidden="true"
+        >
+          <span
+            className={styles.blockSavingBarFill}
+            style={{ backgroundColor: lightenHexColor(color.bg, 0.3) }}
+          />
+        </span>
+      )}
     </div>
   );
 }
 
 export default function ManualSubjectPool({
   items,
+  savingPoolItemIds, // Set<string> | undefined — poolItemIds currently mid-autoSaveChange (unschedule/reopen)
   onTogglePattern,
   onArmPart,
   onOpenTeacherPicker,
@@ -280,6 +322,7 @@ export default function ManualSubjectPool({
             <PoolItem
               key={item.poolItemId}
               item={item}
+              isSaving={savingPoolItemIds?.has(item.poolItemId) ?? false}
               onTogglePattern={onTogglePattern}
               onArmPart={onArmPart}
               armedPartId={armedPartId}

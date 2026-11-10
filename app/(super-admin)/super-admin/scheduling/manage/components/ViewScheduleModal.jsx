@@ -13,7 +13,15 @@ import { getEntriesForVenue } from "../../../reports/room-venue-schedules/action
 // full report under Reports and Export. Reuses the exact same per-entity
 // fetchers those report pages already use (getEntriesForTeacher/
 // getEntriesForVenue) — no new query, no new server action.
-export default function ViewScheduleModal({ state, termId, dayEndTime, dayStartTime, gridHourlyView, onClose }) {
+export default function ViewScheduleModal({
+  state, termId, dayEndTime, dayStartTime, gridHourlyView, onClose,
+  // Teacher-mode only — the cross-section "Unscheduled" pool tray (see
+  // ViewScheduleTable.jsx), both placing an unscheduled subject onto the
+  // grid and dragging an already-scheduled one back off it. All six are
+  // owned by ManagePanel.jsx and passed straight through — this modal has
+  // no pool state of its own.
+  sections, pooledSubjects, savingPoolItemIds, onTogglePoolPattern, onPlacePoolPart, onDropToPool, onInvalidPoolDrop,
+}) {
   const [entries, setEntries] = useState([]);
   // Teacher-mode only — permanent "Break Time" blocks on the grid (see
   // ViewScheduleTable.jsx), not fetched at all for room mode (a room has no
@@ -81,7 +89,10 @@ export default function ViewScheduleModal({ state, termId, dayEndTime, dayStartT
 
   return (
     <div className={styles.scheduleModalOverlay} onClick={onClose}>
-      <div className={styles.scheduleModalDialog} onClick={e => e.stopPropagation()}>
+      <div
+        className={`${styles.scheduleModalDialog} ${state.mode === "teacher" ? styles.scheduleModalDialogWide : ""}`}
+        onClick={e => e.stopPropagation()}
+      >
         <div className={styles.scheduleModalHeader}>
           <div>
             <p className={styles.scheduleModalKicker}>
@@ -114,6 +125,13 @@ export default function ViewScheduleModal({ state, termId, dayEndTime, dayStartT
               termId={termId}
               onEntryMoved={refetch}
               onBreakMoved={refetchBreaks}
+              sections={sections}
+              pooledSubjects={pooledSubjects}
+              savingPoolItemIds={savingPoolItemIds}
+              onTogglePoolPattern={onTogglePoolPattern}
+              onPlacePoolPart={onPlacePoolPart}
+              onDropToPool={onDropToPool}
+              onInvalidPoolDrop={onInvalidPoolDrop}
             />
           )}
         </div>

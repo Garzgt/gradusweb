@@ -190,6 +190,100 @@ export async function getSubjectsForSection(sectionId) {
   return data ?? [];
 }
 
+// Cross-section sibling of getSubjectsForSection above — instead of "what
+// subjects does THIS section need," answers "which (section, subject) pairs
+// is THIS teacher responsible for, across every section, that have no
+// schedule_entries row yet at all." Powers the Teacher Schedule modal's own
+// Unscheduled tray (ManagePanel.jsx), so the admin isn't stuck hunting
+// section-by-section for everything blocking one teacher's own calendar.
+//
+// "Any row counts as scheduled" — the exact same rule gapSubjects already
+// uses on the main page — so the two pools can never disagree about what
+// still needs placing. That also means a partially-scheduled split subject
+// (e.g. lecture placed, lab missing) reads as "done" here too, matching the
+// main pool's own existing behavior rather than inventing stricter logic.
+//
+// Subject-type eligibility (POOL_ELIGIBLE_SUBJECT_TYPES) is intentionally
+// left to the caller, same reasoning as leaving it off this function's own
+// sibling — exactly one place decides what's poolable at all.
+export async function getUnscheduledSubjectsForTeacherAcrossSections(teacherId, termId) {
+  if (!teacherId || !termId) return [];
+
+  const { data: term, error: termErr } = await supabaseAdmin
+    .from("academic_terms")
+    .select("is_summer")
+    .eq("id", termId)
+    .maybeSingle();
+  if (termErr || !term) return [];
+
+  const { data: assignments, error: asgErr } = await supabaseAdmin
+    .from("teacher_subject_assignments")
+    .select("subject_id")
+    .eq("teacher_id", teacherId)
+    .eq("term_id", termId);
+  if (asgErr) throw asgErr;
+  // No unique constraint on this table — dedupe defensively.
+  const subjectIds = [...new Set((assignments ?? []).map((a) => a.subject_id))];
+  if (subjectIds.length === 0) return [];
+
+  const subjectCols = "id, subject_code, title, color_hex, subject_type, delivery_pattern, required_venue_subtype, lec_units, lab_units, credit_units";
+  const candidates = []; // { sectionId, subject }
+
+  if (term.is_summer) {
+    // Summer offerings already carry their own per-section teacher pick —
+    // more precise than teacher_subject_assignments alone, since a Summer
+    // subject can be offered in several sections with different teachers.
+    const { data, error } = await supabaseAdmin
+      .from("section_subject_offerings")
+      .select(`section_id, subjects:subject_id(${subjectCols})`)
+      .in("subject_id", subjectIds)
+      .eq("term_id", termId)
+      .eq("teacher_id", teacherId);
+    if (error) throw error;
+    for (const row of data ?? []) {
+      if (row.subjects) candidates.push({ sectionId: row.section_id, subject: row.subjects });
+    }
+  } else {
+    const { data: subjects, error: subErr } = await supabaseAdmin
+      .from("subjects")
+      .select(`${subjectCols}, curriculum_version_id, year_level, semester`)
+      .in("id", subjectIds);
+    if (subErr) throw subErr;
+
+    const { data: sections, error: secErr } = await supabaseAdmin
+      .from("sections")
+      .select("id, curriculum_version_id, year_level, semester")
+      .eq("term_id", termId)
+      .eq("is_active", true);
+    if (secErr) throw secErr;
+
+    for (const subject of subjects ?? []) {
+      if (!subject.curriculum_version_id) continue;
+      for (const section of (sections ?? [])) {
+        if (
+          section.curriculum_version_id === subject.curriculum_version_id &&
+          section.year_level === subject.year_level &&
+          section.semester === subject.semester
+        ) {
+          candidates.push({ sectionId: section.id, subject });
+        }
+      }
+    }
+  }
+  if (candidates.length === 0) return [];
+
+  const sectionIds = [...new Set(candidates.map((c) => c.sectionId))];
+  const { data: existingEntries, error: entErr } = await supabaseAdmin
+    .from("schedule_entries")
+    .select("section_id, subject_id")
+    .eq("term_id", termId)
+    .in("section_id", sectionIds);
+  if (entErr) throw entErr;
+  const scheduledKeys = new Set((existingEntries ?? []).map((e) => `${e.section_id}:${e.subject_id}`));
+
+  return candidates.filter((c) => !scheduledKeys.has(`${c.sectionId}:${c.subject.id}`));
+}
+
 // Smallest contiguous block a subject could ever need, used only as a cheap
 // pre-screen for pool items (see getPoolCandidateTeachers below) — a lower
 // bound, not exact per-pattern modeling. Replicating every pattern's precise

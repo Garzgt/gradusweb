@@ -1812,6 +1812,10 @@
   flex-direction: column;
   overflow: hidden;
 }
+/* Teacher mode only — the grid plus its own "Unscheduled" pool tray
+   (ManualSubjectPool, reused from the main grid — see ViewScheduleTable.jsx)
+   needs more width than room mode's read-only grid alone ever did. */
+.scheduleModalDialogWide { max-width: 1200px; }
 .scheduleModalHeader {
   display: flex; align-items: flex-start; justify-content: space-between;
   gap: 12px;
@@ -2162,14 +2166,32 @@
   border: 1px solid #5a5a5a;
   border-radius: 8px;
   background: #e9e9e9;
+  position: relative;
 }
+/* Anchors .blockSavingBar (shared with a real grid block) to this card's own
+   bottom edge instead of the grid's — see PoolItem's own comment. overflow
+   only applied while actually saving, not on .poolItem generally, so a
+   resting card's focus rings/etc. are never at risk of being clipped. */
+.poolItemSaving { overflow: hidden; padding-bottom: 12px; }
 
 .poolItemHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.poolItemCodeGroup { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .poolItemCode {
   font-size: 0.72rem;
   font-weight: 800;
   padding: 3px 7px;
   border-radius: 5px;
+  white-space: nowrap;
+}
+/* Teacher Schedule modal's cross-section pool tray only — see
+   ManualSubjectPool.jsx's own comment on item.sectionCode. */
+.poolItemSectionBadge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #eef2f7;
+  color: #5a6a7a;
   white-space: nowrap;
 }
 .poolItemMeta { display: flex; flex-direction: column; min-width: 0; flex: 1; }

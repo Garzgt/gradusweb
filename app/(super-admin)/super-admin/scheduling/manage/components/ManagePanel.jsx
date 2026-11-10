@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable react-hooks/set-state-in-effect */
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import styles from "../page.module.css";
 import ScheduleFilterBar       from "./ScheduleFilterBar";
@@ -26,6 +26,7 @@ import {
   setGridHourlyView,
   getPoolItemsForTerm,
   savePoolItems,
+  getUnscheduledSubjectsForTeacherAcrossSections,
 } from "../actions/manageActions";
 // pickAutoVenue (room-conflict auto-switch) and describeConflicts (hard-block
 // toast wording) now live in ../lib/dragShared.js, shared with
@@ -184,6 +185,13 @@ export default function ManagePanel({
   // being saved show their own loading effect, instead of only the
   // page-wide isSaving flag the floating save bar already shows.
   const [savingEntryIds, setSavingEntryIds] = useState(() => new Set());
+  // Pool item ids currently mid-autoSaveChange for an unschedule/reopen.
+  // handleDropToPool removes the dragged block from `entries` (and adds its
+  // pool card) BEFORE the save even starts, so by the time savingEntryIds
+  // above would mark that entry id, there's no block left on the grid to
+  // show it on — this tracks the pool CARD instead, the thing that's
+  // actually still visible while the save is in flight.
+  const [savingPoolItemIds, setSavingPoolItemIds] = useState(() => new Set());
   // Two autoSaveChange calls can overlap (e.g. dragging a second subject to
   // Unscheduled before the first one's save round trip has returned, on a
   // slow connection). A sequence-number guard alone ("only apply a refetch
@@ -361,6 +369,16 @@ export default function ManagePanel({
   const selectedSection  = sections.find(s => s.id === selectedSectionId) ?? null;
   const hasSubjects      = subjects.length > 0;
   const selectedProgram  = programs.find(p => p.id === deleteProgramId) ?? null;
+
+  // Resolves a pool item's/part's OWN section — needed anywhere a pool item
+  // might belong to a section other than whatever's currently selected on
+  // the main grid (the Teacher Schedule modal's own cross-section pool
+  // tray — see the teacherGapCandidates effects below). For every pool item
+  // that originates from the main grid itself, item.sectionId/part.section_id
+  // already always equals selectedSectionId, so sectionsById.get(...) there
+  // resolves to the exact same section selectedSection already was — this
+  // is a pure generalization, not a behavior change for the existing flow.
+  const sectionsById = useMemo(() => new Map(sections.map(s => [s.id, s])), [sections]);
 
   // pooledSubjects holds items for every section visited this session (each
   // tagged with sectionId) — nothing about a pooled-but-not-yet-replaced
@@ -1006,6 +1024,75 @@ export default function ManagePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subjects, entries, selectedSectionId]);
 
+  // Teacher-wide unscheduled subjects — the Teacher Schedule modal's own
+  // cross-section sibling of gapSubjects above. Fetched only while that
+  // modal is open in teacher mode, for whichever teacher it's showing. Same
+  // Strict Mode `cancelled` guard as the term-hydration effect above, for
+  // the same reason (a double-invoke here can't corrupt pooledSubjects
+  // directly — this only feeds the auto-claim effect below — but it could
+  // still cause that effect to see duplicate candidates and need to dedupe
+  // twice over, so guard it the same way regardless).
+  const [teacherGapCandidates, setTeacherGapCandidates] = useState([]);
+  useEffect(() => {
+    if (scheduleModal?.mode !== "teacher" || !scheduleModal.id || !activeTerm?.id) {
+      setTeacherGapCandidates([]);
+      return;
+    }
+    let cancelled = false;
+    getUnscheduledSubjectsForTeacherAcrossSections(scheduleModal.id, activeTerm.id)
+      .then(candidates => { if (!cancelled) setTeacherGapCandidates(candidates); })
+      .catch(() => { if (!cancelled) setTeacherGapCandidates([]); });
+    return () => { cancelled = true; };
+  }, [scheduleModal?.mode, scheduleModal?.id, activeTerm?.id]);
+
+  // Auto-claims every eligible teacher-wide gap straight into real
+  // pooledSubjects — no "+ Claim Teacher" step at all, since the teacher is
+  // already fixed by which modal is open (unlike a generation-gap card on
+  // the main per-section pool, which could belong to any qualified
+  // teacher). Once added, these items are indistinguishable from any other
+  // claimed pool item to every existing handler (handlePoolPlace,
+  // markPoolPartPlaced, savePoolItems, the staleness-reconciliation effect,
+  // etc.) — reusing getDefaultPartsForSubject, the exact same shape logic
+  // handleClaimGapSubject already uses for a manual claim.
+  //
+  // Dedup is keyed by (sectionId, subjectId) ONLY — never scoped by
+  // teacherId, same reasoning as gapSubjects' own third filter above (a
+  // subject already claimed by ANY teacher, from either pool view, must
+  // never get a second, competing card — two pool items racing to place
+  // the same not-yet-scheduled subject would both pass
+  // checkNewEntryConflicts independently and double-insert it). This is
+  // the one place a sixth duplicate-subject bug could sneak back in if
+  // scoped wrong.
+  useEffect(() => {
+    if (scheduleModal?.mode !== "teacher" || !scheduleModal.id || teacherGapCandidates.length === 0) return;
+    const teacherId = scheduleModal.id;
+    const teacher   = scheduleModal.teacher ?? null;
+    setPooledSubjects(prev => {
+      const alreadyPooled = new Set(prev.map(item => `${item.sectionId}:${item.subject?.id}`));
+      const eligible = teacherGapCandidates.filter(c =>
+        POOL_ELIGIBLE_SUBJECT_TYPES.has(c.subject.subject_type) &&
+        !alreadyPooled.has(`${c.sectionId}:${c.subject.id}`)
+      );
+      if (eligible.length === 0) return prev;
+      const additions = eligible.map(c => {
+        const programCode = sectionsById.get(c.sectionId)?.programs?.code ?? "";
+        const { pattern, parts } = getDefaultPartsForSubject(c.subject, programCode);
+        return {
+          poolItemId: crypto.randomUUID(),
+          subject: c.subject,
+          sectionId: c.sectionId,
+          teacherId,
+          teacher,
+          pattern,
+          sourceEntryIds: [],
+          parts,
+        };
+      });
+      return [...prev, ...additions];
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teacherGapCandidates, scheduleModal?.mode, scheduleModal?.id, scheduleModal?.teacher, sectionsById]);
+
   function handleOpenTeacherPicker(item, rect) {
     // Centers on the Unscheduled panel itself, not the clicked button — a
     // button-anchored popover shifts around depending on which pool card
@@ -1040,12 +1127,12 @@ export default function ManagePanel({
       ));
       return;
     }
-    const programCode = selectedSection?.programs?.code ?? "";
+    const programCode = sectionsById.get(item.sectionId)?.programs?.code ?? "";
     const { pattern, parts } = getDefaultPartsForSubject(item.subject, programCode);
     setPooledSubjects(prev => [...prev, {
       poolItemId: crypto.randomUUID(),
       subject: item.subject,
-      sectionId: selectedSectionId,
+      sectionId: item.sectionId,
       teacherId: teacher.teacherId,
       teacher:   teacher.teacher,
       pattern,
@@ -1092,7 +1179,12 @@ export default function ManagePanel({
       // Guarded in the UI too — the other half is still a real entry on the
       // grid, not tracked by this pool item, so toggling here would produce
       // an incoherent shape (see visiblePooledSubjects' hasSiblingOnGrid).
-      if (entries.some(e => e.subject_id === item.subject?.id)) return item;
+      // section_id must match too — two parallel sections of the same
+      // program/year share the same subjects rows, so without it, this
+      // sibling check could false-positive off an unrelated section's own
+      // entry for the same subject_id (only reachable once pool items can
+      // belong to sections other than selectedSectionId).
+      if (entries.some(e => e.section_id === item.sectionId && e.subject_id === item.subject?.id)) return item;
       const carriedVenueId = item.parts[0]?.venueId ?? null;
       const carriedVenue   = item.parts[0]?.venue ?? null;
       const parts = nextPattern === "split"
@@ -1116,7 +1208,14 @@ export default function ManagePanel({
   // is pulled independently — dragging one never forces its sibling along,
   // so the other half stays right where it is on the grid unless the admin
   // deliberately drags it out too.
-  async function handleDropToPool(entry) {
+  //
+  // siblingEntries defaults to this component's own (single-section)
+  // entries — the main grid's only ever caller. The Teacher Schedule
+  // modal's own drag-to-unschedule (ViewScheduleTable.jsx) passes its own
+  // cross-section entries explicitly instead, since a dragged-off entry
+  // there can belong to a section other than selectedSectionId, and this
+  // component has no visibility into that teacher's other sections' rows.
+  async function handleDropToPool(entry, siblingEntries = entries) {
     if (entry._isPoolPart) {
       setEntries(prev => prev.filter(e => e.id !== entry.id));
       markPoolPartPlaced(entry._poolItemId, entry.id, false);
@@ -1197,11 +1296,17 @@ export default function ManagePanel({
       // just this one entry. pattern reflects how many sessions the
       // subject currently has on the grid overall (used to pick a sensible
       // label/toggle default), not what gets pulled in — that's this entry
-      // alone. Reading `entries` here (the component's own prop/state, not
-      // the ref) is safe precisely because this branch only runs the FIRST
-      // time a subject is pulled out — by construction nothing else can
-      // have raced ahead of it to mutate entries first.
-      const siblingCount = entries.filter(e => e.subject_id === entry.subject_id).length;
+      // alone. Reading siblingEntries here (this component's own entries by
+      // default, or the caller's own cross-section entries — see this
+      // function's own comment) is safe precisely because this branch only
+      // runs the FIRST time a subject is pulled out — by construction
+      // nothing else can have raced ahead of it to mutate entries first.
+      // section_id must match too, not just subject_id — two parallel
+      // sections of the same program/year share the same subjects row, so
+      // without it, a teacher-wide drag-off could miscount an unrelated
+      // section's own session of the same subject as this entry's sibling
+      // (same bug class as handleTogglePoolPattern's own fix).
+      const siblingCount = siblingEntries.filter(e => e.section_id === entry.section_id && e.subject_id === entry.subject_id).length;
       const subjectType  = entry.subjects?.subject_type;
       const pattern = subjectType === "lecture_only"
         ? (siblingCount >= 2 ? "split" : "single_day")
@@ -1238,7 +1343,17 @@ export default function ManagePanel({
     setEntries(prev => prev.filter(e => e.id !== entry.id));
 
     const revert = () => {
-      setEntries(prev => [...prev, entry]);
+      // Only restore onto the main grid's own entries when this entry
+      // actually belongs to the section it's currently showing — the same
+      // guard handlePoolPlace's own optimistic updates needed, for the
+      // same reason: a failed save from the Teacher Schedule modal must
+      // put the block back on THAT modal's own grid (it refetches via
+      // getEntriesForTeacher regardless of what this call does), not
+      // inject a foreign section's row into whatever the main page happens
+      // to be showing.
+      if (entry.section_id === selectedSectionId) {
+        setEntries(prev => [...prev, entry]);
+      }
       const reverted = decision.type === "fresh"
         ? pooledSubjectsRef.current.filter(item => item.poolItemId !== decision.poolItemId)
         : pooledSubjectsRef.current.map(item => item.poolItemId === decision.poolItemId ? decision.before : item);
@@ -1247,12 +1362,22 @@ export default function ManagePanel({
       showPoolToast("Save failed. This subject was not unscheduled. Please try again.");
     };
 
-    const ok = decision.type === "reopen"
-      ? await autoSaveChange({ type: "reopen", entryIds: [entry.id], poolItemId: decision.poolItemId, partId: decision.partId })
-      // "reopen"/"unschedule" both delete a real row — nothing left to
-      // review, so this auto-saves immediately instead of queuing for a
-      // manual Save click, same as every other pool unschedule.
-      : await autoSaveChange({ type: "unschedule", entryIds: [entry.id], poolItemId: decision.poolItemId });
+    setSavingPoolItemIds(prev => new Set([...prev, decision.poolItemId]));
+    let ok = false;
+    try {
+      ok = decision.type === "reopen"
+        ? await autoSaveChange({ type: "reopen", entryIds: [entry.id], poolItemId: decision.poolItemId, partId: decision.partId })
+        // "reopen"/"unschedule" both delete a real row — nothing left to
+        // review, so this auto-saves immediately instead of queuing for a
+        // manual Save click, same as every other pool unschedule.
+        : await autoSaveChange({ type: "unschedule", entryIds: [entry.id], poolItemId: decision.poolItemId });
+    } finally {
+      setSavingPoolItemIds(prev => {
+        const next = new Set(prev);
+        next.delete(decision.poolItemId);
+        return next;
+      });
+    }
     if (!ok) revert();
   }
 
@@ -1385,7 +1510,7 @@ export default function ManagePanel({
     if (resolvedVenueId == null) {
       const isOjt = part.subjects?.subject_type === "ojt";
       try {
-        const programCode = selectedSection?.programs?.code ?? "";
+        const programCode = sectionsById.get(part.section_id)?.programs?.code ?? "";
         const venues = await getAvailableVenues({
           termId:          activeTerm.id,
           dayOfWeek:       newDayOfWeek,
@@ -1420,12 +1545,22 @@ export default function ManagePanel({
       end_time:          newEndTime,
       duration_minutes: newDurMins,
     };
+    // Only touch the main grid's own entries when this part actually
+    // belongs to the section it's currently showing — a cross-section part
+    // (the Teacher Schedule modal's own teacher-wide pool tray) would
+    // otherwise inject a foreign section's row into the wrong grid. That
+    // modal's own grid is a completely separate entries array
+    // (ViewScheduleTable.jsx), refreshed via its own onEntryMoved callback
+    // instead — see that file's pool-part drop branch.
+    //
     // Handles both a fresh placement from the pool AND a re-drag of an
     // already-placed-but-unsaved part to a different cell (same code path,
     // routed here from handleDrop below) — replace if already present.
-    setEntries(prev => prev.some(e => e.id === syntheticId)
-      ? prev.map(e => e.id === syntheticId ? optimisticEntry : e)
-      : [...prev, optimisticEntry]);
+    if (part.section_id === selectedSectionId) {
+      setEntries(prev => prev.some(e => e.id === syntheticId)
+        ? prev.map(e => e.id === syntheticId ? optimisticEntry : e)
+        : [...prev, optimisticEntry]);
+    }
     markPoolPartPlaced(poolItemId, syntheticId, true);
 
     try {
@@ -1458,7 +1593,7 @@ export default function ManagePanel({
         maxSeverity === 2;
 
       if (hasOnlyRoomConflict && resolvedVenueId) {
-        const programCode = selectedSection?.programs?.code ?? "";
+        const programCode = sectionsById.get(part.section_id)?.programs?.code ?? "";
         try {
           const venues = await getAvailableVenues({
             termId:          activeTerm.id,
@@ -1475,11 +1610,13 @@ export default function ManagePanel({
           const freeVenue = pickAutoVenue(venues, resolvedVenueId);
 
           if (freeVenue) {
-            setEntries(prev => prev.map(e =>
-              e.id === syntheticId
-                ? { ...e, venue_id: freeVenue.id, venues: { id: freeVenue.id, name: freeVenue.name, venue_type: freeVenue.venue_type } }
-                : e
-            ));
+            if (part.section_id === selectedSectionId) {
+              setEntries(prev => prev.map(e =>
+                e.id === syntheticId
+                  ? { ...e, venue_id: freeVenue.id, venues: { id: freeVenue.id, name: freeVenue.name, venue_type: freeVenue.venue_type } }
+                  : e
+              ));
+            }
             showRoomChangeToast(resolvedVenue?.name ?? "Previous room", freeVenue.name);
             // "Room auto-switch" (orange) — nothing left to review, save
             // immediately rather than queuing for a manual Save click.
@@ -1545,7 +1682,9 @@ export default function ManagePanel({
     // last case handled too, a failed save left the subject looking placed
     // on screen while the database never got a row for it at all.
     function revertPoolPlace() {
-      setEntries(prev => prev.filter(e => e.id !== syntheticId));
+      if (part.section_id === selectedSectionId) {
+        setEntries(prev => prev.filter(e => e.id !== syntheticId));
+      }
       markPoolPartPlaced(poolItemId, syntheticId, false);
     }
   }
@@ -1606,6 +1745,7 @@ export default function ManagePanel({
         mode,
         id:    entry.teacher_id,
         label: t ? [t.first_name, t.middle_name, t.last_name].filter(Boolean).join(" ") : "Unknown Teacher",
+        teacher: t ?? null,
       });
     } else {
       setScheduleModal({
@@ -1626,6 +1766,7 @@ export default function ManagePanel({
       mode:  "teacher",
       id:    item.teacherId,
       label: t ? [t.first_name, t.middle_name, t.last_name].filter(Boolean).join(" ") : "Unknown Teacher",
+      teacher: t ?? null,
     });
   }
 
@@ -2052,6 +2193,7 @@ export default function ManagePanel({
                   onDragEnded={handleDragEnded}
                   onDropRejectedWhileLoading={handleDropRejectedWhileLoading}
                   pooledSubjects={visiblePooledSubjects}
+                  savingPoolItemIds={savingPoolItemIds}
                   onDropToPool={handleDropToPool}
                   onInvalidPoolDrop={handleInvalidPoolDrop}
                   onTogglePoolPattern={handleTogglePoolPattern}
@@ -2120,6 +2262,13 @@ export default function ManagePanel({
         dayEndTime={displayDayEndTime}
         dayStartTime={displayDayStartTime}
         gridHourlyView={gridHourlyView}
+        sections={sections}
+        pooledSubjects={pooledSubjects.filter(item => item.teacherId === scheduleModal?.id)}
+        savingPoolItemIds={savingPoolItemIds}
+        onTogglePoolPattern={handleTogglePoolPattern}
+        onPlacePoolPart={handlePoolPlace}
+        onDropToPool={handleDropToPool}
+        onInvalidPoolDrop={handleInvalidPoolDrop}
         onClose={() => setScheduleModal(null)}
       />
 

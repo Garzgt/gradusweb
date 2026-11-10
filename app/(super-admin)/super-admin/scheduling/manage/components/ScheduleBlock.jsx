@@ -26,7 +26,9 @@ export function colorForSubject(subject) {
 // Mixes a hex color toward white by `amount` (0-1) — used to derive the
 // saving indicator's colors from the subject's own color instead of a
 // fixed palette, so it always reads as "this subject's block," just lighter.
-function lightenHexColor(hexColor, amount) {
+// Exported so ViewScheduleTable.jsx's own blocks (not rendered through this
+// component) can show the identical saving-bar treatment.
+export function lightenHexColor(hexColor, amount) {
   const hex = normalizeHexColor(hexColor).slice(1);
   const r   = Number.parseInt(hex.slice(0, 2), 16);
   const g   = Number.parseInt(hex.slice(2, 4), 16);
