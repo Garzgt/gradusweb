@@ -14,6 +14,12 @@ import styles from "../page.module.css";
 import ScheduleBlock, { colorForSubject, formatTeacherShortName } from "./ScheduleBlock";
 import ManualSubjectPool from "./ManualSubjectPool";
 import { buildTimeSlots, rowToTime, timeToGridRow, getRowCount, GRID_ROW_START, buildHourLabel } from "../../../../../../lib/timeGrid.js";
+import {
+  COLOR_TOGGLE_DEFS, COLOR_VISIBILITY_STORAGE_KEY, loadColorVisibility,
+  DEFAULT_COLOR_HEX, COLOR_VALUES_STORAGE_KEY, loadCustomColors,
+  effectiveColorRgb, colorKeyForBgStatus, legendSwatchStyle, buildColorCssVars,
+  ROW_DISPLAY_MODE_STORAGE_KEY, loadRowDisplayMode, spanScore, fmt12,
+} from "../lib/dragShared.js";
 
 export const UNSCHEDULE_POOL_ID = "unschedule-pool";
 
@@ -53,145 +59,26 @@ const DAYS = [
 ];
 
 // ── Resting background color visibility ────────────────────────────────────
-// Toggling a color off makes bgAvailMap skip painting any row whose own
-// real candidate has that color — that row just goes blank, nothing else
-// is shown in its place (see bgAvailMap's own comment for why it was built
-// this strict: an earlier, more "helpful" version let a different row's
-// status bleed in as a substitute, which could show a conflict color on a
-// row that would genuinely succeed if dropped, or vice versa). This only
-// affects the IDLE grid (not hovered, not loading) — hover and the Drop
-// Guide legend are untouched, hover has never been found wrong, this
-// control only exists for the resting preview. Order matches the Drop
-// Guide legend below exactly, so the toggle box and the legend always read
-// as the same 5 things.
-const COLOR_TOGGLE_DEFS = [
-  { key: "free",            label: "Free slot",             bg: "rgba(21,128,61,0.55)",  border: "#16a34a" },
-  { key: "venueConflict",   label: "Room auto-switch",       bg: "rgba(217,119,6,0.55)",  border: "#d97706" },
-  { key: "teacherRoomOk",   label: "Teacher busy, room OK",  bg: "rgba(139,92,246,0.55)", border: "#8b5cf6" },
-  { key: "roomUnavailable", label: "No room available",      bg: "rgba(8,145,178,0.55)",  border: "#0891b2" },
-  { key: "blocked",         label: "Blocked",                bg: "rgba(220,38,38,0.55)",  border: "#dc2626" },
-];
-const DEFAULT_COLOR_VISIBILITY = Object.fromEntries(COLOR_TOGGLE_DEFS.map((d) => [d.key, true]));
-const COLOR_VISIBILITY_STORAGE_KEY = "gradus-manage-color-visibility-v1";
-
-function loadColorVisibility() {
-  if (typeof window === "undefined") return DEFAULT_COLOR_VISIBILITY;
-  try {
-    const raw = window.localStorage.getItem(COLOR_VISIBILITY_STORAGE_KEY);
-    if (!raw) return DEFAULT_COLOR_VISIBILITY;
-    return { ...DEFAULT_COLOR_VISIBILITY, ...JSON.parse(raw) };
-  } catch {
-    return DEFAULT_COLOR_VISIBILITY;
-  }
-}
-
-// ── Custom color values (right-click a swatch to recolor it) ───────────────
-// Every place a status's color shows up — the toggle swatch, the resting
-// grid fill, the hover highlight while dragging, and the Drop Guide legend
-// — is driven from the SAME rgb triplet, via the --status-KEY-bg-rgb /
-// --status-KEY-border-rgb custom properties set on both DOM roots this
-// component renders into (the main tree AND the portal, since a plain
-// inline style only cascades to actual descendants — see where these are
-// applied below). Defaults below are the exact rgb components the five
-// colors already used, hardcoded, throughout page.module.css — matching
-// them exactly means an admin who's never customized anything sees pixel-
-// identical output to before this feature existed. "free" (green) is the
-// one color whose default fill and border were already two distinct
-// shades (a deliberate two-tone); picking a custom color collapses that
-// back to one shade for both, the native color picker only returns one.
-const DEFAULT_COLOR_RGB = {
-  free:            { bgRgb: "21,128,61",  borderRgb: "22,163,74" },
-  venueConflict:   { bgRgb: "217,119,6",  borderRgb: "217,119,6" },
-  teacherRoomOk:   { bgRgb: "139,92,246", borderRgb: "139,92,246" },
-  roomUnavailable: { bgRgb: "8,145,178",  borderRgb: "8,145,178" },
-  blocked:         { bgRgb: "220,38,38",  borderRgb: "220,38,38" },
-};
-// The solid hex a swatch's border already renders as by default — also
-// what a right-click color picker opens pre-set to, so it starts on the
-// color actually on screen rather than some arbitrary neutral.
-const DEFAULT_COLOR_HEX = {
-  free: "#16a34a", venueConflict: "#d97706", teacherRoomOk: "#8b5cf6", roomUnavailable: "#0891b2", blocked: "#dc2626",
-};
-const COLOR_VALUES_STORAGE_KEY = "gradus-manage-color-values-v1";
-
-function loadCustomColors() {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = window.localStorage.getItem(COLOR_VALUES_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return {};
-    // Defend against a stale key no longer in DEFAULT_COLOR_HEX (a status
-    // that no longer exists) rather than carrying dead entries forward.
-    return Object.fromEntries(Object.entries(parsed).filter(([k]) => k in DEFAULT_COLOR_HEX));
-  } catch {
-    return {};
-  }
-}
-
-function hexToRgbTriplet(hex) {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex ?? "");
-  if (!m) return null;
-  return `${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)}`;
-}
-
-// Effective rgb triplets for one status — the custom pick (same shade for
-// both roles) if set, otherwise the exact original two-role default.
-function effectiveColorRgb(key, customColors) {
-  const customHex = customColors[key];
-  const customRgb = customHex ? hexToRgbTriplet(customHex) : null;
-  if (customRgb) return { bgRgb: customRgb, borderRgb: customRgb };
-  return DEFAULT_COLOR_RGB[key] ?? { bgRgb: "0,0,0", borderRgb: "0,0,0" };
-}
-
-// Same bucketing the idle-cell render branch already uses to pick a CSS
-// class from bgStatus (see the bgStatus === … chain below) — kept as one
-// shared function so the toggle box and the actual paint logic can never
-// drift out of sync with each other.
-function colorKeyForBgStatus(status) {
-  if (status === "available")      return "free";
-  if (status === "venue-conflict") return "venueConflict";
-  if (status === "conflict-teacher-roomok" || status === "conflict-teacher-unavail-roomok" || status === "overflow")
-    return "teacherRoomOk";
-  if (status === "conflict-room")  return "roomUnavailable";
-  if (status === "conflict" || status?.startsWith("conflict-")) return "blocked";
-  return null;
-}
-
-// Drop Guide legend swatch style — reads the same --status-KEY-*-rgb custom
-// properties colorCssVars sets on an ancestor (see its own comment), so a
-// custom color picked via right-click reaches the legend automatically with
-// no extra plumbing. Pure CSS var() lookups, no customColors dependency
-// needed here at all.
-function legendSwatchStyle(key) {
-  return {
-    background: `rgba(var(--status-${key}-bg-rgb), 0.55)`,
-    border: `2px solid rgb(var(--status-${key}-border-rgb))`,
-  };
-}
+// COLOR_TOGGLE_DEFS/DEFAULT_COLOR_VISIBILITY/loadColorVisibility,
+// DEFAULT_COLOR_RGB/DEFAULT_COLOR_HEX/loadCustomColors, hexToRgbTriplet,
+// effectiveColorRgb, colorKeyForBgStatus, and legendSwatchStyle now live in
+// ../lib/dragShared.js (imported above) — shared with ViewScheduleTable.jsx's
+// own smaller drag feature in the Teacher Schedule modal, so both read/write
+// the SAME admin-configured localStorage preferences instead of each having
+// their own copy. Toggling a color off makes bgAvailMap skip painting any
+// row whose own real candidate has that color — that row just goes blank,
+// nothing else is shown in its place (see bgAvailMap's own comment for why
+// it was built this strict: an earlier, more "helpful" version let a
+// different row's status bleed in as a substitute, which could show a
+// conflict color on a row that would genuinely succeed if dropped, or vice
+// versa). This only affects the IDLE grid (not hovered, not loading) — hover
+// and the Drop Guide legend are untouched, hover has never been found wrong,
+// this control only exists for the resting preview.
 
 // ── Resting grid display mode ───────────────────────────────────────────────
-// "per-row" (default): bgAvailMap's single native pass — every row shows
-// only its own real candidate, exact, always matching hover. "per-subject":
-// adds a second pass that spans EVERY color across the dragged subject's
-// full duration footprint (not just its own starting row), matching how
-// the grid looked before this file ever filtered anything — easier to read
-// as solid blocks, at the cost of a block occasionally covering a row whose
-// own real answer differs (hover always still tells the truth for that
-// exact row; a real drop is always independently re-checked at save time
-// regardless of what any preview shows, so this can never cause a bad
-// placement, only a misleading shape). Persisted the same way as
-// COLOR_VISIBILITY_STORAGE_KEY, a personal display preference.
-const ROW_DISPLAY_MODE_STORAGE_KEY = "gradus-manage-row-display-mode-v1";
-
-function loadRowDisplayMode() {
-  if (typeof window === "undefined") return "per-row";
-  try {
-    return window.localStorage.getItem(ROW_DISPLAY_MODE_STORAGE_KEY) === "per-subject" ? "per-subject" : "per-row";
-  } catch {
-    return "per-row";
-  }
-}
+// ROW_DISPLAY_MODE_STORAGE_KEY/loadRowDisplayMode/spanScore/fmt12 now live in
+// ../lib/dragShared.js — shared with ViewScheduleTable.jsx's own smaller
+// drag feature, same reasoning as the color guide pieces above.
 
 // ── Time helpers ──────────────────────────────────────────────────────────────
 function toMins(t) {
@@ -218,13 +105,6 @@ function marksBetween(minTime, maxTime) {
     marks.push(addMinsToTime(minTime, m - toMins(minTime)));
   }
   return marks;
-}
-
-function fmt12(t) {
-  const [h, m] = t.split(":").map(Number);
-  const h12 = h % 12 || 12;
-  const ampm = h < 12 ? "AM" : "PM";
-  return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
 }
 
 // ── DropCell ──────────────────────────────────────────────────────────────────
@@ -448,15 +328,7 @@ export default function DraggableScheduleTable({
   // tree, so the main grid root alone wouldn't reach it. page.module.css's
   // .bgAvailFree/.dropZoneValid/etc. and the legend's own swatch style all
   // read these instead of a hardcoded rgb triplet now.
-  const colorCssVars = useMemo(() => {
-    const vars = {};
-    for (const key of Object.keys(DEFAULT_COLOR_RGB)) {
-      const { bgRgb, borderRgb } = effectiveColorRgb(key, customColors);
-      vars[`--status-${key}-bg-rgb`]     = bgRgb;
-      vars[`--status-${key}-border-rgb`] = borderRgb;
-    }
-    return vars;
-  }, [customColors]);
+  const colorCssVars = useMemo(() => buildColorCssVars(customColors), [customColors]);
 
   // Resting grid display mode — same persistence pattern as visibleColors
   // above, see ROW_DISPLAY_MODE_STORAGE_KEY's own comment for what each
@@ -620,14 +492,6 @@ export default function DraggableScheduleTable({
 
     const durMins = activeEntry.duration_minutes ?? 30;
     const rowSpan = Math.max(1, Math.round(durMins / 30));
-    function spanScore(s) {
-      if (s === "available")             return 6;
-      if (s === "venue-conflict")        return 5;
-      if (s === "conflict-teacher-roomok" || s === "conflict-teacher-unavail-roomok") return 3;
-      if (s === "conflict-room")          return 2;
-      if (s === "conflict" || s?.startsWith("conflict-")) return 1; // conflict-blocked, conflict-section
-      return 0; // overflow / unknown
-    }
     for (const [key, info] of Object.entries(availabilityMap.slots)) {
       const colorKey = colorKeyForBgStatus(info.status);
       if (colorKey && visibleColors[colorKey] === false) continue;

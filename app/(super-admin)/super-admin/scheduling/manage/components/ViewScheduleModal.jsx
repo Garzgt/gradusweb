@@ -1,11 +1,14 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import styles from "../page.module.css";
 import ViewScheduleTable from "./ViewScheduleTable";
 import { getEntriesForTeacher } from "../../../reports/teacher-schedules/actions/reportActions";
 import { getEntriesForVenue } from "../../../reports/room-venue-schedules/actions/reportActions";
 
-// Read-only "is this teacher/room busy elsewhere" check, reachable straight
+// Teacher-mode grid is editable — see ViewScheduleTable.jsx — so a drag
+// save needs a way to refresh this modal's own `entries` afterward instead
+// of hand-rolling an optimistic patch here; room mode stays fully
+// read-only. "Is this teacher/room busy elsewhere" is reachable straight
 // from a subject block instead of having to leave Manage and generate a
 // full report under Reports and Export. Reuses the exact same per-entity
 // fetchers those report pages already use (getEntriesForTeacher/
@@ -14,6 +17,15 @@ export default function ViewScheduleModal({ state, termId, dayEndTime, dayStartT
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState(null);
+
+  const refetch = useCallback(() => {
+    if (!state || !termId) return;
+    setError(null);
+    const fetcher = state.mode === "teacher" ? getEntriesForTeacher : getEntriesForVenue;
+    return fetcher(state.id, termId)
+      .then(setEntries)
+      .catch(e => setError(e.message ?? "Failed to load schedule."));
+  }, [state?.mode, state?.id, termId]);
 
   useEffect(() => {
     if (!state || !termId) return;
@@ -61,7 +73,15 @@ export default function ViewScheduleModal({ state, termId, dayEndTime, dayStartT
           )}
           {error && <p style={{ color: "#dc2626" }}>{error}</p>}
           {!loading && !error && (
-            <ViewScheduleTable entries={entries} dayEndTime={dayEndTime} dayStartTime={dayStartTime} mode={state.mode} gridHourlyView={gridHourlyView} />
+            <ViewScheduleTable
+              entries={entries}
+              dayEndTime={dayEndTime}
+              dayStartTime={dayStartTime}
+              mode={state.mode}
+              gridHourlyView={gridHourlyView}
+              termId={termId}
+              onEntryMoved={refetch}
+            />
           )}
         </div>
       </div>

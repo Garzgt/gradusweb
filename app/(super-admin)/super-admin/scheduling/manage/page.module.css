@@ -1728,6 +1728,58 @@
   overflow: auto;
 }
 
+/* ── Teacher Schedule modal: drag color guide legend + save toast ──
+   Static legend (no toggle box here — see ViewScheduleTable.jsx's own
+   comment on reusing the main grid's saved color preferences instead of
+   duplicating that UI in this smaller modal) and a small save/conflict
+   toast. The toast is position:fixed with a z-index ABOVE
+   .scheduleModalOverlay's own 400, not .poolActionToast's 260, since this
+   needs to float above the modal dialog itself, not just the page behind it. */
+.viewScheduleLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  background: #f7f9fc;
+  border: 1px solid #e4eaf2;
+  border-radius: 8px;
+}
+.viewScheduleLegendItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.70rem;
+  font-weight: 600;
+  color: #4b5568;
+}
+.viewScheduleLegendSwatch {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.viewScheduleToast {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 450;
+  max-width: 480px;
+  background: #1c3356;
+  border-radius: 10px;
+  padding: 9px 16px;
+  box-shadow: 0 8px 28px rgba(28,51,86,0.35), 0 2px 8px rgba(0,0,0,0.14);
+  animation: saveBarIn 0.25s cubic-bezier(0.16,1,0.3,1);
+  font-size: 0.80rem;
+  font-weight: 600;
+  color: #fff;
+  text-align: center;
+}
+.viewScheduleToastError {
+  background: #7f1d1d;
+}
+
 /* ── Pool teacher picker: "check a specific time" availability search ──
    Collapsed by default so the common department+name flow stays
    uncluttered; expands into a day-chip row plus two time inputs. */

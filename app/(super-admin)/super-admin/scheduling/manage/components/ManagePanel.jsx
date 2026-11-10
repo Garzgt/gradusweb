@@ -26,22 +26,15 @@ import {
   getPoolItemsForTerm,
   savePoolItems,
 } from "../actions/manageActions";
+// pickAutoVenue (room-conflict auto-switch) and describeConflicts (hard-block
+// toast wording) now live in ../lib/dragShared.js, shared with
+// ViewScheduleTable.jsx's own smaller drag feature in the Teacher Schedule
+// modal, so both reproduce the exact same auto-switch/block behavior.
+import { pickAutoVenue, describeConflicts } from "../lib/dragShared.js";
 
 function toMins(t) {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
-}
-
-// Auto-venue-pick helper shared by every "find a free room" call site
-// (initial pool placement, and the room-conflict auto-switch on both a
-// dragged move and a pool placement). The Library is a valid lecture venue
-// (see filterVenuesByContext) but shouldn't be what auto-assignment reaches
-// for first just because it happens to sort early alphabetically — it's
-// meant as a last resort, only picked when nothing else is free.
-function pickAutoVenue(venues, excludeId) {
-  const candidates = venues.filter(v => v.isAvailable && v.id !== excludeId);
-  const nonLibrary  = candidates.find(v => v.name?.trim().toUpperCase() !== "LIBRARY");
-  return nonLibrary ?? candidates[0] ?? null;
 }
 
 // ── Stepper ───────────────────────────────────────────────────────────────────
@@ -616,14 +609,6 @@ export default function ManagePanel({
     if (poolToastTimerRef.current) clearTimeout(poolToastTimerRef.current);
     setPoolToast({ message });
     poolToastTimerRef.current = setTimeout(() => setPoolToast(null), 3200);
-  }
-
-  // Short, plain-English reason shown when a drop onto a blue/violet/cyan/
-  // red slot gets blocked — collapses duplicate descriptions (teacher- and
-  // room-side checks can both fire the same wording) into one readable line.
-  function describeConflicts(conflicts) {
-    const descriptions = [...new Set(conflicts.map(c => c.description.replace(/\.$/, "")))];
-    return `Can't drop here — ${descriptions.join(". ")}.`;
   }
 
   // ── Drag & drop handler ─────────────────────────────────────────────────────
