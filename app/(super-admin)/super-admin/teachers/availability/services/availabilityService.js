@@ -184,13 +184,19 @@ export async function createAvailabilityBreak({ availability_id, start_time, end
 
   const { data: window, error: winErr } = await supabaseAdmin
     .from("teacher_availability")
-    .select("id, start_time, end_time")
+    .select("id, teacher_id, term_id, day_of_week, start_time, end_time")
     .eq("id", availability_id)
     .maybeSingle();
   if (winErr) return { success: false, message: winErr.message };
   if (!window) return { success: false, message: "Availability window not found." };
 
-  if (start_time < window.start_time || end_time > window.end_time) {
+  // timeToMinutes, not raw string comparison — window.start_time/end_time
+  // round-trip from the DB as "HH:MM:SS" while start_time/end_time here only
+  // ever arrive as "HH:MM", and a plain string compare treats "07:00" as
+  // LESS than "07:00:00" (a shorter string that's a prefix of a longer one
+  // sorts first), which falsely rejected a break starting exactly at the
+  // window's own start time.
+  if (timeToMinutes(start_time) < timeToMinutes(window.start_time) || timeToMinutes(end_time) > timeToMinutes(window.end_time)) {
     return { success: false, message: "Break must fall within the day's availability window." };
   }
 
@@ -228,6 +234,26 @@ export async function createAvailabilityBreak({ availability_id, start_time, end
       .delete()
       .in("id", overlapping.map((b) => b.id));
     if (delErr) return { success: false, message: delErr.message };
+  }
+
+  // Same hard-block rule as moveAvailabilityBreak — a break can't land on
+  // top of an already-scheduled class. Reachable from two places now: the
+  // Availability page's own Add Break form, and the Teacher Schedule
+  // modal's "click an empty slot" Add Break popover in Manage (see
+  // AddBreakPopover.jsx) — checking here once covers both.
+  const { data: classEntries, error: entErr } = await supabaseAdmin
+    .from("schedule_entries")
+    .select("id, start_time, end_time")
+    .eq("teacher_id", window.teacher_id)
+    .eq("term_id", window.term_id)
+    .eq("day_of_week", window.day_of_week);
+  if (entErr) return { success: false, message: entErr.message };
+
+  const hasClassConflict = (classEntries ?? []).some((e) =>
+    isTimeOverlap(start_time, end_time, e.start_time, e.end_time)
+  );
+  if (hasClassConflict) {
+    return { success: false, message: "Teacher already has a class scheduled at this time." };
   }
 
   const { error } = await supabaseAdmin.from("teacher_availability_breaks").insert({
@@ -275,7 +301,8 @@ export async function moveAvailabilityBreak(id, { start_time, end_time }) {
   if (winErr) return { success: false, message: winErr.message };
   if (!window) return { success: false, message: "Availability window not found." };
 
-  if (start_time < window.start_time || end_time > window.end_time) {
+  // Same timeToMinutes fix as createAvailabilityBreak — see its comment.
+  if (timeToMinutes(start_time) < timeToMinutes(window.start_time) || timeToMinutes(end_time) > timeToMinutes(window.end_time)) {
     return { success: false, message: "Break must fall within the day's availability window." };
   }
 
@@ -322,6 +349,22 @@ export async function moveAvailabilityBreak(id, { start_time, end_time }) {
 
 export async function deleteAvailabilityBreak(id) {
   const { error } = await supabaseAdmin.from("teacher_availability_breaks").delete().eq("id", id);
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}
+
+// Removes every break on ONE day (one teacher_availability row) in a single
+// call — distinct from clearTeacherTermBreaks (every day, whole term) and
+// deleteAvailabilityBreak (one break). Used by the Teacher Schedule modal's
+// day-header "–" button in Manage (see ClearDayBreaksPopover.jsx), which
+// confirms with the admin first since this can silently remove several
+// breaks at once.
+export async function clearAvailabilityBreaksForDay(availabilityId) {
+  if (!availabilityId) return { success: false, message: "Availability window is required." };
+  const { error } = await supabaseAdmin
+    .from("teacher_availability_breaks")
+    .delete()
+    .eq("availability_id", availabilityId);
   if (error) return { success: false, message: error.message };
   return { success: true };
 }

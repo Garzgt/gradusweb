@@ -22,6 +22,8 @@ import {
 } from "../actions/manageActions";
 import { moveAvailabilityBreakAction } from "../../../teachers/availability/actions/availabilityActions";
 import BreakOptionsPopover from "./BreakOptionsPopover";
+import AddBreakPopover from "./AddBreakPopover";
+import ClearDayBreaksPopover from "./ClearDayBreaksPopover";
 
 const DAYS = [
   { label: "Monday",    col: 2, value: 1 },
@@ -233,7 +235,7 @@ function ghostColorForStatus(status, customColors) {
 // reconstructed from the whole term's actual schedule_entries. No further
 // derivation needed in this component.
 export default function ViewScheduleTable({
-  entries, breaks = [], dayEndTime = "17:30", dayStartTime = "07:00", mode, gridHourlyView = false,
+  entries, breaks = [], windows = [], dayEndTime = "17:30", dayStartTime = "07:00", mode, gridHourlyView = false,
   termId, onEntryMoved, onBreakMoved,
 }) {
   const editable = mode === "teacher" && !!termId;
@@ -261,6 +263,8 @@ export default function ViewScheduleTable({
   const [savingBreakId, setSavingBreakId]   = useState(null);
   const [toast, setToast]                   = useState(null); // { message, type }
   const [breakOptionsState, setBreakOptionsState] = useState(null); // { break, rect } | null
+  const [addBreakState, setAddBreakState]   = useState(null); // { day, dayLabel, window, rect } | null — set by a day header's own "+" button
+  const [clearDayState, setClearDayState]   = useState(null); // { day, dayLabel, availabilityId, count, rect } | null — set by a day header's own "–" button
   const toastTimerRef = useRef(null);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
@@ -760,11 +764,38 @@ export default function ViewScheduleTable({
             Day
           </div>
 
-          {DAYS.map((day) => (
-            <div key={day.value} className={styles.dayHeader} style={{ gridColumn: day.col, gridRow: 2 }}>
-              {day.label}
-            </div>
-          ))}
+          {DAYS.map((day) => {
+            const win = windows.find((w) => w.day_of_week === day.value) ?? null;
+            const dayBreakCount = breaks.filter((b) => b.day_of_week === day.value).length;
+            return (
+              <div key={day.value} className={styles.dayHeader} style={{ gridColumn: day.col, gridRow: 2 }}>
+                {editable && win && dayBreakCount > 0 && (
+                  <button
+                    type="button"
+                    className={styles.dayHeaderClearBreaksBtn}
+                    title={`Remove all breaks — ${day.label}`}
+                    onClick={(e) => setClearDayState({
+                      day: day.value, dayLabel: day.label, availabilityId: win.id, count: dayBreakCount,
+                      rect: e.currentTarget.getBoundingClientRect(),
+                    })}
+                  >
+                    −
+                  </button>
+                )}
+                {day.label}
+                {editable && win && (
+                  <button
+                    type="button"
+                    className={styles.dayHeaderAddBreakBtn}
+                    title={`Add break time — ${day.label}`}
+                    onClick={(e) => setAddBreakState({ day: day.value, dayLabel: day.label, window: win, rect: e.currentTarget.getBoundingClientRect() })}
+                  >
+                    +
+                  </button>
+                )}
+              </div>
+            );
+          })}
 
           {TIME_SLOTS.map((slot) => {
             // See DraggableScheduleTable.jsx's matching logic for the full
@@ -1043,6 +1074,22 @@ export default function ViewScheduleTable({
         <BreakOptionsPopover
           state={breakOptionsState}
           onClose={() => setBreakOptionsState(null)}
+          onChanged={onBreakMoved}
+        />
+      )}
+
+      {editable && (
+        <AddBreakPopover
+          state={addBreakState}
+          onClose={() => setAddBreakState(null)}
+          onChanged={onBreakMoved}
+        />
+      )}
+
+      {editable && (
+        <ClearDayBreaksPopover
+          state={clearDayState}
+          onClose={() => setClearDayState(null)}
           onChanged={onBreakMoved}
         />
       )}

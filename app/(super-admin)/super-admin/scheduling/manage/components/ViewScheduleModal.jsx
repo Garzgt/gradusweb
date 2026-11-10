@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import styles from "../page.module.css";
 import ViewScheduleTable from "./ViewScheduleTable";
-import { getEntriesForTeacher, getTeacherBreaksForDisplay } from "../../../reports/teacher-schedules/actions/reportActions";
+import { getEntriesForTeacher, getTeacherBreaksForDisplay, getTeacherAvailabilityWindows } from "../../../reports/teacher-schedules/actions/reportActions";
 import { getEntriesForVenue } from "../../../reports/room-venue-schedules/actions/reportActions";
 
 // Teacher-mode grid is editable — see ViewScheduleTable.jsx — so a drag
@@ -19,6 +19,12 @@ export default function ViewScheduleModal({ state, termId, dayEndTime, dayStartT
   // ViewScheduleTable.jsx), not fetched at all for room mode (a room has no
   // break windows of its own).
   const [breaks, setBreaks] = useState([]);
+  // Teacher-mode only — every availability window configured for this
+  // teacher this term (id + day + bounds), regardless of whether it has any
+  // breaks yet. Lets the grid's "click an empty slot" Add Break popover
+  // know which availability_id a new break on that day attaches to. See
+  // getTeacherAvailabilityWindows' own comment in reportActions.js.
+  const [windows, setWindows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState(null);
 
@@ -31,8 +37,8 @@ export default function ViewScheduleModal({ state, termId, dayEndTime, dayStartT
       .catch(e => setError(e.message ?? "Failed to load schedule."));
   }, [state?.mode, state?.id, termId]);
 
-  // A break move only ever touches teacher_availability_breaks, not
-  // schedule_entries — separate from `refetch` above so moving a break
+  // A break move/add/delete only ever touches teacher_availability_breaks,
+  // not schedule_entries — separate from `refetch` above so a break change
   // doesn't need to needlessly re-fetch entries too.
   const refetchBreaks = useCallback(() => {
     if (!state || !termId || state.mode !== "teacher") return;
@@ -45,16 +51,19 @@ export default function ViewScheduleModal({ state, termId, dayEndTime, dayStartT
     if (!state || !termId) return;
     setEntries([]);
     setBreaks([]);
+    setWindows([]);
     setError(null);
     setLoading(true);
     const fetcher = state.mode === "teacher" ? getEntriesForTeacher : getEntriesForVenue;
     Promise.all([
       fetcher(state.id, termId),
       state.mode === "teacher" ? getTeacherBreaksForDisplay(state.id, termId) : Promise.resolve([]),
+      state.mode === "teacher" ? getTeacherAvailabilityWindows(state.id, termId) : Promise.resolve([]),
     ])
-      .then(([entryData, breakData]) => {
+      .then(([entryData, breakData, windowData]) => {
         setEntries(entryData);
         setBreaks(breakData);
+        setWindows(windowData);
       })
       .catch(e => setError(e.message ?? "Failed to load schedule."))
       .finally(() => setLoading(false));
@@ -97,6 +106,7 @@ export default function ViewScheduleModal({ state, termId, dayEndTime, dayStartT
             <ViewScheduleTable
               entries={entries}
               breaks={breaks}
+              windows={windows}
               dayEndTime={dayEndTime}
               dayStartTime={dayStartTime}
               mode={state.mode}

@@ -737,6 +737,7 @@
 
 /* Day name headers (row 2) */
 .dayHeader {
+  position: relative;
   background: #c6c6c6;
   border-right: 1px solid #4f4f4f;
   border-bottom: 1px solid #4f4f4f;
@@ -749,6 +750,56 @@
   color: #1c1c1c;
 }
 .dayHeaderSat { color: #1d1d1d; }
+/* Opens AddBreakPopover.jsx for that specific day — only rendered when the
+   teacher has an availability window configured for it (see
+   ViewScheduleTable.jsx's day-header render). Absolutely positioned so it
+   doesn't disturb the header's own centered day-name text. */
+.dayHeaderAddBreakBtn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: #1c3356;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.dayHeaderAddBreakBtn:hover { background: #16294a; }
+/* Opens ClearDayBreaksPopover.jsx for that specific day — only rendered
+   when the day has at least one break to remove. Mirrors
+   .dayHeaderAddBreakBtn's size/position but on the opposite (left) side and
+   in the shared danger color, to read as the undo/remove counterpart. */
+.dayHeaderClearBreaksBtn {
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.dayHeaderClearBreaksBtn:hover { background: #b91c1c; }
 
 /* Time range labels */
 .timeLabel {

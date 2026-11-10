@@ -8,6 +8,7 @@ import {
   createAvailabilityBreak,
   moveAvailabilityBreak,
   deleteAvailabilityBreak,
+  clearAvailabilityBreaksForDay,
   clearTeacherTermBreaks,
   updateTeacherEarlyDayCutoffEnabled,
   bulkUpdateTeachersEarlyDayCutoffEnabled,
@@ -53,6 +54,15 @@ export async function moveAvailabilityBreakAction(id, payload) {
 
 export async function deleteAvailabilityBreakAction(id) {
   const result = await deleteAvailabilityBreak(id);
+  if (result.success) revalidatePath(PATH);
+  return result;
+}
+
+// Used by the Teacher Schedule modal's day-header "–" button in Manage (not
+// this Availability page's own UI) — see clearAvailabilityBreaksForDay's own
+// comment.
+export async function clearAvailabilityBreaksForDayAction(availabilityId) {
+  const result = await clearAvailabilityBreaksForDay(availabilityId);
   if (result.success) revalidatePath(PATH);
   return result;
 }
