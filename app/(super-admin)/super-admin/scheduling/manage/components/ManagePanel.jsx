@@ -2041,7 +2041,6 @@ export default function ManagePanel({
                   onUnclaimGapSubject={handleUnclaimGapSubject}
                   dayEndTime={dayEndTime}
                   generationEndTime={generationEndTime}
-                  generationStartTime={dayStartTime}
                   displayDayStartTime={displayDayStartTime}
                   displayDayEndTime={displayDayEndTime}
                   isAdjustingDayEnd={isAdjustingDayEnd}

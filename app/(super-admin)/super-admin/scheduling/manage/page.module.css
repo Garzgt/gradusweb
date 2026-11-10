@@ -505,22 +505,6 @@
 }
 .dayEndControlLabel { font-size: 0.76rem; color: #4b5568; }
 .dayEndControlLabel strong { color: #1c3356; }
-.dayEndDriftNotice {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 6px;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: #fef3e2;
-  color: #b7791f;
-  font-size: 0.68rem;
-  font-weight: 700;
-  line-height: 1;
-  cursor: help;
-  vertical-align: middle;
-}
 .dayEndSelect {
   height: 25px;
   padding: 0 6px;

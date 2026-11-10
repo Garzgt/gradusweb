@@ -365,13 +365,6 @@ export default function DraggableScheduleTable({
   // dayEndFloor below (see its own comment) now that the dropdown's real
   // floor tracks the displayed grid's start time instead.
   generationEndTime = "17:30",
-  // Live generation_start_time — informational only, NOT used in any grid
-  // math or in dayEndFloor (effectiveDayStartTime is what both of those
-  // use). Setup can change this without regenerating, so it can disagree
-  // with what the grid is actually showing (reconstructed from the last
-  // real run) — the one thing this prop exists for is to surface that
-  // disagreement in the "Day ends at" hint below.
-  generationStartTime = "07:00",
   isAdjustingDayEnd, // boolean — true while a dropdown-pick request is in flight
   onSetDayEndTime, // (newEndTime) => void
   gridHourlyView, // boolean — "By hour" ruler display is active (purely visual, see lib/timeGrid.js's buildHourLabel)
@@ -1312,20 +1305,6 @@ export default function DraggableScheduleTable({
       <div className={styles.dayEndControl}>
         <span className={styles.dayEndControlLabel}>
           Day ends at <strong>{fmt12(dayEndTime)}</strong>
-          {/* Only shown when Setup's live generation window has drifted from
-              what's actually on screen (reconstructed from the last real
-              Generate run) — e.g. Setup was changed but not regenerated
-              yet. Explains why this dropdown's floor can look inconsistent
-              with the start time visible in the grid above. */}
-          {(generationStartTime !== effectiveDayStartTime || generationEndTime !== effectiveDayEndTime) && (
-            <span
-              className={styles.dayEndDriftNotice}
-              title={`Setup is currently configured for ${fmt12(generationStartTime)}–${fmt12(generationEndTime)}, different from the ${fmt12(effectiveDayStartTime)}–${fmt12(effectiveDayEndTime)} schedule shown above (last Generate run). Regenerate to apply the new window.`}
-              aria-label={`Note: Setup is currently configured for ${fmt12(generationStartTime)} to ${fmt12(generationEndTime)}, different from the ${fmt12(effectiveDayStartTime)} to ${fmt12(effectiveDayEndTime)} schedule shown above from the last Generate run. Regenerate to apply the new window.`}
-            >
-              ⓘ
-            </span>
-          )}
         </span>
         <select
           className={styles.dayEndSelect}
