@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 import {
   isTeacherAvailableOnDay,
   getTeacherAvailabilityWindow,
+  getOverlappingTeacherBreak,
 } from "../../../../../../lib/scheduling/restrictions.js";
 import { checkTeacherEligibility } from "../../../../../../lib/scheduling/loadBalancer.js";
 import { findFreeSlots } from "../../../../../../lib/scheduling/timeSlotUtils.js";
@@ -22,10 +23,16 @@ function timeOverlap(s1, e1, s2, e2) {
 // own end time (often 17:30), which would re-block exactly the extended
 // hours the admin-configurable day-end-time feature (lib/schedulingHours.js)
 // was built to unlock. So in Manage — and only in Manage — the window's END
-// bound is ignored; the START bound still applies. Breaks are no longer
-// checked in Manage's schedule grid at all (removed on request — the
-// generator's own isWithinTeacherAvailability, lib/scheduling/restrictions.js,
-// is untouched and still enforces both bounds plus breaks for auto-generation).
+// bound is ignored; the START bound still applies. Breaks WERE also removed
+// from Manage's checks at the same time (an earlier "remove on request"),
+// but that was reversed on a later request — a break now behaves exactly
+// like the window-start check right below it: shown as "teacher not
+// available" in the drag color guide (conflict-teacher-unavail-roomok/
+// conflict-blocked) and still hard-blocked at actual save time
+// (checkDropConflicts' teacher_unavailable conflict), same as any other
+// unavailability reason. The generator's own isWithinTeacherAvailability,
+// lib/scheduling/restrictions.js, was never touched by either change — it
+// has always enforced both bounds plus breaks for auto-generation.
 //
 // ignoreWindow mirrors the generator's own ignore_teacher_window setting
 // (getIgnoreTeacherWindow, lib/schedulingHours.js) — without this, a class
@@ -79,6 +86,30 @@ export async function setDayEndTime(newEndTime, termId) {
   return {
     ...result,
     dayEndTime: newEndTime,
+    displayDayStartTime: displayBounds?.dayStartTime,
+    displayDayEndTime: displayBounds?.dayEndTime,
+  };
+}
+
+// Plain re-fetch of the same bounds setDayEndTime above already returns as a
+// side effect of its own write — needed standalone because displayDayStartTime/
+// displayDayEndTime can also go stale from actions that don't touch
+// day_end_time at all: any save (drop/pool-place/unschedule, all funneled
+// through ManagePanel.jsx's autoSaveChange), a manual batch Save
+// (handleSaveAll), or a schedule delete (handleScopedDelete) all change which
+// schedule_entries exist for the term, which is exactly what
+// getTermScheduleDisplayBounds reconstructs these bounds FROM. Without a
+// refresh after those too, the client keeps using whatever bounds were true
+// at page load while getEntryAvailabilityMap recomputes fresh on every drag
+// — a real mismatch once entries actually differ, which silently shifts
+// every row's color/tooltip to the wrong time (reported live: deleting a
+// generated schedule and then dragging showed the color guide landing on
+// the wrong hours, worse after a second drag once the entry set had changed
+// again).
+export async function getDisplayBounds(termId) {
+  if (!termId) return { displayDayStartTime: undefined, displayDayEndTime: undefined };
+  const displayBounds = await getTermScheduleDisplayBounds(termId);
+  return {
     displayDayStartTime: displayBounds?.dayStartTime,
     displayDayEndTime: displayBounds?.dayEndTime,
   };
@@ -624,19 +655,20 @@ async function computeConflictsForCandidate({
   // checkTeacherMaxDaysViolations ground-truth check), which this page does
   // not touch. The window's END bound is also ignored here — see
   // isAfterTeacherWindowStart's comment — only the START bound still
-  // applies. Breaks are no longer checked here either (removed on request).
+  // applies. Breaks ARE checked here (see the top-of-file comment on the
+  // "Manage-only relaxation" for why this was brought back).
   if (teacherId) {
     const [{ data: teacherAvailData, error: availErr }, ignoreTeacherWindow] = await Promise.all([
       supabaseAdmin
         .from("teacher_availability")
-        .select("teacher_id, day_of_week, start_time, end_time")
+        .select("teacher_id, day_of_week, start_time, end_time, teacher_availability_breaks(start_time, end_time)")
         .eq("teacher_id", teacherId)
         .eq("term_id", termId),
       getIgnoreTeacherWindow(),
     ]);
     if (availErr) throw availErr;
 
-    const availSlots = teacherAvailData ?? [];
+    const availSlots = (teacherAvailData ?? []).map(r => ({ ...r, breaks: r.teacher_availability_breaks ?? [] }));
 
     // Shared with the generation engine via lib/scheduling/restrictions.js
     // so this never drifts out of sync with what the auto-generator itself
@@ -645,6 +677,9 @@ async function computeConflictsForCandidate({
       const dayOpen = isTeacherAvailableOnDay(teacherId, newDayOfWeek, availSlots);
       const withinWindow = dayOpen &&
         isAfterTeacherWindowStart(teacherId, newDayOfWeek, newStartTime, availSlots, ignoreTeacherWindow);
+      const overlappingBreak = dayOpen && withinWindow
+        ? getOverlappingTeacherBreak(teacherId, newDayOfWeek, newStartTime, newEndTime, availSlots)
+        : null;
 
       if (!dayOpen || !withinWindow) {
         conflicts.push({
@@ -653,6 +688,12 @@ async function computeConflictsForCandidate({
           description: !dayOpen
             ? "Teacher has no availability set for this day"
             : "Class time is outside the teacher's available hours",
+        });
+      } else if (overlappingBreak) {
+        conflicts.push({
+          type:        "teacher_unavailable",
+          severity:    1,
+          description: "Teacher has a break scheduled during this time",
         });
       }
     }
@@ -1032,7 +1073,7 @@ export async function getEntryAvailabilityMap({
     teacherId
       ? supabaseAdmin
           .from("teacher_availability")
-          .select("teacher_id, day_of_week, start_time, end_time")
+          .select("teacher_id, day_of_week, start_time, end_time, teacher_availability_breaks(start_time, end_time)")
           .eq("teacher_id", teacherId)
           .eq("term_id", termId)
       : { data: [] },
@@ -1075,7 +1116,7 @@ export async function getEntryAvailabilityMap({
 
   // Teacher constraints. Max teaching days is deliberately not checked here
   // — see the matching note in computeConflictsForCandidate above.
-  const availSlots = teacherAvailRes.data ?? [];
+  const availSlots = (teacherAvailRes.data ?? []).map(r => ({ ...r, breaks: r.teacher_availability_breaks ?? [] }));
   const hasAvail    = availSlots.length > 0;
 
   // The whole cascade — competing-entry checks, teacher availability, room
@@ -1115,14 +1156,19 @@ export async function getEntryAvailabilityMap({
     // computeConflictsForCandidate above), so this can't drift out of sync
     // with what the auto-generator itself enforces. The window's END bound
     // is ignored in Manage (see isAfterTeacherWindowStart) — only the
-    // START bound marks a slot unavailable here. Breaks are not checked at
-    // all in Manage (removed on request).
+    // START bound marks a slot unavailable here. A break overlap is treated
+    // exactly like the window-start check: same teacherUnavail flag, same
+    // "teacher not available" status/color/tooltip — this is also what
+    // computeConflictsForCandidate blocks on at actual save time, so the
+    // preview here can never show a warning the real drop wouldn't enforce.
     let teacherUnavail = false;
     if (teacherId && hasAvail && !teacherBusy) {
       const dayOpen = isTeacherAvailableOnDay(teacherId, day, availSlots);
       if (!dayOpen) {
         teacherUnavail = true; // teacher has no availability on this day
       } else if (!isAfterTeacherWindowStart(teacherId, day, startTime, availSlots, ignoreTeacherWindow)) {
+        teacherUnavail = true;
+      } else if (getOverlappingTeacherBreak(teacherId, day, startTime, endTime, availSlots)) {
         teacherUnavail = true;
       }
     }

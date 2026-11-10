@@ -20,6 +20,8 @@ import {
 import {
   getEntryAvailabilityMap, checkDropConflicts, getAvailableVenues, batchSaveEntryMoves,
 } from "../actions/manageActions";
+import { moveAvailabilityBreakAction } from "../../../teachers/availability/actions/availabilityActions";
+import BreakOptionsPopover from "./BreakOptionsPopover";
 
 const DAYS = [
   { label: "Monday",    col: 2, value: 1 },
@@ -92,6 +94,83 @@ function ViewDraggableBlock({
   );
 }
 
+// Permanent "Break Time" block, made draggable — native drag only, no
+// click-to-move (keeping this smaller than a real class block's two-mode
+// support; see ViewScheduleTable's own top-of-file comment for the full
+// scope). id is prefixed "break-" so it can never collide with a real
+// schedule_entries uuid in the same drag id space, and so handleDragStart/
+// handleDragEnd below can tell the two apart from the id alone if needed —
+// though both actually branch on the richer `active.data.current` payload.
+function BreakDraggableBlock({ brk, gridRow, gridColumn, isDragging, isSaving, title, onOptionsClick }) {
+  const { setNodeRef, attributes, listeners } = useDraggable({
+    id: `break-${brk.id}`,
+    disabled: isSaving,
+    data: { break: brk },
+  });
+
+  function handleOptionsClick(e) {
+    e.stopPropagation();
+    e.preventDefault();
+    onOptionsClick?.(brk, e.currentTarget.getBoundingClientRect());
+  }
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      className={styles.breakBlock}
+      title={title}
+      style={{
+        gridRow,
+        gridColumn,
+        position:    "relative",
+        zIndex:      1,
+        opacity:     isDragging ? 0.3 : isSaving ? 0.55 : 1,
+        cursor:      isSaving ? "wait" : "grab",
+        touchAction: "none",
+        transition:  "opacity 150ms ease",
+      }}
+    >
+      <span className={styles.breakBlockLabel}>Break Time</span>
+      {onOptionsClick && (
+        <button
+          type="button"
+          className={styles.breakOptionsBtn}
+          onClick={handleOptionsClick}
+          title="Edit or delete this break"
+          tabIndex={-1}
+          aria-label="Break options"
+        >
+          <OptionsIcon />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function OptionsIcon() {
+  return (
+    <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor">
+      <circle cx="5" cy="12" r="2.2" />
+      <circle cx="12" cy="12" r="2.2" />
+      <circle cx="19" cy="12" r="2.2" />
+    </svg>
+  );
+}
+
+function BreakDragGhost({ brk }) {
+  const rowSpan = Math.max(1, Math.round((toMins(brk.end_time) - toMins(brk.start_time)) / 30));
+  return (
+    <div
+      className={styles.breakBlock}
+      style={{ width: GRID_COL_PX, height: rowSpan * GRID_ROW_PX, position: "relative" }}
+    >
+      <span className={styles.breakBlockLabel}>Break Time</span>
+    </div>
+  );
+}
+
 // Cursor-following preview shown while a block is being natively dragged —
 // simplified version of DraggableScheduleTable.jsx's own DragGhost (section
 // code instead of teacher name, since the teacher here is already fixed by
@@ -154,8 +233,8 @@ function ghostColorForStatus(status, customColors) {
 // reconstructed from the whole term's actual schedule_entries. No further
 // derivation needed in this component.
 export default function ViewScheduleTable({
-  entries, dayEndTime = "17:30", dayStartTime = "07:00", mode, gridHourlyView = false,
-  termId, onEntryMoved,
+  entries, breaks = [], dayEndTime = "17:30", dayStartTime = "07:00", mode, gridHourlyView = false,
+  termId, onEntryMoved, onBreakMoved,
 }) {
   const editable = mode === "teacher" && !!termId;
 
@@ -179,10 +258,16 @@ export default function ViewScheduleTable({
   const [availabilityMap, setAvailabilityMap] = useState(null);
   const [isLoadingAvailability, setIsLoadingAvailability] = useState(false);
   const [savingEntryId, setSavingEntryId]   = useState(null);
+  const [savingBreakId, setSavingBreakId]   = useState(null);
   const [toast, setToast]                   = useState(null); // { message, type }
+  const [breakOptionsState, setBreakOptionsState] = useState(null); // { break, rect } | null
   const toastTimerRef = useRef(null);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
+
+  function handleBreakOptionsClick(brk, rect) {
+    setBreakOptionsState({ break: brk, rect });
+  }
 
   function showToast(message, type = "info") {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -190,11 +275,19 @@ export default function ViewScheduleTable({
     toastTimerRef.current = setTimeout(() => setToast(null), 3800);
   }
 
-  // The "active" entry — either natively dragged or click-move armed.
+  // The "active" entry — either natively dragged or click-move armed. Stays
+  // null during a break drag (activeId is "break-<id>", matching no real
+  // entry) — see activeDraggedBreak below for that case instead, and
+  // handleBreakDrop's own comment for why breaks don't get click-to-move.
   const activeEntry = useMemo(() => {
     if (activeId) return entries.find(e => e.id === activeId) ?? null;
     return clickMoveEntry;
   }, [entries, activeId, clickMoveEntry]);
+
+  const activeDraggedBreak = useMemo(() => {
+    if (!activeId?.startsWith?.("break-")) return null;
+    return breaks.find(b => `break-${b.id}` === activeId) ?? null;
+  }, [breaks, activeId]);
 
   const effectiveOverId   = overId ?? hoverCellId;
   const isClickMoveActive = Boolean(clickMoveEntry);
@@ -288,6 +381,61 @@ export default function ViewScheduleTable({
     }
   }
 
+  // A break move only ever touches teacher_availability_breaks (same-day
+  // only, see moveAvailabilityBreak's own comment in availabilityService.js)
+  // — entirely separate validation/save path from a class entry's move,
+  // deliberately simpler: no server-side availability-map preview, just an
+  // instant client-side check against the day's own window and this
+  // teacher's real classes (already in `entries`). Pure function so the
+  // exact same rules drive both the actual drop (handleBreakDrop) and the
+  // live hover preview (breakHoverPreview) — the ghost/tooltip shown while
+  // dragging can never promise something the drop itself would reject.
+  function validateBreakMove(brk, newDay, newStartTime, newEndTime) {
+    if (newDay !== brk.day_of_week) return { valid: false, reason: "Can't move to a different day" };
+    if (toMins(newEndTime) > toMins(dayEndTime)) return { valid: false, reason: `Extends past ${fmt12(dayEndTime)}` };
+    if (toMins(newStartTime) < toMins(brk.window_start_time) || toMins(newEndTime) > toMins(brk.window_end_time)) {
+      return { valid: false, reason: `Outside available hours (${fmt12(brk.window_start_time)} – ${fmt12(brk.window_end_time)})` };
+    }
+    const hasClassConflict = entries.some(e =>
+      e.day_of_week === newDay && toMins(newStartTime) < toMins(e.end_time) && toMins(e.start_time) < toMins(newEndTime)
+    );
+    if (hasClassConflict) return { valid: false, reason: "Teacher already has a class at this time" };
+    return { valid: true };
+  }
+
+  async function handleBreakDrop(brk, over) {
+    if (!over) return;
+    const parts = String(over.id).split("-");
+    if (parts.length < 3) return;
+    const newDay = Number(parts[1]);
+    const newRow = Number(parts[2]);
+
+    const newStartTime = rowToTime(newRow, dayStartTime);
+    const durMins = toMins(brk.end_time) - toMins(brk.start_time);
+    const newEndTime = addMinsToTime(newStartTime, durMins);
+    if (newDay === brk.day_of_week && newStartTime === brk.start_time && newEndTime === brk.end_time) return;
+
+    const { valid, reason } = validateBreakMove(brk, newDay, newStartTime, newEndTime);
+    if (!valid) {
+      showToast(reason + ".", "error");
+      return;
+    }
+
+    setSavingBreakId(brk.id);
+    try {
+      const result = await moveAvailabilityBreakAction(brk.id, { start_time: newStartTime, end_time: newEndTime });
+      if (result.success) {
+        onBreakMoved?.();
+      } else {
+        showToast(result.message || "Failed to move break.", "error");
+      }
+    } catch {
+      showToast("Something went wrong — the break was not moved.", "error");
+    } finally {
+      setSavingBreakId(null);
+    }
+  }
+
   // ── dnd-kit (native drag) handlers ──────────────────────────────────────
   function handleDragStart({ active }) {
     // Cancel any active click-move when native drag begins — the two modes
@@ -297,6 +445,8 @@ export default function ViewScheduleTable({
       setHoverCellId(null);
     }
     setActiveId(active.id);
+    // A break drag has no server availability preview to fetch — see
+    // handleBreakDrop's own comment.
     const entry = active.data?.current?.entry;
     if (entry) fetchAvailabilityFor(entry);
   }
@@ -305,7 +455,15 @@ export default function ViewScheduleTable({
     setOverId(over?.id ?? null);
   }
 
-  async function handleDragEnd({ over }) {
+  async function handleDragEnd({ active, over }) {
+    const brk = active?.data?.current?.break;
+    if (brk) {
+      setActiveId(null);
+      setOverId(null);
+      await handleBreakDrop(brk, over);
+      return;
+    }
+
     const entry = activeEntry;
     setActiveId(null);
     setOverId(null);
@@ -462,24 +620,31 @@ export default function ViewScheduleTable({
   // one highlighted time label.
   const hoveredTimeRows = useMemo(() => {
     const set = new Set();
-    if (!activeEntry) return set;
+    // Either a class entry (native drag or click-move) or a break being
+    // dragged — same ruler-glow treatment either way, just a different
+    // source for the duration/current-position fallback.
+    const active = activeEntry ?? activeDraggedBreak;
+    if (!active) return set;
+    const durMins = activeEntry
+      ? (activeEntry.duration_minutes ?? 30)
+      : (toMins(activeDraggedBreak.end_time) - toMins(activeDraggedBreak.start_time));
+
     let overRow;
     if (effectiveOverId) {
       const parts = effectiveOverId.split("-");
       if (parts.length < 3) return set;
       overRow = Number(parts[2]);
-    } else if (activeEntry.start_time) {
+    } else if (active.start_time) {
       // No hover yet — e.g. just double-clicked to arm but haven't moved
       // the mouse over a cell. Default to the entry's own current position.
-      overRow = timeToGridRow(activeEntry.start_time, dayEndTime, dayStartTime);
+      overRow = timeToGridRow(active.start_time, dayEndTime, dayStartTime);
     } else {
       return set;
     }
-    const durMins = activeEntry.duration_minutes ?? 30;
     const rowSpan = Math.max(1, Math.round(durMins / 30));
     for (let r = overRow; r < overRow + rowSpan; r++) set.add(r);
     return set;
-  }, [activeEntry, effectiveOverId, dayEndTime, dayStartTime]);
+  }, [activeEntry, activeDraggedBreak, effectiveOverId, dayEndTime, dayStartTime]);
 
   // Drop indicator tooltip text, shown near the cursor.
   const tooltipInfo = useMemo(() => {
@@ -534,6 +699,37 @@ export default function ViewScheduleTable({
     const { bg, border } = ghostColorForStatus(status, customColors);
     return { gridRow: `${overRow} / span ${rowSpan}`, gridColumn: overDay + 1, bg, border };
   }, [activeEntry, effectiveOverId, availabilityMap, isLoadingAvailability, customColors, lastRow]);
+
+  // Break drag's own landing preview — green/red (reusing the same
+  // free/blocked colors the class color guide uses) computed from
+  // validateBreakMove, the exact same rule handleBreakDrop saves against,
+  // plus the candidate time range for the tooltip below.
+  const breakHoverPreview = useMemo(() => {
+    if (!activeDraggedBreak || !effectiveOverId) return null;
+    const parts = effectiveOverId.split("-");
+    if (parts.length < 3) return null;
+    const overDay = Number(parts[1]);
+    const overRow = Number(parts[2]);
+    const durMins = toMins(activeDraggedBreak.end_time) - toMins(activeDraggedBreak.start_time);
+    const rowSpan = Math.max(1, Math.round(durMins / 30));
+    if (overRow + rowSpan - 1 > lastRow) return null;
+
+    const newStartTime = rowToTime(overRow, dayStartTime);
+    const newEndTime = addMinsToTime(newStartTime, durMins);
+    const { valid, reason } = validateBreakMove(activeDraggedBreak, overDay, newStartTime, newEndTime);
+    const { bgRgb, borderRgb } = effectiveColorRgb(valid ? "free" : "blocked", customColors);
+
+    return {
+      gridRow:   `${overRow} / span ${rowSpan}`,
+      gridColumn: overDay + 1,
+      bg:        `rgba(${bgRgb}, 0.55)`,
+      border:    `rgb(${borderRgb})`,
+      timeRange: `${fmt12(newStartTime)} – ${fmt12(newEndTime)}`,
+      valid,
+      reason,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDraggedBreak, effectiveOverId, dayStartTime, dayEndTime, entries, customColors, lastRow]);
 
   return (
     <div className={styles.tableWrap} style={colorCssVars}>
@@ -723,6 +919,44 @@ export default function ViewScheduleTable({
             );
           })}
 
+          {/* Permanent "Break Time" blocks — teacher mode only, visible at
+              rest (not just as a purple hint while dragging). Sits at a
+              lower z-index than a real entry block (2) so an actual class
+              would still win if the two ever visually overlapped, which
+              shouldn't happen now that a break is a real hard block at
+              save time (see manageActions.js). Non-interactive: no drag,
+              no click. */}
+          {mode === "teacher" && breaks.map((brk) => {
+            const rowStart = timeToGridRow(brk.start_time, dayEndTime, dayStartTime);
+            const rowEndExclusive = timeToGridRow(brk.end_time, dayEndTime, dayStartTime);
+            const rowSpan = Math.max(1, rowEndExclusive - rowStart);
+            if (rowSpan <= 0 || rowStart > lastRow) return null;
+            const gridRow = `${rowStart} / span ${rowSpan}`;
+            const gridColumn = brk.day_of_week + 1;
+            const title = `Break time · ${brk.start_time}–${brk.end_time}`;
+
+            if (!editable) {
+              return (
+                <div key={brk.id} className={styles.breakBlock} style={{ gridRow, gridColumn }} title={title}>
+                  <span className={styles.breakBlockLabel}>Break Time</span>
+                </div>
+              );
+            }
+
+            return (
+              <BreakDraggableBlock
+                key={brk.id}
+                brk={brk}
+                gridRow={gridRow}
+                gridColumn={gridColumn}
+                isDragging={activeId === `break-${brk.id}`}
+                isSaving={savingBreakId === brk.id}
+                title={title}
+                onOptionsClick={handleBreakOptionsClick}
+              />
+            );
+          })}
+
           {editable && hoverGhost && (
             <div
               className={styles.hoverGhost}
@@ -736,11 +970,24 @@ export default function ViewScheduleTable({
             />
           )}
 
+          {editable && breakHoverPreview && (
+            <div
+              className={styles.hoverGhost}
+              style={{
+                gridRow:         breakHoverPreview.gridRow,
+                gridColumn:      breakHoverPreview.gridColumn,
+                backgroundColor: breakHoverPreview.bg,
+                borderColor:     breakHoverPreview.border,
+                pointerEvents:   "none",
+              }}
+            />
+          )}
+
         </div>
 
         {editable && (
           <DragOverlay dropAnimation={null}>
-            {activeId && activeEntry ? <DragGhost entry={activeEntry} /> : null}
+            {activeDraggedBreak ? <BreakDragGhost brk={activeDraggedBreak} /> : (activeId && activeEntry ? <DragGhost entry={activeEntry} /> : null)}
           </DragOverlay>
         )}
       </DndContext>
@@ -762,6 +1009,21 @@ export default function ViewScheduleTable({
         </div>
       )}
 
+      {editable && breakHoverPreview && cursorPos.x > 0 && (
+        <div
+          className={`${styles.dragTooltip} ${breakHoverPreview.valid ? styles.dragTooltipAvailable : styles.dragTooltipBlocked}`}
+          style={{ left: cursorPos.x + 16, top: Math.max(8, cursorPos.y - 62), position: "fixed" }}
+        >
+          <span className={`${styles.dragTooltipIcon} ${breakHoverPreview.valid ? styles.dragTooltipIconAvail : styles.dragTooltipIconBlocked}`}>
+            {breakHoverPreview.valid ? "✓" : "✕"}
+          </span>
+          <div className={styles.dragTooltipBody}>
+            <span className={styles.dragTooltipMain}>{breakHoverPreview.timeRange}</span>
+            {!breakHoverPreview.valid && <span className={styles.dragTooltipSub}>{breakHoverPreview.reason}</span>}
+          </div>
+        </div>
+      )}
+
       {editable && isClickMoveActive && (
         <div className={styles.clickMoveBanner}>
           <span className={styles.clickMoveBannerDot} />
@@ -775,6 +1037,14 @@ export default function ViewScheduleTable({
         <div className={`${styles.viewScheduleToast} ${toast.type === "error" ? styles.viewScheduleToastError : ""}`}>
           {toast.message}
         </div>
+      )}
+
+      {editable && (
+        <BreakOptionsPopover
+          state={breakOptionsState}
+          onClose={() => setBreakOptionsState(null)}
+          onChanged={onBreakMoved}
+        />
       )}
     </div>
   );

@@ -6,6 +6,7 @@ import {
   deleteAvailabilitySlot,
   clearTeacherTermAvailability,
   createAvailabilityBreak,
+  moveAvailabilityBreak,
   deleteAvailabilityBreak,
   clearTeacherTermBreaks,
   updateTeacherEarlyDayCutoffEnabled,
@@ -36,6 +37,16 @@ export async function clearTeacherTermAvailabilityAction(teacherId, termId) {
 
 export async function createAvailabilityBreakAction(payload) {
   const result = await createAvailabilityBreak(payload);
+  if (result.success) revalidatePath(PATH);
+  return result;
+}
+
+// Used by the Teacher Schedule modal's drag feature in Manage (not this
+// Availability page's own UI, which only ever adds/deletes breaks) — see
+// moveAvailabilityBreak's own comment. revalidatePath still applies so this
+// page reflects the change too if an admin happens to have it open.
+export async function moveAvailabilityBreakAction(id, payload) {
+  const result = await moveAvailabilityBreak(id, payload);
   if (result.success) revalidatePath(PATH);
   return result;
 }

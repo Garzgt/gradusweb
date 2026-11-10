@@ -22,6 +22,7 @@ import {
   getEntryAvailabilityMap,
   getAvailableVenues,
   setDayEndTime,
+  getDisplayBounds,
   setGridHourlyView,
   getPoolItemsForTerm,
   savePoolItems,
@@ -422,6 +423,29 @@ export default function ManagePanel({
   const unscheduleAllSkippedCount = entries.filter(e =>
     !e._isPoolPart && e.schedule_status === "published"
   ).length;
+
+  // Keeps displayDayStartTime/displayDayEndTime (the bounds the grid/color
+  // guide actually render against) from going stale whenever the set of
+  // schedule_entries for the term changes — handleSetDayEndTime below
+  // already does this as a side effect of its own write, but any save
+  // (autoSaveChange, covering drop/pool-place/unschedule), a manual batch
+  // Save (handleSaveAll), or a schedule delete (handleScopedDelete) changes
+  // that same underlying data without ever touching day_end_time, so each
+  // of those calls this too. Best-effort: a failure here just leaves the
+  // bounds as they were, same as not calling it at all — never worth
+  // surfacing an error for or blocking the save/delete that triggered it.
+  async function refreshDisplayBounds() {
+    if (!activeTerm?.id) return;
+    try {
+      const bounds = await getDisplayBounds(activeTerm.id);
+      if (bounds.displayDayStartTime !== undefined) setDisplayDayStartTimeState(bounds.displayDayStartTime);
+      if (bounds.displayDayEndTime !== undefined) setDisplayDayEndTimeState(bounds.displayDayEndTime);
+    } catch {
+      // Stale bounds are a cosmetic risk, not a data-integrity one — every
+      // real drop is still independently re-validated server-side at save
+      // time regardless of what the preview shows.
+    }
+  }
 
   // ── Grid end time (Manage-only — never affects auto-generation) ────────────
   async function handleSetDayEndTime(newEndTime) {
@@ -824,6 +848,7 @@ export default function ManagePanel({
         const entryData = await getEntriesForSection(selectedSectionId, activeTerm.id);
         setEntries(entryData);
         setSavedEntries(entryData);
+        refreshDisplayBounds();
       }
 
       // Drop any stale pending record this save supersedes (e.g. the same
@@ -1620,6 +1645,7 @@ export default function ManagePanel({
       setEntries(entryData);
       setSavedEntries(entryData);
       setPendingChanges([]);
+      refreshDisplayBounds();
       // Only now is it safe to drop a fully-placed pool item — every part's
       // placement just became real, persisted rows, so there's nothing left
       // to lose. Doing this before a successful save (e.g. at placement
@@ -1769,6 +1795,14 @@ export default function ManagePanel({
         setSavedEntries(entryData);
         setPendingChanges([]);
       }
+      // The whole reason this exists: deleting schedules changes exactly
+      // the data getTermScheduleDisplayBounds reconstructs the grid's
+      // start/end time from, and until this call it was never re-fetched
+      // here — the client kept rendering with whatever bounds were true at
+      // page load while the drag color guide recomputed fresh bounds live
+      // on every drag, silently shifting every row's color to the wrong
+      // time as soon as the two diverged.
+      refreshDisplayBounds();
     } catch (err) {
       setDeleteError(err.message ?? "Failed to delete schedules.");
     } finally {

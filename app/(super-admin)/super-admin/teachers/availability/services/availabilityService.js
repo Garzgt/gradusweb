@@ -239,6 +239,87 @@ export async function createAvailabilityBreak({ availability_id, start_time, end
   return { success: true };
 }
 
+// Moves one break to a new time within the SAME day — used by both the
+// Teacher Schedule modal's drag feature AND its Edit Break Time form
+// (Manage > eye icon > View Teacher Schedule; see ViewScheduleTable.jsx and
+// BreakOptionsPopover.jsx), which only ever allow a same-day move. An
+// UPDATE on the existing row (not delete+reinsert), so the break keeps its
+// real identity. Shares createAvailabilityBreak's two validation rules —
+// must fall within the day's own availability window, and a different
+// break it would now overlap gets replaced (removed) rather than rejected
+// — but excludes the break being moved from its own overlap check, which
+// createAvailabilityBreak doesn't need to since it's always inserting a
+// brand new row. Also checks the teacher's real schedule_entries for that
+// day — createAvailabilityBreak doesn't, but this function is reachable
+// from two places in Manage (drag, which already has its own client-side
+// check for live preview purposes, and the edit form, which has none at
+// all) — checking here once covers both rather than trusting the drag
+// path's client-side check alone.
+export async function moveAvailabilityBreak(id, { start_time, end_time }) {
+  if (!start_time || !end_time) return { success: false, message: "Start and end times are required." };
+  if (end_time <= start_time) return { success: false, message: "End time must be after start time." };
+
+  const { data: existingBreak, error: fetchErr } = await supabaseAdmin
+    .from("teacher_availability_breaks")
+    .select("id, availability_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (fetchErr) return { success: false, message: fetchErr.message };
+  if (!existingBreak) return { success: false, message: "Break not found." };
+
+  const { data: window, error: winErr } = await supabaseAdmin
+    .from("teacher_availability")
+    .select("id, teacher_id, term_id, day_of_week, start_time, end_time")
+    .eq("id", existingBreak.availability_id)
+    .maybeSingle();
+  if (winErr) return { success: false, message: winErr.message };
+  if (!window) return { success: false, message: "Availability window not found." };
+
+  if (start_time < window.start_time || end_time > window.end_time) {
+    return { success: false, message: "Break must fall within the day's availability window." };
+  }
+
+  const { data: siblings, error: sibErr } = await supabaseAdmin
+    .from("teacher_availability_breaks")
+    .select("id, start_time, end_time")
+    .eq("availability_id", existingBreak.availability_id)
+    .neq("id", id);
+  if (sibErr) return { success: false, message: sibErr.message };
+
+  const overlapping = (siblings ?? []).filter((b) =>
+    isTimeOverlap(start_time, end_time, b.start_time, b.end_time)
+  );
+  if (overlapping.length > 0) {
+    const { error: delErr } = await supabaseAdmin
+      .from("teacher_availability_breaks")
+      .delete()
+      .in("id", overlapping.map((b) => b.id));
+    if (delErr) return { success: false, message: delErr.message };
+  }
+
+  const { data: classEntries, error: entErr } = await supabaseAdmin
+    .from("schedule_entries")
+    .select("id, start_time, end_time")
+    .eq("teacher_id", window.teacher_id)
+    .eq("term_id", window.term_id)
+    .eq("day_of_week", window.day_of_week);
+  if (entErr) return { success: false, message: entErr.message };
+
+  const hasClassConflict = (classEntries ?? []).some((e) =>
+    isTimeOverlap(start_time, end_time, e.start_time, e.end_time)
+  );
+  if (hasClassConflict) {
+    return { success: false, message: "Teacher already has a class scheduled at this time." };
+  }
+
+  const { error } = await supabaseAdmin
+    .from("teacher_availability_breaks")
+    .update({ start_time, end_time })
+    .eq("id", id);
+  if (error) return { success: false, message: error.message };
+  return { success: true };
+}
+
 export async function deleteAvailabilityBreak(id) {
   const { error } = await supabaseAdmin.from("teacher_availability_breaks").delete().eq("id", id);
   if (error) return { success: false, message: error.message };

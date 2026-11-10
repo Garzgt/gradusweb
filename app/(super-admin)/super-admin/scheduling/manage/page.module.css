@@ -1282,6 +1282,66 @@
   z-index: 3;
 }
 
+/* ── Permanent "Break Time" block (Teacher Schedule modal only) ──
+   Deliberately NOT a subject color — muted/striped so it reads as "not a
+   real class" at a glance, distinct from every actual block's bright
+   color_hex fill. z-index 1, one below a real block's 2, so an actual
+   class would still render on top if the two ever visually overlapped. */
+.breakBlock {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  border: 1px solid #94a3b8;
+  border-radius: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    #e2e8f0,
+    #e2e8f0 6px,
+    #cbd5e1 6px,
+    #cbd5e1 12px
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow: hidden;
+  cursor: default;
+}
+.breakBlockLabel {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+/* Options button on a Break Time block — same positioning/reveal-on-hover
+   convention as .blockViewScheduleBtn on a real class block, just scoped to
+   .breakBlock's own hover instead since break blocks never carry .block. */
+.breakOptionsBtn {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  border: 1px solid rgba(71,85,105,0.35);
+  background: rgba(255,255,255,0.55);
+  color: #475569;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 80ms ease, background 80ms ease;
+  padding: 0;
+  z-index: 2;
+}
+.breakBlock:hover .breakOptionsBtn { opacity: 1; }
+.breakOptionsBtn:hover {
+  background: #fff !important;
+  opacity: 1 !important;
+}
+
 /* ── Venue/status tooltip near cursor ── */
 /* ── Drag tooltip — structured card ── */
 .dragTooltip {
@@ -1779,6 +1839,103 @@
 .viewScheduleToastError {
   background: #7f1d1d;
 }
+
+/* ── Break Time options popover — menu / edit-time / delete-confirm ──
+   Wider than .viewSchedulePop (180px) since the edit state needs room for
+   two side-by-side TimeSelect fields; reuses .venuePopTitle/.venuePopSub
+   and .viewSchedulePopItem as-is for the parts that are just a title/sub
+   or a plain menu button. */
+.breakOptionsPop {
+  z-index: 350;
+  background: #fff;
+  border: 1px solid #e4eaf2;
+  border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(0,0,0,0.18);
+  width: 236px;
+  overflow: hidden;
+  animation: venuePopIn 0.15s ease;
+  padding: 10px;
+}
+.breakOptionsMenu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+.breakOptionsMenuItemDanger { color: #b91c1c; }
+.breakOptionsMenuItemDanger:hover:not(:disabled) { background: #fef2f2 !important; }
+
+.breakOptionsRow {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.breakOptionsField { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.breakOptionsLabel {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #7a93b0;
+}
+.breakOptionsSelect {
+  width: 100%;
+  height: 32px;
+  padding: 0 6px;
+  border: 1.5px solid #d0d8e4;
+  border-radius: 6px;
+  background: #f9fbfd;
+  color: #1c3356;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.breakOptionsError {
+  font-size: 0.72rem;
+  color: #dc2626;
+  margin-top: 6px;
+}
+.breakOptionsActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 10px;
+}
+.breakOptionsBtnSecondary {
+  padding: 6px 12px;
+  border: 1px solid #d0d8e4;
+  border-radius: 7px;
+  background: #fff;
+  color: #4b5568;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.breakOptionsBtnSecondary:hover:not(:disabled) { background: #f7f9fc; }
+.breakOptionsBtnPrimary {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 7px;
+  background: #1c3356;
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.breakOptionsBtnPrimary:hover:not(:disabled) { background: #16294a; }
+.breakOptionsBtnDanger {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 7px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.breakOptionsBtnDanger:hover:not(:disabled) { background: #b91c1c; }
+.breakOptionsBtnSecondary:disabled,
+.breakOptionsBtnPrimary:disabled,
+.breakOptionsBtnDanger:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* ── Pool teacher picker: "check a specific time" availability search ──
    Collapsed by default so the common department+name flow stays
