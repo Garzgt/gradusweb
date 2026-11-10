@@ -20,20 +20,20 @@ export const DOWNLOAD_RELEASES = {
   desktop: {
     status: "Available",
     available: true,
-    version: "v1.0.2",
+    version: "v1.0.3",
     sizeLabel: "88.3 MB",
     actionLabel: "Download for Windows",
     actionHref:
-      "https://murnovdfkbgmxynw.public.blob.vercel-storage.com/desktop/Gradus_Teacher_v1.0.2.exe",
+      "https://murnovdfkbgmxynw.public.blob.vercel-storage.com/desktop/Gradus_Teacher_v1.0.3.exe",
   },
   mobile: {
     status: "Available",
     available: true,
-    version: "v1.0.2",
+    version: "v1.0.3",
     sizeLabel: "93.3 MB",
     actionLabel: "Download for Mobile",
     actionHref:
-      "https://murnovdfkbgmxynw.public.blob.vercel-storage.com/mobile/Gradus_Student_V1.0.2.apk",
+      "https://murnovdfkbgmxynw.public.blob.vercel-storage.com/mobile/Gradus_Student_V1.0.3.apk",
   },
 };
 
