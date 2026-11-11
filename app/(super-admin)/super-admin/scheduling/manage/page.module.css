@@ -31,6 +31,7 @@
   transition: background 80ms ease;
 }
 .btnHeaderBack:hover { background: #eef2fa; color: #1e2f45; }
+.btnHeaderBack:disabled { opacity: 0.5; cursor: default; pointer-events: none; }
 
 .btnHeaderDanger {
   display: inline-flex; align-items: center; gap: 6px;
