@@ -862,6 +862,30 @@
   padding-top: 4px;
 }
 
+.passwordChecklist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.passwordCheckItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.73rem;
+  color: #94a3b8;
+}
+
+.passwordCheckItemMet {
+  color: #16a34a;
+}
+
+.passwordCheckIcon {
+  flex-shrink: 0;
+  display: flex;
+}
+
 /* ── Toast ───────────────────────────────────────────────────────────────── */
 .toast {
   position: fixed;
