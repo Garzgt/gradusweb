@@ -12,6 +12,7 @@ import VenueEditPopover        from "./VenueEditPopover";
 import ViewSchedulePopover     from "./ViewSchedulePopover";
 import ViewScheduleModal       from "./ViewScheduleModal";
 import PoolTeacherPopover      from "./PoolTeacherPopover";
+import TeacherSwitchPopover    from "./TeacherSwitchPopover";
 import {
   getEntriesForSection,
   getSubjectsForSection,
@@ -26,7 +27,6 @@ import {
   setGridHourlyView,
   getPoolItemsForTerm,
   savePoolItems,
-  getUnscheduledSubjectsForTeacherAcrossSections,
 } from "../actions/manageActions";
 // pickAutoVenue (room-conflict auto-switch) and describeConflicts (hard-block
 // toast wording) now live in ../lib/dragShared.js, shared with
@@ -227,6 +227,14 @@ export default function ManagePanel({
   const [scheduleModal, setScheduleModal] = useState(null);
   // { mode: "teacher" | "room", id, label, entry }
 
+  // "View Teacher Schedule" header button — opens the same teacher picker
+  // TeacherSwitchPopover already provides (reused as-is), anchored to the
+  // header button instead of a switch-teacher control inside an
+  // already-open modal. Picking a teacher opens scheduleModal in "teacher"
+  // mode exactly like any other entry point into it.
+  const [teacherSchedulePicker, setTeacherSchedulePicker] = useState(null);
+  // { rect, currentTeacherId: null }
+
   // Pool teacher picker popover (claiming a teacher for an unscheduled subject)
   const [poolTeacherPopover, setPoolTeacherPopover] = useState(null);
   // { item, rect }
@@ -370,14 +378,6 @@ export default function ManagePanel({
   const hasSubjects      = subjects.length > 0;
   const selectedProgram  = programs.find(p => p.id === deleteProgramId) ?? null;
 
-  // Resolves a pool item's/part's OWN section — needed anywhere a pool item
-  // might belong to a section other than whatever's currently selected on
-  // the main grid (the Teacher Schedule modal's own cross-section pool
-  // tray — see the teacherGapCandidates effects below). For every pool item
-  // that originates from the main grid itself, item.sectionId/part.section_id
-  // already always equals selectedSectionId, so sectionsById.get(...) there
-  // resolves to the exact same section selectedSection already was — this
-  // is a pure generalization, not a behavior change for the existing flow.
   const sectionsById = useMemo(() => new Map(sections.map(s => [s.id, s])), [sections]);
 
   // pooledSubjects holds items for every section visited this session (each
@@ -1023,75 +1023,6 @@ export default function ManagePanel({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subjects, entries, selectedSectionId]);
-
-  // Teacher-wide unscheduled subjects — the Teacher Schedule modal's own
-  // cross-section sibling of gapSubjects above. Fetched only while that
-  // modal is open in teacher mode, for whichever teacher it's showing. Same
-  // Strict Mode `cancelled` guard as the term-hydration effect above, for
-  // the same reason (a double-invoke here can't corrupt pooledSubjects
-  // directly — this only feeds the auto-claim effect below — but it could
-  // still cause that effect to see duplicate candidates and need to dedupe
-  // twice over, so guard it the same way regardless).
-  const [teacherGapCandidates, setTeacherGapCandidates] = useState([]);
-  useEffect(() => {
-    if (scheduleModal?.mode !== "teacher" || !scheduleModal.id || !activeTerm?.id) {
-      setTeacherGapCandidates([]);
-      return;
-    }
-    let cancelled = false;
-    getUnscheduledSubjectsForTeacherAcrossSections(scheduleModal.id, activeTerm.id)
-      .then(candidates => { if (!cancelled) setTeacherGapCandidates(candidates); })
-      .catch(() => { if (!cancelled) setTeacherGapCandidates([]); });
-    return () => { cancelled = true; };
-  }, [scheduleModal?.mode, scheduleModal?.id, activeTerm?.id]);
-
-  // Auto-claims every eligible teacher-wide gap straight into real
-  // pooledSubjects — no "+ Claim Teacher" step at all, since the teacher is
-  // already fixed by which modal is open (unlike a generation-gap card on
-  // the main per-section pool, which could belong to any qualified
-  // teacher). Once added, these items are indistinguishable from any other
-  // claimed pool item to every existing handler (handlePoolPlace,
-  // markPoolPartPlaced, savePoolItems, the staleness-reconciliation effect,
-  // etc.) — reusing getDefaultPartsForSubject, the exact same shape logic
-  // handleClaimGapSubject already uses for a manual claim.
-  //
-  // Dedup is keyed by (sectionId, subjectId) ONLY — never scoped by
-  // teacherId, same reasoning as gapSubjects' own third filter above (a
-  // subject already claimed by ANY teacher, from either pool view, must
-  // never get a second, competing card — two pool items racing to place
-  // the same not-yet-scheduled subject would both pass
-  // checkNewEntryConflicts independently and double-insert it). This is
-  // the one place a sixth duplicate-subject bug could sneak back in if
-  // scoped wrong.
-  useEffect(() => {
-    if (scheduleModal?.mode !== "teacher" || !scheduleModal.id || teacherGapCandidates.length === 0) return;
-    const teacherId = scheduleModal.id;
-    const teacher   = scheduleModal.teacher ?? null;
-    setPooledSubjects(prev => {
-      const alreadyPooled = new Set(prev.map(item => `${item.sectionId}:${item.subject?.id}`));
-      const eligible = teacherGapCandidates.filter(c =>
-        POOL_ELIGIBLE_SUBJECT_TYPES.has(c.subject.subject_type) &&
-        !alreadyPooled.has(`${c.sectionId}:${c.subject.id}`)
-      );
-      if (eligible.length === 0) return prev;
-      const additions = eligible.map(c => {
-        const programCode = sectionsById.get(c.sectionId)?.programs?.code ?? "";
-        const { pattern, parts } = getDefaultPartsForSubject(c.subject, programCode);
-        return {
-          poolItemId: crypto.randomUUID(),
-          subject: c.subject,
-          sectionId: c.sectionId,
-          teacherId,
-          teacher,
-          pattern,
-          sourceEntryIds: [],
-          parts,
-        };
-      });
-      return [...prev, ...additions];
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teacherGapCandidates, scheduleModal?.mode, scheduleModal?.id, scheduleModal?.teacher, sectionsById]);
 
   function handleOpenTeacherPicker(item, rect) {
     // Centers on the Unscheduled panel itself, not the clicked button — a
@@ -1774,11 +1705,53 @@ export default function ManagePanel({
   // open (mode stays "teacher"), just points it at a different id/label/
   // teacher. ViewScheduleModal.jsx's own data-loading effect is already
   // keyed on state?.id, so this alone is enough to make it refetch entries/
-  // breaks/windows for the new teacher; the Unscheduled tray's own
-  // `pooledSubjects.filter(item => item.teacherId === scheduleModal?.id)`
-  // at this component's own call site below re-filters the same way.
+  // breaks/windows for the new teacher.
   function handleSwitchTeacher(teacher) {
     setScheduleModal(prev => prev && {
+      mode:  "teacher",
+      id:    teacher.id,
+      label: [teacher.first_name, teacher.middle_name, teacher.last_name].filter(Boolean).join(" "),
+      teacher,
+    });
+  }
+
+  // Header's own "View Teacher Schedule" entry point — no teacher
+  // pre-selected (unlike handleViewScheduleSelect/handleViewTeacherSchedule
+  // above, both of which already have one from the entry/pool item they
+  // were opened from). Opens the same teacher picker TeacherSwitchPopover
+  // already provides, anchored to the header button itself.
+  function handleOpenTeacherSchedulePicker(e) {
+    setTeacherSchedulePicker({ rect: e.currentTarget.getBoundingClientRect(), currentTeacherId: null });
+  }
+
+  // A move made inside the Teacher Schedule modal (ViewScheduleTable.jsx's
+  // performMove) saves straight to the DB, but only refreshes that modal's
+  // own cross-section `entries` (getEntriesForTeacher) via its `onEntryMoved`
+  // callback — the main grid's own `entries`, scoped to selectedSectionId,
+  // never hears about it. Without this, the main grid stayed stale until a
+  // hard refresh or switching sections and back. Re-fetches on close rather
+  // than on every move so an admin moving several classes in a row isn't
+  // paying for a refetch after each one — same unconditional
+  // refresh-from-DB-for-this-section pattern handleSaveAll already uses.
+  // Skipped for room mode, which is read-only and can never have changed
+  // anything.
+  function handleCloseScheduleModal() {
+    const wasTeacherMode = scheduleModal?.mode === "teacher";
+    setScheduleModal(null);
+    if (wasTeacherMode && selectedSectionId && activeTerm?.id) {
+      getEntriesForSection(selectedSectionId, activeTerm.id)
+        .then(entryData => {
+          setEntries(entryData);
+          setSavedEntries(entryData);
+          refreshDisplayBounds();
+        })
+        .catch(() => {});
+    }
+  }
+
+  function handlePickTeacherForSchedule(teacher) {
+    setTeacherSchedulePicker(null);
+    setScheduleModal({
       mode:  "teacher",
       id:    teacher.id,
       label: [teacher.first_name, teacher.middle_name, teacher.last_name].filter(Boolean).join(" "),
@@ -2003,6 +1976,10 @@ export default function ManagePanel({
           </div>
         </div>
         <div className={styles.headerActions}>
+          <button type="button" className={styles.btnHeaderBack} onClick={handleOpenTeacherSchedulePicker}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            View Teacher Schedule
+          </button>
           <button type="button" className={styles.btnHeaderDanger} onClick={openDeleteModal}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
@@ -2278,15 +2255,16 @@ export default function ManagePanel({
         dayEndTime={displayDayEndTime}
         dayStartTime={displayDayStartTime}
         gridHourlyView={gridHourlyView}
-        sections={sections}
-        pooledSubjects={pooledSubjects.filter(item => item.teacherId === scheduleModal?.id)}
-        savingPoolItemIds={savingPoolItemIds}
-        onTogglePoolPattern={handleTogglePoolPattern}
-        onPlacePoolPart={handlePoolPlace}
-        onDropToPool={handleDropToPool}
-        onInvalidPoolDrop={handleInvalidPoolDrop}
         onSwitchTeacher={handleSwitchTeacher}
-        onClose={() => setScheduleModal(null)}
+        onClose={handleCloseScheduleModal}
+      />
+
+      <TeacherSwitchPopover
+        state={teacherSchedulePicker}
+        title="View Teacher Schedule"
+        subtitle="Select a teacher to view their schedule"
+        onSelect={handlePickTeacherForSchedule}
+        onClose={() => setTeacherSchedulePicker(null)}
       />
 
       <PoolTeacherPopover

@@ -10,7 +10,7 @@ import styles from "../page.module.css";
 // teacher and look at their calendar." Mounted only while open (see
 // ViewScheduleModal.jsx), so a plain mount-time fetch is enough; no key
 // trick needed since there's only ever one of these at a time.
-export default function TeacherSwitchPopover({ state, onSelect, onClose }) {
+export default function TeacherSwitchPopover({ state, onSelect, onClose, title = "Switch Teacher", subtitle = "View a different teacher's schedule" }) {
   const [teachers, setTeachers] = useState([]);
   const [query,    setQuery]    = useState("");
   const [dept,     setDept]     = useState(null);
@@ -78,8 +78,8 @@ export default function TeacherSwitchPopover({ state, onSelect, onClose }) {
       }}
     >
       <div className={styles.venuePopHeader} style={{ flexShrink: 0 }}>
-        <p className={styles.venuePopTitle}>Switch Teacher</p>
-        <p className={styles.venuePopSub}>View a different teacher&apos;s schedule</p>
+        <p className={styles.venuePopTitle}>{title}</p>
+        <p className={styles.venuePopSub}>{subtitle}</p>
       </div>
 
       {departments.length > 1 && (

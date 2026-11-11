@@ -24,8 +24,6 @@ import { moveAvailabilityBreakAction } from "../../../teachers/availability/acti
 import BreakOptionsPopover from "./BreakOptionsPopover";
 import AddBreakPopover from "./AddBreakPopover";
 import ClearDayBreaksPopover from "./ClearDayBreaksPopover";
-import ManualSubjectPool from "./ManualSubjectPool";
-import { UNSCHEDULE_POOL_ID, POOL_ELIGIBLE_SUBJECT_TYPES } from "./DraggableScheduleTable";
 
 const DAYS = [
   { label: "Monday",    col: 2, value: 1 },
@@ -137,6 +135,23 @@ function BreakDraggableBlock({ brk, gridRow, gridColumn, isDragging, isSaving, t
       }}
     >
       <span className={styles.breakBlockLabel}>Break Time</span>
+      {/* Same bottom-edge loading bar a class block shows mid-save (see
+          performMove/isSavingThis above) — a break move previously only
+          dimmed the block, with nothing to tell a quick save apart from a
+          slow one still in flight. Fixed slate shades instead of a
+          per-subject color, since a break has none of its own. */}
+      {isSaving && (
+        <span
+          className={styles.blockSavingBar}
+          style={{ backgroundColor: lightenHexColor("#64748b", 0.75) }}
+          aria-hidden="true"
+        >
+          <span
+            className={styles.blockSavingBarFill}
+            style={{ backgroundColor: lightenHexColor("#64748b", 0.3) }}
+          />
+        </span>
+      )}
       {onOptionsClick && (
         <button
           type="button"
@@ -229,13 +244,7 @@ function ghostColorForStatus(status, customColors) {
 // same 5-status color guide, hover tooltip, and Time-column ruler shading —
 // reusing the main grid's saved visibility/custom-color/display-mode
 // preferences (see ../lib/dragShared.js) rather than duplicating that UI in
-// this smaller modal. "teacher" mode also gets its own cross-section
-// "Unscheduled" tray (ManualSubjectPool, reused as-is) — claim-free
-// placement of a subject this teacher is assigned to anywhere, and
-// drag-to-unschedule for an already-placed one, both routed through
-// ManagePanel.jsx's own pool handlers so every duplicate-subject
-// protection that pool already has applies here too. "room" mode stays
-// fully read-only, unchanged.
+// this smaller modal. "room" mode stays fully read-only, unchanged.
 //
 // dayStartTime/dayEndTime here are already the DISPLAY bounds — the caller
 // (ViewScheduleModal.jsx) passes getTermScheduleDisplayBounds' result,
@@ -244,12 +253,6 @@ function ghostColorForStatus(status, customColors) {
 export default function ViewScheduleTable({
   entries, breaks = [], windows = [], dayEndTime = "17:30", dayStartTime = "07:00", mode, gridHourlyView = false,
   termId, onEntryMoved, onBreakMoved,
-  // Teacher-mode only — the cross-section "Unscheduled" pool tray (see
-  // ManagePanel.jsx, which owns this state and the handlers below — this
-  // component has no pool state of its own, same as every other shared
-  // pool mechanic reused here).
-  sections = [], pooledSubjects = [], savingPoolItemIds, onTogglePoolPattern, onPlacePoolPart,
-  onDropToPool, onInvalidPoolDrop,
 }) {
   const editable = mode === "teacher" && !!termId;
 
@@ -260,19 +263,12 @@ export default function ViewScheduleTable({
   // visible grid.
   const lastRow = GRID_ROW_START + TIME_SLOTS.length - 1;
 
-  // Resolves a pool part's OWN section — a pool-part payload carries no
-  // `.sections` relation at all (unlike a real entry, see getEntriesForTeacher's
-  // own join), and a teacher-wide pool item can belong to a section other
-  // than any single one this component otherwise knows about.
-  const sectionsById = useMemo(() => new Map(sections.map(s => [s.id, s])), [sections]);
-
   const [visibleColors] = useState(loadColorVisibility);
   const [customColors]  = useState(loadCustomColors);
   const [rowDisplayMode] = useState(loadRowDisplayMode);
   const colorCssVars = useMemo(() => buildColorCssVars(customColors), [customColors]);
 
   const [activeId, setActiveId]             = useState(null); // dnd-kit native drag id
-  const [activeDragPart, setActiveDragPart] = useState(null); // pool-part payload being natively dragged, or null
   const [overId, setOverId]                 = useState(null); // dnd-kit hovered cell
   const [clickMoveEntry, setClickMoveEntry] = useState(null); // click-to-move armed entry
   const [hoverCellId, setHoverCellId]       = useState(null); // cell hovered during click-move
@@ -281,14 +277,6 @@ export default function ViewScheduleTable({
   const [isLoadingAvailability, setIsLoadingAvailability] = useState(false);
   const [savingEntryId, setSavingEntryId]   = useState(null);
   const [savingBreakId, setSavingBreakId]   = useState(null);
-  // A pool part being placed (native drag or click-to-move) has no row in
-  // `entries` yet to attach a per-block saving indicator to — this modal's
-  // `entries` only changes after the parent's own refetch (see onPlacePoolPart's
-  // call sites below), unlike the main grid which optimistically inserts one.
-  // Holds { part, gridRow, gridColumn } for exactly as long as that save is
-  // in flight, so a ghost block carrying the same saving-bar treatment as a
-  // real block can render at the drop target meanwhile.
-  const [placingPoolPart, setPlacingPoolPart] = useState(null);
   const [toast, setToast]                   = useState(null); // { message, type }
   const [breakOptionsState, setBreakOptionsState] = useState(null); // { break, rect } | null
   const [addBreakState, setAddBreakState]   = useState(null); // { day, dayLabel, window, rect } | null — set by a day header's own "+" button
@@ -311,19 +299,10 @@ export default function ViewScheduleTable({
   // null during a break drag (activeId is "break-<id>", matching no real
   // entry) — see activeDraggedBreak below for that case instead, and
   // handleBreakDrop's own comment for why breaks don't get click-to-move.
-  // A natively-dragged pool part has no row in `entries` to be found by id
-  // (it's never been placed yet) — falls back to activeDragPart, the exact
-  // payload handleDragStart captured, same as DraggableScheduleTable.jsx's
-  // own equivalent lookup.
   const activeEntry = useMemo(() => {
-    if (activeId) {
-      const found = entries.find(e => e.id === activeId);
-      if (found) return found;
-      if (activeDragPart?.id === activeId) return activeDragPart;
-      return null;
-    }
+    if (activeId) return entries.find(e => e.id === activeId) ?? null;
     return clickMoveEntry;
-  }, [entries, activeId, clickMoveEntry, activeDragPart]);
+  }, [entries, activeId, clickMoveEntry]);
 
   const activeDraggedBreak = useMemo(() => {
     if (!activeId?.startsWith?.("break-")) return null;
@@ -337,26 +316,16 @@ export default function ViewScheduleTable({
     setAvailabilityMap(null);
     setIsLoadingAvailability(true);
     try {
-      // A pool part's own source rows (if any — a teacher-wide gap item
-      // always has none, but one claimed via the main per-section pool and
-      // surfaced here too can carry real rows still pending deletion) must
-      // be excluded by THEIR ids, not the part's own synthetic partId —
-      // otherwise a still-physically-present old row would read back as
-      // "teacher busy" at the exact slot it's about to vacate. Falls back
-      // to the entry's own id for a real (non-pool) entry, unchanged.
-      const poolItem = entry._isPoolPart
-        ? pooledSubjects.find(i => i.poolItemId === entry._poolItemId)
-        : null;
       const map = await getEntryAvailabilityMap({
         termId,
         entryId:         entry.id,
-        excludeEntryIds: poolItem ? poolItem.sourceEntryIds : [entry.id],
+        excludeEntryIds: [entry.id],
         teacherId:       entry.teacher_id,
         venueId:         entry.venue_id,
         sectionId:       entry.section_id,
         subjectType:     entry.subjects?.subject_type ?? "",
         sessionType:     entry.session_type ?? "",
-        programCode:     entry.sections?.programs?.code ?? sectionsById.get(entry.section_id)?.programs?.code ?? "",
+        programCode:     entry.sections?.programs?.code ?? "",
         deliveryPattern: entry.subjects?.delivery_pattern ?? "",
         requiredVenueSubtype: entry.subjects?.required_venue_subtype ?? null,
         durationMinutes: entry.duration_minutes ?? 30,
@@ -496,15 +465,9 @@ export default function ViewScheduleTable({
       setHoverCellId(null);
     }
     setActiveId(active.id);
-    // Either a real grid block (data.entry) or a pool part being dragged
-    // straight onto the grid for the first time (data.part) — see
-    // DraggablePoolPart in ManualSubjectPool.jsx, mirrors
-    // DraggableScheduleTable.jsx's own equivalent handler exactly. A break
-    // drag has no server availability preview to fetch at all — see
-    // handleBreakDrop's own comment.
-    const poolPart = active.data?.current?.part ?? null;
-    const entry    = active.data?.current?.entry ?? poolPart;
-    setActiveDragPart(poolPart);
+    // A break drag has no server availability preview to fetch at all —
+    // see handleBreakDrop's own comment.
+    const entry = active.data?.current?.entry ?? null;
     if (entry) fetchAvailabilityFor(entry);
   }
 
@@ -524,38 +487,9 @@ export default function ViewScheduleTable({
     const entry = activeEntry;
     setActiveId(null);
     setOverId(null);
-    setActiveDragPart(null);
     setAvailabilityMap(null);
     setIsLoadingAvailability(false);
     if (!entry || !over) return;
-
-    // Dragging an already-scheduled class off this teacher's own grid back
-    // into the Unscheduled tray — reuses the main grid's exact
-    // handleDropToPool (ManagePanel.jsx), just passing this modal's own
-    // cross-section entries as the sibling set (see that function's own
-    // comment for why that matters for a split lecture_only subject's
-    // default pattern). Checked before the cell-id parsing below, same
-    // ordering as DraggableScheduleTable.jsx's own equivalent branch —
-    // UNSCHEDULE_POOL_ID doesn't match the "cell-{day}-{row}" shape anyway,
-    // so this used to just silently no-op here; now it actually unschedules.
-    if (over.id === UNSCHEDULE_POOL_ID) {
-      if (POOL_ELIGIBLE_SUBJECT_TYPES.has(entry.subjects?.subject_type)) {
-        // entry stays in `entries` until the parent's post-await refetch
-        // replaces the array, so marking it saving here shows the same
-        // bottom-edge loading bar a real move/place shows, instead of the
-        // block just sitting there inert for the length of the save.
-        setSavingEntryId(entry.id);
-        try {
-          await onDropToPool?.(entry, entries);
-        } finally {
-          setSavingEntryId(null);
-        }
-        onEntryMoved?.();
-      } else {
-        onInvalidPoolDrop?.();
-      }
-      return;
-    }
 
     const parts = String(over.id).split("-");
     if (parts.length < 3) return;
@@ -566,32 +500,6 @@ export default function ViewScheduleTable({
     const newEndTime = addMinsToTime(newStartTime, durMins);
     if (toMins(newEndTime) > toMins(dayEndTime)) return;
 
-    if (entry._isPoolPart) {
-      // handlePoolPlace (ManagePanel.jsx) is reused as-is — it already
-      // handles its own optimistic UI for the main grid's section and
-      // simply skips it for a foreign one (see that function's own
-      // comment). This modal's entries are a completely separate array
-      // (getEntriesForTeacher), refreshed via onEntryMoved regardless of
-      // whether the save succeeded, failed, or was blocked — a wasted
-      // refetch on failure is harmless, same as this modal's existing
-      // move-an-entry flow (performMove) already being refetch-based
-      // rather than optimistic. A brand-new part has no row in `entries`
-      // at all until that refetch lands, so `placingPoolPart` renders a
-      // ghost block at the drop target in the meantime (see its render
-      // below) instead of the drop looking like it did nothing.
-      const rowStart = timeToGridRow(newStartTime, dayEndTime, dayStartTime);
-      const rowEndExclusive = timeToGridRow(newEndTime, dayEndTime, dayStartTime);
-      const rowSpan = Math.max(1, rowEndExclusive - rowStart);
-      setPlacingPoolPart({ part: entry, gridRow: `${rowStart} / span ${rowSpan}`, gridColumn: newDay + 1 });
-      try {
-        await onPlacePoolPart?.({ part: entry, newDayOfWeek: newDay, newStartTime, newEndTime });
-      } finally {
-        setPlacingPoolPart(null);
-      }
-      onEntryMoved?.();
-      return;
-    }
-
     if (newDay === entry.day_of_week && newStartTime === entry.start_time) return;
 
     await performMove(entry, newDay, newStartTime, newEndTime);
@@ -600,7 +508,6 @@ export default function ViewScheduleTable({
   function handleDragCancel() {
     setActiveId(null);
     setOverId(null);
-    setActiveDragPart(null);
     setAvailabilityMap(null);
     setIsLoadingAvailability(false);
   }
@@ -639,22 +546,6 @@ export default function ViewScheduleTable({
     // stays armed so the admin can just click again a moment later.
     if (isLoadingAvailability) {
       showToast("Still checking availability — try again in a moment.");
-      return;
-    }
-
-    if (clickMoveEntry._isPoolPart) {
-      const part = clickMoveEntry;
-      cancelClickMove();
-      const rowStart = timeToGridRow(newStartTime, dayEndTime, dayStartTime);
-      const rowEndExclusive = timeToGridRow(newEndTime, dayEndTime, dayStartTime);
-      const rowSpan = Math.max(1, rowEndExclusive - rowStart);
-      setPlacingPoolPart({ part, gridRow: `${rowStart} / span ${rowSpan}`, gridColumn: newDay + 1 });
-      try {
-        await onPlacePoolPart?.({ part, newDayOfWeek: newDay, newStartTime, newEndTime });
-      } finally {
-        setPlacingPoolPart(null);
-      }
-      onEntryMoved?.();
       return;
     }
 
@@ -861,26 +752,6 @@ export default function ViewScheduleTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeDraggedBreak, effectiveOverId, dayStartTime, dayEndTime, entries, customColors, lastRow]);
 
-  // hasSiblingOnGrid can't be computed in ManagePanel.jsx (it only ever
-  // sees ONE section's entries, not this teacher's full cross-section
-  // list) — this is actually the more accurate source for it than
-  // anything the main page could compute for a foreign section, so it
-  // drives the Single-Day/Split toggle's enabled state for every item
-  // shown here. sectionCode is attached too — the same subject can
-  // legitimately appear more than once (different sections, same
-  // teacher), so two otherwise-identical cards need to be distinguishable
-  // before dragging either one.
-  const teacherPoolItems = useMemo(() => pooledSubjects.map(item => ({
-    ...item,
-    hasSiblingOnGrid: entries.some(e => e.section_id === item.sectionId && e.subject_id === item.subject?.id),
-    sectionCode: sectionsById.get(item.sectionId)?.section_code,
-  })), [pooledSubjects, entries, sectionsById]);
-
-  // Extracted so the SAME grid markup can be used either bare (room mode,
-  // unchanged) or wrapped in .tableAndPoolRow/.tableColumn alongside the
-  // new Unscheduled pool tray (teacher mode) — a JSX ternary can't share
-  // children between its two branches any other way, and duplicating ~260
-  // lines of markup per branch would be a real maintenance hazard.
   const gridContent = (
     <div className={styles.grid} style={{ gridTemplateRows: `30px 30px repeat(${TIME_SLOTS.length}, 25px)` }}>
 
@@ -1043,9 +914,8 @@ export default function ViewScheduleTable({
                 <span className={styles.blockSection}>{sectionCode}</span>
                 <span className={styles.blockVenue}>{secondary}</span>
                 {/* Same bottom-edge loading bar as the main Manage grid's
-                    ScheduleBlock — shown while this exact block's move or
-                    drop-to-unschedule is mid-save (see performMove and the
-                    UNSCHEDULE_POOL_ID branch of handleDragEnd above). */}
+                    ScheduleBlock — shown while this exact block's move is
+                    mid-save (see performMove above). */}
                 {isSavingThis && (
                   <span
                     className={styles.blockSavingBar}
@@ -1093,49 +963,6 @@ export default function ViewScheduleTable({
               </ViewDraggableBlock>
             );
           })}
-
-          {/* Ghost block for a pool part mid-placement — see placingPoolPart's
-              own comment above. Non-interactive (no drag listeners, nothing
-              in `entries` yet to attach them to) and shown only for exactly
-              as long as onPlacePoolPart's save is in flight, then replaced by
-              the parent's refetch (success) or simply removed (failure,
-              already toasted by the pool-place handler itself). */}
-          {placingPoolPart && (() => {
-            const part  = placingPoolPart.part;
-            const color = colorForSubject(part.subjects);
-            const sectionCode = sectionsById.get(part.section_id)?.section_code ?? "—";
-            return (
-              <div
-                key="placing-pool-part"
-                className={styles.block}
-                style={{
-                  gridRow:    placingPoolPart.gridRow,
-                  gridColumn: placingPoolPart.gridColumn,
-                  backgroundColor: color.bg,
-                  borderColor:     "#111111",
-                  color:           "#111111",
-                  position: "relative",
-                  zIndex:   2,
-                  opacity:  0.85,
-                }}
-                title={`${part.subjects?.title ?? "—"} · Saving…`}
-              >
-                <span className={styles.blockCode}>{part.subjects?.subject_code ?? "—"}</span>
-                <span className={styles.blockSection}>{sectionCode}</span>
-                <span className={styles.blockVenue}>{part.venues?.name ?? "TBA"}</span>
-                <span
-                  className={styles.blockSavingBar}
-                  style={{ backgroundColor: lightenHexColor(color.bg, 0.75) }}
-                  aria-hidden="true"
-                >
-                  <span
-                    className={styles.blockSavingBarFill}
-                    style={{ backgroundColor: lightenHexColor(color.bg, 0.3) }}
-                  />
-                </span>
-              </div>
-            );
-          })()}
 
           {/* Permanent "Break Time" blocks — teacher mode only, visible at
               rest (not just as a purple hint while dragging). Sits at a
@@ -1213,35 +1040,14 @@ export default function ViewScheduleTable({
         onDragEnd={editable ? handleDragEnd : undefined}
         onDragCancel={editable ? handleDragCancel : undefined}
       >
-        {editable ? (
-          <div className={styles.tableAndPoolRow}>
-            <div className={styles.tableColumn}>
-              {gridContent}
-            </div>
-            {/* Dropping an already-scheduled class here unschedules it (see
-                handleDragEnd's own UNSCHEDULE_POOL_ID branch) — same
-                affordance the main grid's own tray shows, excluding a
-                break drag (never poolable; breaks have their own separate
-                removal control, the day header's "−" button). */}
-            <ManualSubjectPool
-              items={teacherPoolItems}
-              savingPoolItemIds={savingPoolItemIds}
-              onTogglePattern={onTogglePoolPattern}
-              onArmPart={startClickMove}
-              armedPartId={clickMoveEntry?._isPoolPart ? clickMoveEntry.id : null}
-              isDragActive={Boolean(activeId) && !activeDraggedBreak}
-              isValidDropTarget={Boolean(activeId) && !activeDraggedBreak && POOL_ELIGIBLE_SUBJECT_TYPES.has(activeEntry?.subjects?.subject_type)}
-              isHovering={overId === UNSCHEDULE_POOL_ID}
-            />
-          </div>
-        ) : gridContent}
+        {gridContent}
 
         {editable && (
           <DragOverlay dropAnimation={null}>
             {activeDraggedBreak
               ? <BreakDragGhost brk={activeDraggedBreak} />
               : (activeId && activeEntry
-                  ? <DragGhost entry={activeEntry} sectionCode={activeEntry.sections?.section_code ?? sectionsById.get(activeEntry.section_id)?.section_code ?? "—"} />
+                  ? <DragGhost entry={activeEntry} sectionCode={activeEntry.sections?.section_code ?? "—"} />
                   : null)}
           </DragOverlay>
         )}

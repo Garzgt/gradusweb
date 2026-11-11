@@ -16,12 +16,6 @@ import TeacherSwitchPopover from "./TeacherSwitchPopover";
 // getEntriesForVenue) — no new query, no new server action.
 export default function ViewScheduleModal({
   state, termId, dayEndTime, dayStartTime, gridHourlyView, onClose,
-  // Teacher-mode only — the cross-section "Unscheduled" pool tray (see
-  // ViewScheduleTable.jsx), both placing an unscheduled subject onto the
-  // grid and dragging an already-scheduled one back off it. All six are
-  // owned by ManagePanel.jsx and passed straight through — this modal has
-  // no pool state of its own.
-  sections, pooledSubjects, savingPoolItemIds, onTogglePoolPattern, onPlacePoolPart, onDropToPool, onInvalidPoolDrop,
   // Teacher-mode only — lets the admin view a different teacher's schedule
   // without closing this modal. ManagePanel.jsx owns scheduleModal itself,
   // so switching is a callback up to it (same ownership split as onClose),
@@ -183,13 +177,6 @@ export default function ViewScheduleModal({
               termId={termId}
               onEntryMoved={refetch}
               onBreakMoved={refetchBreaks}
-              sections={sections}
-              pooledSubjects={pooledSubjects}
-              savingPoolItemIds={savingPoolItemIds}
-              onTogglePoolPattern={onTogglePoolPattern}
-              onPlacePoolPart={onPlacePoolPart}
-              onDropToPool={onDropToPool}
-              onInvalidPoolDrop={onInvalidPoolDrop}
             />
           )}
         </div>
