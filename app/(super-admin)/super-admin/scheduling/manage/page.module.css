@@ -1790,6 +1790,43 @@
 }
 .viewSchedulePopItem:hover:not(:disabled) { background: #f0f7ff; }
 .viewSchedulePopItem:disabled { opacity: 0.45; cursor: not-allowed; color: #9aabbc; }
+/* "Change Subject Color" mode only — the swatch grid + color/hex inputs
+   (SubjectColorPicker.jsx, reused from Curriculum > Subjects) need more
+   room than the plain 180px menu. Matches .breakOptionsPop's own width. */
+/* overflow: visible overrides .viewSchedulePop's own "hidden" (there to
+   clip the plain menu's rounded corners against button hover backgrounds)
+   — SubjectColorPopover.jsx's arrow sits deliberately OUTSIDE this box's
+   edges (negative left/right), so "hidden" here would clip it invisible. */
+.viewSchedulePopWide { width: 236px; padding: 10px; overflow: visible; }
+
+/* SubjectColorPopover.jsx's own pointer, back at whichever Course Code row
+   was right-clicked — needed once the popover opens beside the table
+   instead of over it, since which row it belongs to is otherwise only
+   implied by rough vertical position. top is set inline per-instance
+   (aligned to that row's own vertical center); side (left vs. right) is
+   whichever edge faces back toward the trigger. */
+.subjectColorPopoverArrowLeft,
+.subjectColorPopoverArrowRight {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.subjectColorPopoverArrowLeft {
+  left: -8px;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 8px solid #fff;
+  filter: drop-shadow(-1px 0 1px rgba(0,0,0,0.10));
+}
+.subjectColorPopoverArrowRight {
+  right: -8px;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-left: 8px solid #fff;
+  filter: drop-shadow(1px 0 1px rgba(0,0,0,0.10));
+}
 
 /* ── View teacher/room schedule: read-only modal ──
    Much wider than the other dialogs on this page (a full weekly grid, not

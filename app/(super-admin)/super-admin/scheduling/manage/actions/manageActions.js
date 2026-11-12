@@ -190,6 +190,40 @@ export async function getSubjectsForSection(sectionId) {
   return data ?? [];
 }
 
+// Recolors one subject — reached from a block's own eye-icon menu
+// (ViewSchedulePopover.jsx's "Change Subject Color"), not the Curriculum
+// page's full updateSubject (curriculum/subjects/services/subjectService.js),
+// which carries a whole form's worth of unrelated validation (prereqs,
+// venue-type rules, curriculum-version checks) that doesn't apply to a
+// plain color change. subjects.color_hex is a property of the subject
+// itself, not of one block/section — this recolors it everywhere that
+// subject appears, by design (see colorForSubject, ScheduleBlock.jsx).
+export async function updateSubjectColor(subjectId, colorHex) {
+  if (!subjectId) return { success: false, message: "Subject is required." };
+  const normalized = String(colorHex ?? "").trim().toUpperCase();
+  if (!/^#[0-9A-F]{6}$/.test(normalized)) {
+    return { success: false, message: "Color must be a valid hex code like #3B82F6." };
+  }
+
+  const { error } = await supabaseAdmin
+    .from("subjects")
+    .update({ color_hex: normalized })
+    .eq("id", subjectId);
+
+  if (error) {
+    // Belt-and-suspenders — the regex above already rejects a malformed
+    // hex before this ever reaches the DB, but mirrors the same
+    // subjects_color_hex_chk mapping subjectService.js uses, in case the
+    // DB constraint is ever stricter than this function's own check.
+    if (error.code === "23514" && error.message?.includes("subjects_color_hex_chk")) {
+      return { success: false, message: "Color must be a valid 6-digit hex value." };
+    }
+    return { success: false, message: error.message };
+  }
+
+  return { success: true };
+}
+
 // Cross-section sibling of getSubjectsForSection above — instead of "what
 // subjects does THIS section need," answers "which (section, subject) pairs
 // is THIS teacher responsible for, across every section, that have no

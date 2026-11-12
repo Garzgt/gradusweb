@@ -1677,6 +1677,33 @@ export default function ManagePanel({
     setViewSchedulePopover({ entry, rect });
   }
 
+  // A subject's color (subjects.color_hex) was just changed from a block's
+  // own eye-icon menu (ViewSchedulePopover.jsx's "Change Subject Color" —
+  // it owns its own save, this just refreshes what's on screen afterward).
+  // Re-runs the exact same two fetchers the initial section-load effect
+  // above already uses, rather than inventing a new one — refreshes the
+  // main grid's own blocks (entries) and the Unscheduled pool's gap-card
+  // colors (subjects) in one shot. Best-effort: a failed refetch here just
+  // leaves the stale color on screen until the next natural refresh (e.g.
+  // switching sections), not worth a dedicated error UI for.
+  function handleSubjectColorChanged() {
+    if (!selectedSectionId || !activeTerm?.id) return;
+    const sectionId = selectedSectionId;
+    const termId    = activeTerm.id;
+    Promise.all([
+      getEntriesForSection(sectionId, termId),
+      getSubjectsForSection(sectionId),
+    ])
+      .then(([entryData, subjectData]) => {
+        if (selectedSectionId === sectionId) {
+          setEntries(entryData);
+          setSavedEntries(entryData);
+          setSubjects(subjectData);
+        }
+      })
+      .catch(() => {});
+  }
+
   function handleViewScheduleSelect(entry, mode) {
     setViewSchedulePopover(null);
     if (mode === "teacher") {
@@ -2234,7 +2261,7 @@ export default function ManagePanel({
             </>
           )}
 
-          <CourseTable subjects={subjects} entries={entries} />
+          <CourseTable subjects={subjects} entries={entries} onColorChanged={handleSubjectColorChanged} />
         </>
       )}
 
@@ -2268,6 +2295,7 @@ export default function ManagePanel({
       <ViewSchedulePopover
         state={viewSchedulePopover}
         onSelect={handleViewScheduleSelect}
+        onColorChanged={handleSubjectColorChanged}
         onClose={() => setViewSchedulePopover(null)}
       />
 

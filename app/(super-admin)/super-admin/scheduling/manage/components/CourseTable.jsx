@@ -1,6 +1,8 @@
 "use client";
+import { useState } from "react";
 import styles from "../page.module.css";
 import { colorForSubject } from "./ScheduleBlock";
+import SubjectColorPopover from "./SubjectColorPopover";
 
 function unitsLabel(subject) {
   if (!subject) return "—";
@@ -10,7 +12,17 @@ function unitsLabel(subject) {
   return String(subject.credit_units ?? lec);
 }
 
-export default function CourseTable({ subjects, entries }) {
+export default function CourseTable({ subjects, entries, onColorChanged }) {
+  // Right-click on a Course Code cell — color-only, no view-schedule menu
+  // (see SubjectColorPopover.jsx's own comment for why this is a separate,
+  // simpler popover from the timetable blocks' eye-icon one).
+  const [colorPopoverState, setColorPopoverState] = useState(null); // { subject, rect } | null
+
+  function handleCodeContextMenu(e, subject) {
+    e.preventDefault();
+    setColorPopoverState({ subject, rect: e.currentTarget.getBoundingClientRect() });
+  }
+
   if (!subjects || subjects.length === 0) {
     return (
       <div className={styles.emptyCard}>
@@ -58,6 +70,8 @@ export default function CourseTable({ subjects, entries }) {
                       ? { backgroundColor: color.bg, color: "#111111" }
                       : undefined
                   }
+                  onContextMenu={(e) => handleCodeContextMenu(e, subject)}
+                  title="Right-click to change this subject's color"
                 >
                   {subject.subject_code}
                 </td>
@@ -74,6 +88,12 @@ export default function CourseTable({ subjects, entries }) {
           </tr>
         </tfoot>
       </table>
+
+      <SubjectColorPopover
+        state={colorPopoverState}
+        onClose={() => setColorPopoverState(null)}
+        onChanged={onColorChanged}
+      />
     </div>
   );
 }
