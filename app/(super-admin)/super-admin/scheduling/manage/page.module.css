@@ -1861,25 +1861,87 @@
   border-bottom: 1px solid #e4eaf2;
   flex-shrink: 0;
 }
-.scheduleModalHeaderLeft { display: flex; align-items: center; gap: 12px; }
+/* Teacher mode only — a faint brand wash behind the richer header (avatar +
+   stat row below) so it reads as a dashboard strip rather than a plain bar.
+   Room mode keeps the plain white header — it has no avatar/stats to lift. */
+.scheduleModalHeaderTeacher {
+  background: linear-gradient(135deg, #f5f9ff 0%, #ffffff 55%);
+}
+.scheduleModalHeaderLeft { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
+.scheduleModalHeaderTop { display: flex; align-items: center; gap: 12px; }
+/* Initials avatar — a deterministic hash of the name picks one of a small
+   fixed palette, so the same teacher always gets the same color across
+   opens, and different teachers are visually distinguishable at a glance. */
+.teacherAvatar {
+  width: 42px; height: 42px; flex-shrink: 0;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, #4a87d0, #2f5fa8);
+  color: #fff; font-size: 0.82rem; font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 6px rgba(47,95,168,0.35);
+}
 .scheduleModalKicker {
   font-size: 0.70rem; font-weight: 700; color: #9aabbc;
   text-transform: uppercase; letter-spacing: 0.03em;
   margin: 0 0 2px;
 }
+.scheduleModalTitleRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .scheduleModalTitle { font-size: 1.05rem; font-weight: 800; color: #1e2f45; margin: 0; }
+.employmentBadge {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border-radius: 999px;
+  font-size: 0.64rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.03em;
+  border: 1px solid transparent;
+}
+.employmentBadgeFull { background: #eef5ff; color: #2f5fa8; border-color: #cfe1f7; }
+.employmentBadgePart { background: #fdf6ea; color: #a3700a; border-color: #f1e0b8; }
+.deptBadgeSmall {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border-radius: 999px;
+  font-size: 0.64rem; font-weight: 700;
+  background: #f1f4f8; color: #5a6b7d;
+  border: 1px solid #e4eaf2;
+}
 /* ── Teacher Schedule modal's own "Switch Teacher" trigger — opens
-   TeacherSwitchPopover.jsx, anchored to this button's own rect. ── */
+   TeacherSwitchPopover.jsx, anchored to this button's own rect. Pushed to
+   the far right of the top row via the row's own justify-content. ── */
 .switchTeacherBtn {
   display: flex; align-items: center; gap: 5px;
-  padding: 6px 12px; margin-top: 2px;
+  padding: 6px 12px; margin-left: auto;
   border: 1px solid #e4eaf2; border-radius: 999px;
   background: #f7f9fc; color: #4a87d0;
   font-size: 0.74rem; font-weight: 700;
-  cursor: pointer; white-space: nowrap;
+  cursor: pointer; white-space: nowrap; flex-shrink: 0;
   transition: background 80ms ease, border-color 80ms ease;
 }
 .switchTeacherBtn:hover { background: #eff6ff; border-color: #4a87d0; }
+/* ── Header stat row — Hours/Units/Days/Conflicts, each a small card with
+   its own icon, tinted a distinct brand-adjacent color so the row reads as
+   a mini dashboard rather than four identical gray pills. Any stat with a
+   real cap turns red (.statPillOver) when the teacher is actually over it —
+   same convention as TeacherInfoBar's conflict stat in the Reports page. */
+.teacherLoadStats { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.statPill {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 11px;
+  border: 1px solid transparent; border-radius: 10px;
+  white-space: nowrap;
+}
+.statPillBody { display: flex; flex-direction: column; line-height: 1.15; }
+.statPillValue { font-size: 0.80rem; font-weight: 800; }
+.statPillLabel { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.75; }
+.statPillHours  { background: #eef5ff; color: #2f5fa8; }
+.statPillLecture { background: #eff8ff; color: #0369a1; }
+.statPillLab     { background: #fef6ec; color: #b45309; }
+.statPillUnits { background: #f5f1ff; color: #6d28d9; }
+.statPillDays  { background: #eefbf8; color: #0d7d70; }
+.statPillGood  { background: #eefdf3; color: #15803d; }
+.statPillDanger,
+.statPillOver {
+  background: #fef2f2; color: #b91c1c;
+}
 .scheduleModalCloseBtn {
   width: 28px; height: 28px; flex-shrink: 0;
   border: 1px solid #e4eaf2; border-radius: 8px;

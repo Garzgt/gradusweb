@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import styles from "../page.module.css";
 import ScheduleTable from "./ScheduleTable";
 import TeacherLoadTable from "./TeacherLoadTable";
-import { getEntriesForTeacher } from "../actions/reportActions";
+import { getEntriesForTeacher, getTeacherBreaksForDisplay } from "../actions/reportActions";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
@@ -70,6 +70,7 @@ export default function TeacherScheduleReport({ activeTerm, teachers, totalEntri
   const [selectedDept,      setSelectedDept]      = useState("");
   const [selectedTeacherId, setSelectedTeacherId] = useState("");
   const [entries,           setEntries]           = useState([]);
+  const [breaks,            setBreaks]            = useState([]);
   const [isFetching,        setIsFetching]        = useState(false);
   const [fetchError,        setFetchError]        = useState(null);
 
@@ -98,6 +99,7 @@ export default function TeacherScheduleReport({ activeTerm, teachers, totalEntri
   function handleTeacherChange(id) {
     setSelectedTeacherId(id);
     setEntries([]);
+    setBreaks([]);
     setFetchError(null);
     if (!id) return;
     setIsFetching(true);
@@ -108,10 +110,14 @@ export default function TeacherScheduleReport({ activeTerm, teachers, totalEntri
     const teacherId = selectedTeacherId;
     const termId    = activeTerm.id;
 
-    getEntriesForTeacher(teacherId, termId)
-      .then((data) => {
+    Promise.all([
+      getEntriesForTeacher(teacherId, termId),
+      getTeacherBreaksForDisplay(teacherId, termId),
+    ])
+      .then(([entryData, breakData]) => {
         if (selectedTeacherId === teacherId) {
-          setEntries(data);
+          setEntries(entryData);
+          setBreaks(breakData);
           setIsFetching(false);
         }
       })
@@ -257,7 +263,7 @@ export default function TeacherScheduleReport({ activeTerm, teachers, totalEntri
             </div>
           ) : (
             <div className={styles.tableCard}>
-              <ScheduleTable entries={entries} dayEndTime={dayEndTime} dayStartTime={dayStartTime} gridHourlyView={gridHourlyView} />
+              <ScheduleTable entries={entries} breaks={breaks} dayEndTime={dayEndTime} dayStartTime={dayStartTime} gridHourlyView={gridHourlyView} />
             </div>
           )}
 

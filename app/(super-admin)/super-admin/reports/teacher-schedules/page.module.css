@@ -185,6 +185,38 @@
 .blockVenue { font-size: 0.64rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; max-width: 100%; }
 .blockConflictDot { position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: #dc2626; }
 
+/* Permanent "Break Time" block — same striped pattern as Manage's own
+   read-only break block (ViewScheduleTable.jsx), z-index below .block (2)
+   so a real class always wins any visual overlap. Non-interactive: this
+   page is read-only. */
+.breakBlock {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  border: 1px solid #94a3b8;
+  border-radius: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    #e2e8f0,
+    #e2e8f0 6px,
+    #cbd5e1 6px,
+    #cbd5e1 12px
+  );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow: hidden;
+  cursor: default;
+}
+.breakBlockLabel {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
 /* ── Load table ── */
 .loadTableWrap {
   background: #fff;

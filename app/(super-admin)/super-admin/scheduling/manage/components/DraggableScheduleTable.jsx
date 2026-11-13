@@ -41,13 +41,12 @@ export const POOL_ELIGIBLE_SUBJECT_TYPES = new Set(["lecture_only", "lecture_lab
 const GRID_ROW_PX = 25;
 const GRID_COL_PX = 114;
 
-// Mirrors lib/schedulingHours.js's MAX_DAY_END_TIME/MIN_GENERATION_GAP_MINUTES
-// — duplicated here the same way Setup's GenerationWindowControl.jsx
-// duplicates its own constants, since this is a plain client component with
-// no DB access of its own. The floor for the "Day ends at" dropdown isn't a
-// bare constant — see dayEndFloor's own comment below, where it's computed.
-const MAX_DAY_END_TIME = "20:30";
-const MIN_GENERATION_GAP_MINUTES = 630; // 10h30m
+// Mirrors lib/schedulingHours.js's MAX_DAY_END_TIME — duplicated here the
+// same way Setup's GenerationWindowControl.jsx duplicates its own
+// constants, since this is a plain client component with no DB access of
+// its own. The floor for the "Day ends at" dropdown isn't a bare constant
+// — see dayEndFloor's own comment below, where it's computed.
+const MAX_DAY_END_TIME = "23:30";
 
 const DAYS = [
   { label: "Monday",    col: 2, value: 1 },
@@ -342,20 +341,17 @@ export default function DraggableScheduleTable({
   const TIME_SLOTS   = useMemo(() => buildTimeSlots(effectiveDayEndTime, effectiveDayStartTime), [effectiveDayEndTime, effectiveDayStartTime]);
   const lastRow       = GRID_ROW_START + getRowCount(effectiveDayEndTime, effectiveDayStartTime) - 1;
 
-  // "Day ends at" dropdown floor — tracks the TIME TABLE'S own start time
-  // (effectiveDayStartTime, the real start shown in the grid above) rather
-  // than Setup's live generationEndTime alone: start 6:00 AM -> floor 4:30
-  // PM, start 7:00 AM -> floor 5:30 PM (always start + 10h30m), matching
-  // what's actually on screen instead of whatever Setup currently says.
-  // Still clamped up to generationEndTime so a value this dropdown offers
-  // can never violate the DB's own day_end_time >= generation_end_time
-  // constraint — only matters when Setup's live window has drifted higher
-  // than what's displayed (the same drift dayEndDriftNotice warns about
-  // below); in the common case the two agree and this is a no-op.
-  const displayBasedDayEndFloor = addMinsToTime(effectiveDayStartTime, MIN_GENERATION_GAP_MINUTES);
-  const dayEndFloor = toMins(displayBasedDayEndFloor) > toMins(generationEndTime)
-    ? displayBasedDayEndFloor
-    : generationEndTime;
+  // "Day ends at" dropdown floor — simply the live generationEndTime,
+  // matching the DB's own day_end_time >= generation_end_time constraint
+  // directly. Used to derive a tighter, start-time-based guess here too
+  // (effectiveDayStartTime + a fixed minimum span), but that minimum-span
+  // rule was removed by request — without it there's no fixed relationship
+  // between a displayed start time and a safe floor to derive, so this
+  // just defers to the one floor that's actually guaranteed correct. The
+  // real "don't shrink below what's actually scheduled" protection is
+  // still fully enforced server-side in updateDayEndTime regardless of
+  // what this dropdown offers.
+  const dayEndFloor = generationEndTime;
   // Two 30px header rows + one 25px row per data row, +2px border, plus the
   // day-end-time control stacked below the grid (its own ~46px — 8+8
   // padding, 1+1 border, 28px button row — plus .tableColumn's 10px gap)
@@ -902,10 +898,9 @@ export default function DraggableScheduleTable({
             // "By hour" display toggle — purely visual, computed once per
             // slot, never read by anything below that computes activeClass/
             // dz/bg/cellId (the color guide), so it cannot affect those.
-            // See lib/timeGrid.js's buildHourLabel and this file's own
-            // header comment on MIN_GENERATION_GAP_MINUTES-adjacent
-            // constants for the full "border-bottom falls on the NEXT
-            // boundary, not this row's own start" geometry explanation —
+            // See lib/timeGrid.js's buildHourLabel for the full
+            // "border-bottom falls on the NEXT boundary, not this row's
+            // own start" geometry explanation —
             // merging a pair into one hour box means suppressing the
             // isHour row's own border (canMerge) and promoting the OTHER
             // row's border to the strong style instead.

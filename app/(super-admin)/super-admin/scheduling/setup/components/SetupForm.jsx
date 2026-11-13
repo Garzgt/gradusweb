@@ -193,6 +193,16 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
     setWeeklyDays(buildDefaultWeeklyDays(programs));
   }
 
+  // Both now RETURN the server's result (not just a void side effect) —
+  // GenerationWindowControl.jsx's own handleStartChange needs to know
+  // whether its auto-bump-end-up call actually succeeded before deciding
+  // whether to go ahead with the start-time change at all. Without this,
+  // a failed bump (a real possibility now that the ceiling-to-ceiling gap
+  // is a single 30-minute step instead of the old 10.5-hour buffer — e.g.
+  // picking the latest allowed start, 23:00, requires bumping end to
+  // exactly the 23:30 ceiling) still let the start change through,
+  // immediately failing it too for a DIFFERENT, more confusing reason
+  // ("end must be after start") that masked what actually went wrong.
   async function handleSetGenerationStartTime(newStartTime) {
     setGenerationEndError(null);
     const previous = generationStartTime;
@@ -202,13 +212,14 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
     setIsAdjustingGenerationEnd(false);
     if (result.success) {
       // A successful raise can also push the Early In, Early Out cutoff
-      // time up, to keep it at least 8h after the new start — see
+      // time up, to keep it at least as late as the new start — see
       // updateGenerationDayStartTime's own comment in lib/schedulingHours.js.
       if (result.earlyDayCutoffTime) setEarlyDayCutoffTimeState(result.earlyDayCutoffTime);
     } else {
       setGenerationStartTimeState(previous);
       if (result.message) setGenerationEndError(result.message);
     }
+    return result;
   }
 
   async function handleSetGenerationEndTime(newEndTime) {
@@ -227,6 +238,7 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
       setGenerationEndTimeState(previous);
       if (result.message) setGenerationEndError(result.message);
     }
+    return result;
   }
 
   async function handleToggleTeachersFollowWindow(nextValue) {

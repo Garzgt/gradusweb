@@ -2,13 +2,15 @@
 import styles from "../page.module.css";
 
 // Mirrors lib/schedulingHours.js's own constants — duplicated here the
-// same way EarlyStartEarlyEndControl.jsx already duplicates
-// EARLY_DAY_CUTOFF_MIN_OFFSET_MINUTES, since this is a plain client
-// component with no DB access of its own.
-const MIN_GENERATION_START_TIME = "06:00";
-const MAX_GENERATION_START_TIME = "08:30"; // fixed ceiling, chosen so 08:30 + the 10.5h gap (19:00) still fits under MAX_GENERATION_END_TIME
-const MAX_GENERATION_END_TIME   = "20:30";
-const MIN_GAP_MINUTES            = 630; // 10 hours 30 minutes
+// same way EarlyStartEarlyEndControl.jsx duplicates its own, since this is
+// a plain client component with no DB access of its own. Full 00:00-23:30
+// range, no minimum-gap requirement between start and end (removed by
+// request) — the only remaining rule is basic ordering (end after start),
+// enforced dynamically in handleStartChange below rather than via a fixed
+// span constant.
+const MIN_GENERATION_START_TIME = "00:00";
+const MAX_GENERATION_START_TIME = "23:00"; // one mark below the day's own ceiling, so a valid later end time always exists
+const MAX_GENERATION_END_TIME   = "23:30";
 
 function toMinutes(t) {
   const [h, m] = t.split(":").map(Number);
@@ -29,7 +31,7 @@ function fmt12(timeStr) {
 
 // Every half-hour mark in [minTime, maxTime], inclusive. Used to build
 // each dropdown's option list from the OTHER field's current value, so an
-// invalid (gap < 10h30m) combination can never be selected in the first
+// invalid (end <= start) combination can never be selected in the first
 // place — no clamping, no rejected submission.
 function marksBetween(minTime, maxTime) {
   const marks = [];
@@ -40,27 +42,36 @@ function marksBetween(minTime, maxTime) {
 }
 
 // Replaces the old +30/-30 stepper with a direct pick — one dropdown per
-// end of the range. Start always offers the same fixed 06:00-08:30 range,
+// end of the range. Start always offers the same fixed 00:00-23:00 range,
 // regardless of the current End value. End is computed live from whichever
-// Start is currently selected: every mark from (start + 10.5h) up to the
-// fixed 20:30 ceiling — so End's list always re-centers around the chosen
-// Start, same behavior as before.
+// Start is currently selected: every mark from the next half-hour after
+// Start up to the fixed 23:30 ceiling — so End's list always re-centers
+// around the chosen Start, same behavior as before.
 export default function GenerationWindowControl({ startTime, endTime, isSaving, onChangeStart, onChangeEnd }) {
   const startOptions = marksBetween(MIN_GENERATION_START_TIME, MAX_GENERATION_START_TIME);
-  const endOptions   = marksBetween(toTimeStr(toMinutes(startTime) + MIN_GAP_MINUTES), MAX_GENERATION_END_TIME);
+  const endOptions   = marksBetween(toTimeStr(toMinutes(startTime) + 30), MAX_GENERATION_END_TIME);
 
   // Start's own range is no longer gated by the current End value, so
-  // picking a later Start can leave the CURRENT End too close (or earlier
-  // than) the new Start + 10.5h. Rather than reject the change, push End up
-  // to the earliest value that's valid for the new Start first — awaited,
-  // so the server has actually persisted the larger End before Start's own
-  // gap check runs against it — then apply Start. A Start that still
-  // leaves the current End valid skips the bump and applies immediately,
-  // unchanged from before.
+  // picking a later Start can leave the CURRENT End at or before the new
+  // Start. Rather than reject the change, push End up to the earliest
+  // valid mark for the new Start first — awaited, so the server has
+  // actually persisted the larger End before Start's own ordering check
+  // runs against it — then apply Start. A Start that still leaves the
+  // current End valid skips the bump and applies immediately, unchanged
+  // from before.
+  //
+  // If the bump itself fails (a real possibility now — e.g. picking the
+  // latest allowed Start, 23:00, needs End bumped to exactly the 23:30
+  // ceiling, which a concurrent change elsewhere could have just lowered),
+  // this stops here and does NOT also attempt the Start change — that
+  // attempt would fail too, but for a different, more confusing reason
+  // ("end must be after start") that would bury the bump's own, more
+  // useful error message (already shown by onChangeEnd itself).
   async function handleStartChange(newStart) {
-    const requiredEndMins = toMinutes(newStart) + MIN_GAP_MINUTES;
+    const requiredEndMins = toMinutes(newStart) + 30;
     if (requiredEndMins > toMinutes(endTime)) {
-      await onChangeEnd?.(toTimeStr(requiredEndMins));
+      const bumpResult = await onChangeEnd?.(toTimeStr(requiredEndMins));
+      if (bumpResult && !bumpResult.success) return;
     }
     onChangeStart?.(newStart);
   }
@@ -70,7 +81,7 @@ export default function GenerationWindowControl({ startTime, endTime, isSaving, 
       <span className={styles.genEndLabel}>
         Generation runs <strong>{fmt12(startTime)}</strong> to <strong>{fmt12(endTime)}</strong>
         <span className={styles.genEndHint}>
-          Raising the end time also raises Manage&apos;s end time, if lower. At least 10h 30m must separate start and end.
+          Raising the end time also raises Manage&apos;s end time, if lower. End must be after start.
         </span>
       </span>
       <div className={styles.genWindowSelects}>

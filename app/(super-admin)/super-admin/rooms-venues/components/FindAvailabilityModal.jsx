@@ -22,7 +22,7 @@ const DAYS = [
   { value: 6, label: "Sat" },
 ];
 
-// 20:30 is MAX_DAY_END_TIME (lib/schedulingHours.js) — the hard app-wide
+// 23:30 is MAX_DAY_END_TIME (lib/schedulingHours.js) — the hard app-wide
 // ceiling on Manage's own display window, which every real booking is
 // bounded by regardless of generation's own (possibly smaller) ceiling, so
 // hardcoding it here avoids an extra query + loading state just to narrow a
@@ -33,7 +33,7 @@ const DAYS = [
 // picker lets you choose. Default selected values (start "07:00", end
 // "09:00" below) are unchanged — only the earliest you CAN pick moved.
 const FLOOR_MINS = 6 * 60;
-const CEIL_MINS  = 20.5 * 60;
+const CEIL_MINS  = 23.5 * 60;
 
 function buildHalfHourMarks() {
   const marks = [];

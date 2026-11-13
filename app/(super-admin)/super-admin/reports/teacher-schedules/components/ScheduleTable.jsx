@@ -17,7 +17,7 @@ const DAYS = [
 // from the whole term's actual schedule_entries, not the live Generation
 // Start/End Time config and not just this one teacher/section/venue's own
 // entries. No further derivation needed in this component.
-export default function ScheduleTable({ entries, dayEndTime = "17:30", dayStartTime = "07:00", gridHourlyView = false }) {
+export default function ScheduleTable({ entries, breaks = [], dayEndTime = "17:30", dayStartTime = "07:00", gridHourlyView = false }) {
   const TIME_SLOTS = buildTimeSlots(dayEndTime, dayStartTime);
   // Last real row index — used by canMerge below to detect the trailing-
   // orphan case (an isHour row with no next row to merge into).
@@ -110,6 +110,25 @@ export default function ScheduleTable({ entries, dayEndTime = "17:30", dayStartT
               entry={entry}
               style={{ gridRow: `${rowStart} / span ${rowSpan}`, gridColumn: colNum }}
             />
+          );
+        })}
+
+        {breaks.map((brk) => {
+          const rowStart = timeToGridRow(brk.start_time, dayEndTime, dayStartTime);
+          const rowEndExclusive = timeToGridRow(brk.end_time, dayEndTime, dayStartTime);
+          const rowSpan = Math.max(1, rowEndExclusive - rowStart);
+          if (rowSpan <= 0 || rowStart > lastRow) return null;
+          const gridRow = `${rowStart} / span ${rowSpan}`;
+          const gridColumn = brk.day_of_week + 1;
+          return (
+            <div
+              key={brk.id}
+              className={styles.breakBlock}
+              style={{ gridRow, gridColumn }}
+              title={`Break time · ${brk.start_time}–${brk.end_time}`}
+            >
+              <span className={styles.breakBlockLabel}>Break Time</span>
+            </div>
           );
         })}
 

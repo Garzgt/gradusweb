@@ -5,13 +5,14 @@
 // <select> populated with exact half-hour options is the only version of
 // this that's actually guaranteed, same reasoning already used for the
 // Manage page's own time pickers (see scheduling/manage/components/
-// PoolTeacherPopover.jsx's buildHalfHourMarks). Range floor matches
-// MIN_GENERATION_START_TIME (lib/schedulingHours.js) — a teacher has to be
-// able to express availability at least as early as the earliest the admin
-// can configure generation to start, or an earlier generation start would
-// have nothing eligible to actually use it.
-const RANGE_START_MINS = 6 * 60;
-const RANGE_END_MINS   = 19 * 60;
+// PoolTeacherPopover.jsx's buildHalfHourMarks). Range floor/ceiling match
+// MIN_GENERATION_START_TIME/MAX_GENERATION_END_TIME (lib/schedulingHours.js)
+// — a teacher has to be able to express availability across the full span
+// the admin can configure generation to use, in both directions, or a
+// generation start/end outside the old 6 AM-7 PM window would have nothing
+// eligible to actually use it.
+const RANGE_START_MINS = 0;
+const RANGE_END_MINS   = 23.5 * 60;
 
 const HALF_HOUR_MARKS = (() => {
   const marks = [];

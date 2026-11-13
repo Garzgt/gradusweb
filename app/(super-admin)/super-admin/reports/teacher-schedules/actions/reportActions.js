@@ -75,3 +75,40 @@ export async function getTeacherAvailabilityWindows(teacherId, termId) {
   if (error) throw error;
   return data ?? [];
 }
+
+// This teacher's own configured caps and header-display fields —
+// max_load_units and max_teaching_days always have a value (DB defaults),
+// max_teaching_hours is nullable (no hour cap configured). Fetched fresh by
+// id rather than trusted from whatever caller opened the Teacher Schedule
+// modal, since the teacher object different entry points hand it (a
+// schedule_entries join, a pool item, TeacherSwitchPopover's own list)
+// don't consistently carry these columns.
+export async function getTeacherLoadCaps(teacherId) {
+  const empty = { max_load_units: null, max_teaching_hours: null, max_teaching_days: null, employment_type: null, department_tags: [] };
+  if (!teacherId) return empty;
+  const { data, error } = await supabaseAdmin
+    .from("teachers")
+    .select("max_load_units, max_teaching_hours, max_teaching_days, employment_type, department_tags")
+    .eq("id", teacherId)
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+// Same figure the Subject Assignments page shows as "Credit Units" —
+// credit_units summed once per teacher_subject_assignments row for this
+// term, not deduped by subject and not weighted by how many sections that
+// assignment actually covers. Deliberately NOT derived from schedule_entries
+// (which would count a subject once per section actually placed) — the
+// admin wants the Teacher Schedule modal's Units figure to always agree with
+// Subject Assignments' own number for the same teacher/term.
+export async function getTeacherAssignedUnits(teacherId, termId) {
+  if (!teacherId || !termId) return 0;
+  const { data, error } = await supabaseAdmin
+    .from("teacher_subject_assignments")
+    .select("subjects(credit_units)")
+    .eq("teacher_id", teacherId)
+    .eq("term_id", termId);
+  if (error) throw error;
+  return (data ?? []).reduce((sum, a) => sum + Number(a.subjects?.credit_units ?? 0), 0);
+}
