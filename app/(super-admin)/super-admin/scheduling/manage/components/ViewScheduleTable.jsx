@@ -20,10 +20,7 @@ import {
 import {
   getEntryAvailabilityMap, checkDropConflicts, getAvailableVenues, batchSaveEntryMoves,
 } from "../actions/manageActions";
-import { moveAvailabilityBreakAction } from "../../../teachers/availability/actions/availabilityActions";
-import BreakOptionsPopover from "./BreakOptionsPopover";
-import AddBreakPopover from "./AddBreakPopover";
-import ClearDayBreaksPopover from "./ClearDayBreaksPopover";
+import { moveAvailabilityBreakAction, createAvailabilityBreakAction, deleteAvailabilityBreakAction } from "../../../teachers/availability/actions/availabilityActions";
 
 const DAYS = [
   { label: "Monday",    col: 2, value: 1 },
@@ -40,7 +37,7 @@ const DAYS = [
 const GRID_ROW_PX = 25;
 const GRID_COL_PX = 114;
 
-function ViewDropCell({ id, baseClass, extraClass, style, onClickDrop, onCellEnter, onCellLeave, clickMoveActive }) {
+function ViewDropCell({ id, baseClass, extraClass, style, onClickDrop, onDoubleClick, onCellEnter, onCellLeave, clickMoveActive }) {
   const { setNodeRef } = useDroppable({ id });
   return (
     <div
@@ -48,6 +45,7 @@ function ViewDropCell({ id, baseClass, extraClass, style, onClickDrop, onCellEnt
       className={`${baseClass}${extraClass ? ` ${extraClass}` : ""}`}
       style={{ ...style, cursor: clickMoveActive ? "crosshair" : undefined }}
       onClick={onClickDrop ? () => onClickDrop(id) : undefined}
+      onDoubleClick={onDoubleClick ? () => onDoubleClick(id) : undefined}
       onMouseEnter={onCellEnter ? () => onCellEnter(id) : undefined}
       onMouseLeave={onCellLeave ?? undefined}
     />
@@ -103,17 +101,17 @@ function ViewDraggableBlock({
 // schedule_entries uuid in the same drag id space, and so handleDragStart/
 // handleDragEnd below can tell the two apart from the id alone if needed —
 // though both actually branch on the richer `active.data.current` payload.
-function BreakDraggableBlock({ brk, gridRow, gridColumn, isDragging, isSaving, title, onOptionsClick }) {
+function BreakDraggableBlock({ brk, gridRow, gridColumn, isDragging, isSaving, title, onDeleteClick }) {
   const { setNodeRef, attributes, listeners } = useDraggable({
     id: `break-${brk.id}`,
     disabled: isSaving,
     data: { break: brk },
   });
 
-  function handleOptionsClick(e) {
+  function handleDeleteClick(e) {
     e.stopPropagation();
     e.preventDefault();
-    onOptionsClick?.(brk, e.currentTarget.getBoundingClientRect());
+    onDeleteClick?.(brk);
   }
 
   return (
@@ -152,28 +150,34 @@ function BreakDraggableBlock({ brk, gridRow, gridColumn, isDragging, isSaving, t
           />
         </span>
       )}
-      {onOptionsClick && (
+      {/* One click, no confirm, no menu — replaces the old "..." options
+          button that opened an Edit/Delete popover. Editing a break's time
+          is still done by dragging it (see handleBreakDrop); this is only
+          ever a delete now. */}
+      {onDeleteClick && (
         <button
           type="button"
-          className={styles.breakOptionsBtn}
-          onClick={handleOptionsClick}
-          title="Edit or delete this break"
+          className={styles.breakDeleteBtn}
+          onClick={handleDeleteClick}
+          disabled={isSaving}
+          title="Delete this break"
           tabIndex={-1}
-          aria-label="Break options"
+          aria-label="Delete this break"
         >
-          <OptionsIcon />
+          <TrashIcon />
         </button>
       )}
     </div>
   );
 }
 
-function OptionsIcon() {
+function TrashIcon() {
   return (
-    <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor">
-      <circle cx="5" cy="12" r="2.2" />
-      <circle cx="12" cy="12" r="2.2" />
-      <circle cx="19" cy="12" r="2.2" />
+    <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
+      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
     </svg>
   );
 }
@@ -277,16 +281,49 @@ export default function ViewScheduleTable({
   const [isLoadingAvailability, setIsLoadingAvailability] = useState(false);
   const [savingEntryId, setSavingEntryId]   = useState(null);
   const [savingBreakId, setSavingBreakId]   = useState(null);
+  // A break being created has no id yet to key savingBreakId off of, so its
+  // own in-flight indicator is a one-off ghost block positioned from the
+  // grid coordinates instead — see handleBreakAddEndClick/the "Saving…"
+  // render block below.
+  const [addingBreak, setAddingBreak]       = useState(null); // { day, row, rowSpan } | null
   const [toast, setToast]                   = useState(null); // { message, type }
-  const [breakOptionsState, setBreakOptionsState] = useState(null); // { break, rect } | null
-  const [addBreakState, setAddBreakState]   = useState(null); // { day, dayLabel, window, rect } | null — set by a day header's own "+" button
-  const [clearDayState, setClearDayState]   = useState(null); // { day, dayLabel, availabilityId, count, rect } | null — set by a day header's own "–" button
+  // Add-break-by-click, replacing the old day-header +/- buttons: double-
+  // clicking an empty cell arms this with the clicked day+row+availability
+  // window, then a single click on a later cell in the same day saves the
+  // break immediately (see handleCellDoubleClick/handleBreakAddEndClick
+  // below). Reset to null on any outcome — success, rejection, Escape, or
+  // right-click — never stays armed for a second add.
+  const [breakAddStart, setBreakAddStart]   = useState(null); // { day, row, window } | null
   const toastTimerRef = useRef(null);
+
+  // windows is only re-fetched (new array identity) on initial load or a
+  // teacher switch — never on an ordinary break add/edit/move, which only
+  // touches `breaks`. Safety net so an armed-but-abandoned break-add from
+  // one teacher can't survive into a just-switched-to teacher's grid.
+  useEffect(() => {
+    setBreakAddStart(null);
+    setHoverCellId(null);
+  }, [windows]);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
-  function handleBreakOptionsClick(brk, rect) {
-    setBreakOptionsState({ break: brk, rect });
+  // One-click delete from the break block's own trash icon — no confirm,
+  // no menu. Reuses savingBreakId as the in-flight indicator, same as a
+  // drag-move, since both are "this one break row is busy right now".
+  async function handleDeleteBreak(brk) {
+    setSavingBreakId(brk.id);
+    try {
+      const result = await deleteAvailabilityBreakAction(brk.id);
+      if (result.success) {
+        onBreakMoved?.();
+      } else {
+        showToast(result.message || "Failed to delete break.", "error");
+      }
+    } catch {
+      showToast("Something went wrong — the break was not deleted.", "error");
+    } finally {
+      setSavingBreakId(null);
+    }
   }
 
   function showToast(message, type = "info") {
@@ -338,6 +375,22 @@ export default function ViewScheduleTable({
     }
   }
 
+  // Informational only — not a conflict, so no conflict_flag and nothing
+  // turns red. A split_lec_lab subject's lecture and lab are meant to land
+  // on different days; this just nudges the admin that a move put them on
+  // the same one, without blocking it. A split pair always shares both
+  // subject_id and section_id across exactly two rows, so checking against
+  // the teacher's own already-loaded `entries` catches it without a new
+  // server round trip. Shared by both of performMove's success paths below
+  // (plain move and the silent auto-room-switch) so neither one misses it.
+  function siblingSameDayReminder(movedEntry, day) {
+    const hasSibling = entries.some((e) =>
+      e.id !== movedEntry.id && e.subject_id === movedEntry.subject_id &&
+      e.section_id === movedEntry.section_id && e.day_of_week === day
+    );
+    return hasSibling ? "Reminder: you put the same subject's section on the same day." : null;
+  }
+
   // ── Shared save path — used by both a native drop and a click-move drop ──
   async function performMove(entry, newDay, newStartTime, newEndTime) {
     setSavingEntryId(entry.id);
@@ -373,7 +426,9 @@ export default function ViewScheduleTable({
                 hasConflict: false, conflicts: [], venueId: freeVenue.id,
               }],
             });
-            showToast(`Room switched: ${entry.venues?.name ?? "previous room"} → ${freeVenue.name}`);
+            const roomSwitchReminder = siblingSameDayReminder(entry, newDay);
+            const roomMsg = `Room switched: ${entry.venues?.name ?? "previous room"} → ${freeVenue.name}`;
+            showToast(roomSwitchReminder ? `${roomMsg}\n${roomSwitchReminder}` : roomMsg);
             onEntryMoved?.();
             return;
           }
@@ -389,6 +444,9 @@ export default function ViewScheduleTable({
           moves: [{ type: "move", entryId: entry.id, dayOfWeek: newDay, startTime: newStartTime, endTime: newEndTime, hasConflict: false, conflicts: [] }],
         });
         onEntryMoved?.();
+
+        const reminder = siblingSameDayReminder(entry, newDay);
+        if (reminder) showToast(reminder);
       } else {
         // Blocked outright, no override — same as the main grid: snaps back
         // and says why instead of letting a real conflict through.
@@ -560,45 +618,173 @@ export default function ViewScheduleTable({
   }
 
   const handleCellEnter = useCallback((cellId) => {
-    if (clickMoveEntry) setHoverCellId(cellId);
-  }, [clickMoveEntry]);
+    if (clickMoveEntry || breakAddStart) setHoverCellId(cellId);
+  }, [clickMoveEntry, breakAddStart]);
 
   const handleCellLeave = useCallback(() => {
-    if (clickMoveEntry) setHoverCellId(null);
-  }, [clickMoveEntry]);
+    if (clickMoveEntry || breakAddStart) setHoverCellId(null);
+  }, [clickMoveEntry, breakAddStart]);
+
+  // ── Add-break-by-click (double-click an empty cell to start, click a
+  // later cell on the same day to finish and auto-save) ───────────────────
+  function handleCellDoubleClick(cellId) {
+    const parts = cellId.split("-");
+    if (parts.length < 3) return;
+    const day = Number(parts[1]);
+    const row = Number(parts[2]);
+
+    // Double-clicking the exact cell that's already armed cancels it —
+    // same toggle-off convention as a class block's own double-click arm.
+    if (breakAddStart && breakAddStart.day === day && breakAddStart.row === row) {
+      setBreakAddStart(null);
+      setHoverCellId(null);
+      return;
+    }
+
+    const win = windows.find((w) => w.day_of_week === day) ?? null;
+    if (!win) {
+      showToast("No availability configured for this day.", "error");
+      return;
+    }
+
+    // Mutually exclusive with class click-to-move, same as native drag vs.
+    // click-to-move already are.
+    if (clickMoveEntry) cancelClickMove();
+    setBreakAddStart({ day, row, window: win });
+    // Seed the hover to the cell just double-clicked (not null) so the
+    // green preview shows immediately on arm, instead of staying blank
+    // until the mouse physically moves to trigger a fresh mouseEnter.
+    setHoverCellId(cellId);
+  }
+
+  async function handleBreakAddEndClick(cellId) {
+    if (!breakAddStart) return;
+    const parts = cellId.split("-");
+    if (parts.length < 3) return;
+    const day = Number(parts[1]);
+    const row = Number(parts[2]);
+    const win = breakAddStart.window;
+
+    // Un-arm immediately regardless of outcome — this is a single
+    // deliberate action, not a mode that stays open for a second add.
+    setBreakAddStart(null);
+    setHoverCellId(null);
+
+    if (day !== breakAddStart.day) {
+      showToast("Break end must be on the same day.", "error");
+      return;
+    }
+    if (row < breakAddStart.row) {
+      showToast("End time can't be before the start time.", "error");
+      return;
+    }
+
+    // Inclusive — the clicked cell is the LAST 30-min slot in the break, so
+    // the real end time is one slot past it. Clicking the same cell twice
+    // (once to arm, once to end) makes a single 30-min break; see
+    // breakAddPreview's matching comment for why this has to be inclusive.
+    const newStartTime = rowToTime(breakAddStart.row, dayStartTime);
+    const newEndTime    = rowToTime(row + 1, dayStartTime);
+
+    // Deliberately NOT checked against win.start_time/win.end_time here —
+    // by request, this flow lets the admin mark a break outside the
+    // teacher's own configured availability hours (e.g. a before-shift
+    // errand). A real scheduled class is still a hard block below, and
+    // skipWindowBoundsCheck carries the same exemption through to the
+    // server save so it can't bounce off the same rule there.
+    const hasClassConflict = entries.some((e) =>
+      e.day_of_week === day && toMins(newStartTime) < toMins(e.end_time) && toMins(e.start_time) < toMins(newEndTime)
+    );
+    if (hasClassConflict) {
+      showToast("Teacher already has a class at this time.", "error");
+      return;
+    }
+
+    setAddingBreak({ day, row: breakAddStart.row, rowSpan: row - breakAddStart.row + 1 });
+    try {
+      const result = await createAvailabilityBreakAction({
+        availability_id: win.id,
+        start_time: newStartTime,
+        end_time: newEndTime,
+        skipWindowBoundsCheck: true,
+      });
+      if (result.success) {
+        onBreakMoved?.();
+      } else {
+        showToast(result.message || "Failed to add break.", "error");
+      }
+    } catch {
+      showToast("Something went wrong — the break was not added.", "error");
+    } finally {
+      setAddingBreak(null);
+    }
+  }
 
   // ── Cursor tracking (for tooltip position) ──────────────────────────────
   useEffect(() => {
-    if (!activeId && !clickMoveEntry) return;
+    if (!activeId && !clickMoveEntry && !breakAddStart) return;
     function onMove(e) { setCursorPos({ x: e.clientX, y: e.clientY }); }
     window.addEventListener("mousemove", onMove, { passive: true });
     return () => window.removeEventListener("mousemove", onMove);
-  }, [activeId, clickMoveEntry]);
+  }, [activeId, clickMoveEntry, breakAddStart]);
 
-  // ── Escape cancels click-move ────────────────────────────────────────────
-  useEffect(() => {
-    if (!clickMoveEntry) return;
-    function handler(e) { if (e.key === "Escape") cancelClickMove(); }
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [clickMoveEntry]);
+  // Latest-value refs for the permanent Escape handler right below — kept
+  // in sync on every render (a standard "ref mirrors the latest value for
+  // use inside an event callback" pattern; safe to write during render
+  // since nothing reads it back for THIS render's own output).
+  const clickMoveEntryRef = useRef(clickMoveEntry);
+  clickMoveEntryRef.current = clickMoveEntry;
+  const breakAddStartRef = useRef(breakAddStart);
+  breakAddStartRef.current = breakAddStart;
 
-  // ── Right-click cancels either mode — a context menu here means "cancel,"
-  // not "show me a menu." Right-clicking doesn't release the left mouse
-  // button, so a native drag keeps running underneath until that happens —
-  // resetting activeId here immediately hides the ghost and everything else
-  // that derives from it, and handleDragEnd's own `!entry` guard then
-  // naturally no-ops whenever dnd-kit's real onDragEnd eventually fires.
+  // ── Escape cancels click-move or an armed break-add. Registered on the
+  // CAPTURE phase — not bubble — because ViewScheduleModal.jsx has its own
+  // permanent "Escape closes the modal" listener on `document`, and that
+  // listener is registered the moment the modal first renders (it stays
+  // mounted at the ManagePanel level, only toggling what it draws), which
+  // is long before this table ever exists in the DOM at all. So the modal's
+  // bubble-phase listener is always registered first in plain chronological
+  // terms — registration-order tricks can't win here. Capture sidesteps
+  // that entirely: capture always runs before bubble for a single dispatch,
+  // regardless of which listener was attached first, so this still gets
+  // first look at every Escape press. stopPropagation (called only when
+  // something was actually armed) halts the event before it ever reaches
+  // document's bubble phase, where the modal's own handler lives — a plain
+  // Escape with nothing armed is left alone and still closes the modal.
   useEffect(() => {
-    if (!clickMoveEntry && !activeId) return;
+    function handler(e) {
+      if (e.key !== "Escape") return;
+      if (clickMoveEntryRef.current) {
+        e.stopPropagation();
+        cancelClickMove();
+      } else if (breakAddStartRef.current) {
+        e.stopPropagation();
+        setBreakAddStart(null);
+        setHoverCellId(null);
+      }
+    }
+    document.addEventListener("keydown", handler, { capture: true });
+    return () => document.removeEventListener("keydown", handler, { capture: true });
+  }, []);
+
+  // ── Right-click cancels any active mode — a context menu here means
+  // "cancel," not "show me a menu." Right-clicking doesn't release the left
+  // mouse button, so a native drag keeps running underneath until that
+  // happens — resetting activeId here immediately hides the ghost and
+  // everything else that derives from it, and handleDragEnd's own `!entry`
+  // guard then naturally no-ops whenever dnd-kit's real onDragEnd eventually
+  // fires.
+  useEffect(() => {
+    if (!clickMoveEntry && !activeId && !breakAddStart) return;
     function handler(e) {
       e.preventDefault();
       if (clickMoveEntry) cancelClickMove();
+      else if (breakAddStart) { setBreakAddStart(null); setHoverCellId(null); }
       else handleDragCancel();
     }
     window.addEventListener("contextmenu", handler);
     return () => window.removeEventListener("contextmenu", handler);
-  }, [clickMoveEntry, activeId]);
+  }, [clickMoveEntry, activeId, breakAddStart]);
 
   // Ambient resting-color guide for every candidate the server returned,
   // filtered by whatever colors the admin already hid on the main grid.
@@ -645,27 +831,47 @@ export default function ViewScheduleTable({
     // dragged — same ruler-glow treatment either way, just a different
     // source for the duration/current-position fallback.
     const active = activeEntry ?? activeDraggedBreak;
-    if (!active) return set;
-    const durMins = activeEntry
-      ? (activeEntry.duration_minutes ?? 30)
-      : (toMins(activeDraggedBreak.end_time) - toMins(activeDraggedBreak.start_time));
+    if (active) {
+      const durMins = activeEntry
+        ? (activeEntry.duration_minutes ?? 30)
+        : (toMins(activeDraggedBreak.end_time) - toMins(activeDraggedBreak.start_time));
 
-    let overRow;
-    if (effectiveOverId) {
-      const parts = effectiveOverId.split("-");
-      if (parts.length < 3) return set;
-      overRow = Number(parts[2]);
-    } else if (active.start_time) {
-      // No hover yet — e.g. just double-clicked to arm but haven't moved
-      // the mouse over a cell. Default to the entry's own current position.
-      overRow = timeToGridRow(active.start_time, dayEndTime, dayStartTime);
-    } else {
+      let overRow;
+      if (effectiveOverId) {
+        const parts = effectiveOverId.split("-");
+        if (parts.length < 3) return set;
+        overRow = Number(parts[2]);
+      } else if (active.start_time) {
+        // No hover yet — e.g. just double-clicked to arm but haven't moved
+        // the mouse over a cell. Default to the entry's own current position.
+        overRow = timeToGridRow(active.start_time, dayEndTime, dayStartTime);
+      } else {
+        return set;
+      }
+      const rowSpan = Math.max(1, Math.round(durMins / 30));
+      for (let r = overRow; r < overRow + rowSpan; r++) set.add(r);
       return set;
     }
-    const rowSpan = Math.max(1, Math.round(durMins / 30));
-    for (let r = overRow; r < overRow + rowSpan; r++) set.add(r);
+
+    // An armed break-add has no duration yet — glow from its fixed start
+    // row through wherever the mouse currently is, inclusive (or just the
+    // start row alone until the mouse moves after arming) — same inclusive
+    // convention as breakAddPreview, so the ruler glow and the ghost always
+    // agree on which row the cursor is actually over.
+    if (breakAddStart) {
+      let endRow = breakAddStart.row + 1;
+      if (effectiveOverId) {
+        const parts = effectiveOverId.split("-");
+        if (parts.length >= 3) {
+          const overDay = Number(parts[1]);
+          const overRow = Number(parts[2]);
+          if (overDay === breakAddStart.day && overRow >= breakAddStart.row) endRow = overRow + 1;
+        }
+      }
+      for (let r = breakAddStart.row; r < endRow; r++) set.add(r);
+    }
     return set;
-  }, [activeEntry, activeDraggedBreak, effectiveOverId, dayEndTime, dayStartTime]);
+  }, [activeEntry, activeDraggedBreak, breakAddStart, effectiveOverId, dayEndTime, dayStartTime]);
 
   // Drop indicator tooltip text, shown near the cursor.
   const tooltipInfo = useMemo(() => {
@@ -752,6 +958,60 @@ export default function ViewScheduleTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeDraggedBreak, effectiveOverId, dayStartTime, dayEndTime, entries, customColors, lastRow]);
 
+  // Add-break-by-click's own landing preview, drawn while a start cell is
+  // armed and the mouse is over a candidate end cell — same shape as
+  // breakHoverPreview above (gridRow/gridColumn/bg/border/timeRange/valid/
+  // reason) so both share the one ghost+tooltip render below. Unlike a
+  // drag, there's no fixed duration yet: the span grows from the armed
+  // start row out to wherever the mouse currently is. Deliberately does NOT
+  // check breakAddStart.window's own bounds (see handleBreakAddEndClick's
+  // matching comment) — only a real class on the calendar blocks this.
+  const breakAddPreview = useMemo(() => {
+    if (!breakAddStart || !effectiveOverId) return null;
+    const parts = effectiveOverId.split("-");
+    if (parts.length < 3) return null;
+    const overDay = Number(parts[1]);
+    const overRow = Number(parts[2]);
+    if (overDay !== breakAddStart.day || overRow > lastRow) return null;
+
+    let valid = true, reason = "", rowSpan = 1, timeRange;
+
+    if (overRow < breakAddStart.row) {
+      valid = false;
+      reason = "End time can't be before the start time";
+      timeRange = fmt12(rowToTime(breakAddStart.row, dayStartTime));
+    } else {
+      // Inclusive — the hovered row is the LAST slot the break would cover,
+      // not a boundary one cell past it. Keeping it inclusive is what makes
+      // the highlighted span always reach exactly the cell under the mouse,
+      // instead of stopping one cell short of the cursor.
+      rowSpan = overRow - breakAddStart.row + 1;
+      const newStartTime = rowToTime(breakAddStart.row, dayStartTime);
+      const newEndTime   = rowToTime(overRow + 1, dayStartTime);
+      timeRange = `${fmt12(newStartTime)} – ${fmt12(newEndTime)}`;
+      const hasClassConflict = entries.some((e) =>
+        e.day_of_week === overDay && toMins(newStartTime) < toMins(e.end_time) && toMins(e.start_time) < toMins(newEndTime)
+      );
+      if (hasClassConflict) { valid = false; reason = "Teacher already has a class at this time"; }
+    }
+
+    const { bgRgb, borderRgb } = effectiveColorRgb(valid ? "free" : "blocked", customColors);
+    return {
+      gridRow:   `${breakAddStart.row} / span ${rowSpan}`,
+      gridColumn: breakAddStart.day + 1,
+      bg:        `rgba(${bgRgb}, 0.55)`,
+      border:    `rgb(${borderRgb})`,
+      timeRange,
+      valid,
+      reason,
+    };
+  }, [breakAddStart, effectiveOverId, entries, customColors, dayStartTime, lastRow]);
+
+  // One break being moved by drag and one break being newly drawn by
+  // click-to-add can never both be active at once, so the two previews
+  // share a single ghost + tooltip render below instead of duplicating it.
+  const activeBreakPreview = breakHoverPreview ?? breakAddPreview;
+
   const gridContent = (
     <div className={styles.grid} style={{ gridTemplateRows: `30px 30px repeat(${TIME_SLOTS.length}, 25px)` }}>
 
@@ -762,38 +1022,11 @@ export default function ViewScheduleTable({
             Day
           </div>
 
-          {DAYS.map((day) => {
-            const win = windows.find((w) => w.day_of_week === day.value) ?? null;
-            const dayBreakCount = breaks.filter((b) => b.day_of_week === day.value).length;
-            return (
-              <div key={day.value} className={styles.dayHeader} style={{ gridColumn: day.col, gridRow: 2 }}>
-                {editable && win && dayBreakCount > 0 && (
-                  <button
-                    type="button"
-                    className={styles.dayHeaderClearBreaksBtn}
-                    title={`Remove all breaks — ${day.label}`}
-                    onClick={(e) => setClearDayState({
-                      day: day.value, dayLabel: day.label, availabilityId: win.id, count: dayBreakCount,
-                      rect: e.currentTarget.getBoundingClientRect(),
-                    })}
-                  >
-                    −
-                  </button>
-                )}
-                {day.label}
-                {editable && win && (
-                  <button
-                    type="button"
-                    className={styles.dayHeaderAddBreakBtn}
-                    title={`Add break time — ${day.label}`}
-                    onClick={(e) => setAddBreakState({ day: day.value, dayLabel: day.label, window: win, rect: e.currentTarget.getBoundingClientRect() })}
-                  >
-                    +
-                  </button>
-                )}
-              </div>
-            );
-          })}
+          {DAYS.map((day) => (
+            <div key={day.value} className={styles.dayHeader} style={{ gridColumn: day.col, gridRow: 2 }}>
+              {day.label}
+            </div>
+          ))}
 
           {TIME_SLOTS.map((slot) => {
             // See DraggableScheduleTable.jsx's matching logic for the full
@@ -874,10 +1107,11 @@ export default function ViewScheduleTable({
                       baseClass={`${styles.bgCell} ${bgCellHourClass}`}
                       extraClass={activeClass}
                       style={{ gridRow: slot.row, gridColumn: day.col }}
-                      clickMoveActive={isClickMoveActive}
-                      onClickDrop={isClickMoveActive ? handleClickDrop : null}
-                      onCellEnter={isClickMoveActive ? handleCellEnter : null}
-                      onCellLeave={isClickMoveActive ? handleCellLeave : null}
+                      clickMoveActive={isClickMoveActive || Boolean(breakAddStart)}
+                      onClickDrop={isClickMoveActive ? handleClickDrop : breakAddStart ? handleBreakAddEndClick : null}
+                      onDoubleClick={handleCellDoubleClick}
+                      onCellEnter={isClickMoveActive || breakAddStart ? handleCellEnter : null}
+                      onCellLeave={isClickMoveActive || breakAddStart ? handleCellLeave : null}
                     />
                   );
                 })}
@@ -997,10 +1231,41 @@ export default function ViewScheduleTable({
                 isDragging={activeId === `break-${brk.id}`}
                 isSaving={savingBreakId === brk.id}
                 title={title}
-                onOptionsClick={handleBreakOptionsClick}
+                onDeleteClick={handleDeleteBreak}
               />
             );
           })}
+
+          {/* A break being created has no row in `breaks` yet to render as
+              a real BreakDraggableBlock — this stands in at the same grid
+              position from the moment the end click is accepted until the
+              server call resolves, so there's no dead gap after the preview
+              ghost disappears and before the real block (or an error toast)
+              shows up. Same slate saving-bar treatment as an existing
+              break's own isSaving state, for visual consistency. */}
+          {editable && addingBreak && (
+            <div
+              className={styles.breakBlock}
+              style={{
+                gridRow:    `${addingBreak.row} / span ${addingBreak.rowSpan}`,
+                gridColumn: addingBreak.day + 1,
+                position:   "relative",
+                opacity:    0.7,
+              }}
+            >
+              <span className={styles.breakBlockLabel}>Saving…</span>
+              <span
+                className={styles.blockSavingBar}
+                style={{ backgroundColor: lightenHexColor("#64748b", 0.75) }}
+                aria-hidden="true"
+              >
+                <span
+                  className={styles.blockSavingBarFill}
+                  style={{ backgroundColor: lightenHexColor("#64748b", 0.3) }}
+                />
+              </span>
+            </div>
+          )}
 
           {editable && hoverGhost && (
             <div
@@ -1015,14 +1280,14 @@ export default function ViewScheduleTable({
             />
           )}
 
-          {editable && breakHoverPreview && (
+          {editable && activeBreakPreview && (
             <div
               className={styles.hoverGhost}
               style={{
-                gridRow:         breakHoverPreview.gridRow,
-                gridColumn:      breakHoverPreview.gridColumn,
-                backgroundColor: breakHoverPreview.bg,
-                borderColor:     breakHoverPreview.border,
+                gridRow:         activeBreakPreview.gridRow,
+                gridColumn:      activeBreakPreview.gridColumn,
+                backgroundColor: activeBreakPreview.bg,
+                borderColor:     activeBreakPreview.border,
                 pointerEvents:   "none",
               }}
             />
@@ -1070,17 +1335,17 @@ export default function ViewScheduleTable({
         </div>
       )}
 
-      {editable && breakHoverPreview && cursorPos.x > 0 && (
+      {editable && activeBreakPreview && cursorPos.x > 0 && (
         <div
-          className={`${styles.dragTooltip} ${breakHoverPreview.valid ? styles.dragTooltipAvailable : styles.dragTooltipBlocked}`}
+          className={`${styles.dragTooltip} ${activeBreakPreview.valid ? styles.dragTooltipAvailable : styles.dragTooltipBlocked}`}
           style={{ left: cursorPos.x + 16, top: Math.max(8, cursorPos.y - 62), position: "fixed" }}
         >
-          <span className={`${styles.dragTooltipIcon} ${breakHoverPreview.valid ? styles.dragTooltipIconAvail : styles.dragTooltipIconBlocked}`}>
-            {breakHoverPreview.valid ? "✓" : "✕"}
+          <span className={`${styles.dragTooltipIcon} ${activeBreakPreview.valid ? styles.dragTooltipIconAvail : styles.dragTooltipIconBlocked}`}>
+            {activeBreakPreview.valid ? "✓" : "✕"}
           </span>
           <div className={styles.dragTooltipBody}>
-            <span className={styles.dragTooltipMain}>{breakHoverPreview.timeRange}</span>
-            {!breakHoverPreview.valid && <span className={styles.dragTooltipSub}>{breakHoverPreview.reason}</span>}
+            <span className={styles.dragTooltipMain}>{activeBreakPreview.timeRange}</span>
+            {!activeBreakPreview.valid && <span className={styles.dragTooltipSub}>{activeBreakPreview.reason}</span>}
           </div>
         </div>
       )}
@@ -1094,34 +1359,19 @@ export default function ViewScheduleTable({
         </div>
       )}
 
+      {editable && breakAddStart && (
+        <div className={styles.clickMoveBanner}>
+          <span className={styles.clickMoveBannerDot} />
+          Click the end time to add a break&nbsp;
+          <span className={styles.clickMoveBannerKey}>Esc</span>
+          &nbsp;or right-click to cancel
+        </div>
+      )}
+
       {editable && toast && (
         <div className={`${styles.viewScheduleToast} ${toast.type === "error" ? styles.viewScheduleToastError : ""}`}>
           {toast.message}
         </div>
-      )}
-
-      {editable && (
-        <BreakOptionsPopover
-          state={breakOptionsState}
-          onClose={() => setBreakOptionsState(null)}
-          onChanged={onBreakMoved}
-        />
-      )}
-
-      {editable && (
-        <AddBreakPopover
-          state={addBreakState}
-          onClose={() => setAddBreakState(null)}
-          onChanged={onBreakMoved}
-        />
-      )}
-
-      {editable && (
-        <ClearDayBreaksPopover
-          state={clearDayState}
-          onClose={() => setClearDayState(null)}
-          onChanged={onBreakMoved}
-        />
       )}
     </div>
   );

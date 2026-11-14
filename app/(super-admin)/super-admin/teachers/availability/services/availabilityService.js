@@ -204,7 +204,15 @@ export async function getAllBreaks() {
   return data ?? [];
 }
 
-export async function createAvailabilityBreak({ availability_id, start_time, end_time }) {
+// skipWindowBoundsCheck defaults to false so this Availability page's own
+// "Add a Break" form keeps its existing enforced behavior untouched — only
+// the Manage > Teacher Schedule modal's click-to-add-break flow passes
+// true, by the admin's explicit request, so an admin can mark a break
+// outside a teacher's own configured hours (e.g. a before-shift errand)
+// without that being treated as a validation failure. Every other rule
+// still applies regardless of this flag: a real scheduled class still hard-
+// blocks the break, and an overlapping existing break still gets replaced.
+export async function createAvailabilityBreak({ availability_id, start_time, end_time, skipWindowBoundsCheck = false }) {
   if (!availability_id) return { success: false, message: "Availability window is required." };
   if (!start_time || !end_time) return { success: false, message: "Start and end times are required." };
   if (end_time <= start_time) return { success: false, message: "End time must be after start time." };
@@ -223,7 +231,7 @@ export async function createAvailabilityBreak({ availability_id, start_time, end
   // LESS than "07:00:00" (a shorter string that's a prefix of a longer one
   // sorts first), which falsely rejected a break starting exactly at the
   // window's own start time.
-  if (timeToMinutes(start_time) < timeToMinutes(window.start_time) || timeToMinutes(end_time) > timeToMinutes(window.end_time)) {
+  if (!skipWindowBoundsCheck && (timeToMinutes(start_time) < timeToMinutes(window.start_time) || timeToMinutes(end_time) > timeToMinutes(window.end_time))) {
     return { success: false, message: "Break must fall within the day's availability window." };
   }
 
@@ -266,8 +274,9 @@ export async function createAvailabilityBreak({ availability_id, start_time, end
   // Same hard-block rule as moveAvailabilityBreak — a break can't land on
   // top of an already-scheduled class. Reachable from two places now: the
   // Availability page's own Add Break form, and the Teacher Schedule
-  // modal's "click an empty slot" Add Break popover in Manage (see
-  // AddBreakPopover.jsx) — checking here once covers both.
+  // modal's double-click-to-add-break flow in Manage (see
+  // ViewScheduleTable.jsx's handleBreakAddEndClick) — checking here once
+  // covers both.
   const { data: classEntries, error: entErr } = await supabaseAdmin
     .from("schedule_entries")
     .select("id, start_time, end_time")
@@ -292,22 +301,20 @@ export async function createAvailabilityBreak({ availability_id, start_time, end
   return { success: true };
 }
 
-// Moves one break to a new time within the SAME day — used by both the
-// Teacher Schedule modal's drag feature AND its Edit Break Time form
-// (Manage > eye icon > View Teacher Schedule; see ViewScheduleTable.jsx and
-// BreakOptionsPopover.jsx), which only ever allow a same-day move. An
-// UPDATE on the existing row (not delete+reinsert), so the break keeps its
-// real identity. Shares createAvailabilityBreak's two validation rules —
-// must fall within the day's own availability window, and a different
-// break it would now overlap gets replaced (removed) rather than rejected
-// — but excludes the break being moved from its own overlap check, which
-// createAvailabilityBreak doesn't need to since it's always inserting a
-// brand new row. Also checks the teacher's real schedule_entries for that
-// day — createAvailabilityBreak doesn't, but this function is reachable
-// from two places in Manage (drag, which already has its own client-side
-// check for live preview purposes, and the edit form, which has none at
-// all) — checking here once covers both rather than trusting the drag
-// path's client-side check alone.
+// Moves one break to a new time within the SAME day — used by the Teacher
+// Schedule modal's drag feature (Manage > eye icon > View Teacher Schedule;
+// see ViewScheduleTable.jsx's handleBreakDrop), which only ever allows a
+// same-day move. An UPDATE on the existing row (not delete+reinsert), so
+// the break keeps its real identity. Shares createAvailabilityBreak's two
+// validation rules — must fall within the day's own availability window,
+// and a different break it would now overlap gets replaced (removed)
+// rather than rejected — but excludes the break being moved from its own
+// overlap check, which createAvailabilityBreak doesn't need to since it's
+// always inserting a brand new row. Also checks the teacher's real
+// schedule_entries for that day — createAvailabilityBreak doesn't, but
+// this function is reachable from drag, which already has its own client-
+// side check for live preview purposes — checking here once more is a
+// safety net rather than trusting the drag path's client-side check alone.
 export async function moveAvailabilityBreak(id, { start_time, end_time }) {
   if (!start_time || !end_time) return { success: false, message: "Start and end times are required." };
   if (end_time <= start_time) return { success: false, message: "End time must be after start time." };
@@ -376,22 +383,6 @@ export async function moveAvailabilityBreak(id, { start_time, end_time }) {
 
 export async function deleteAvailabilityBreak(id) {
   const { error } = await supabaseAdmin.from("teacher_availability_breaks").delete().eq("id", id);
-  if (error) return { success: false, message: error.message };
-  return { success: true };
-}
-
-// Removes every break on ONE day (one teacher_availability row) in a single
-// call — distinct from clearTeacherTermBreaks (every day, whole term) and
-// deleteAvailabilityBreak (one break). Used by the Teacher Schedule modal's
-// day-header "–" button in Manage (see ClearDayBreaksPopover.jsx), which
-// confirms with the admin first since this can silently remove several
-// breaks at once.
-export async function clearAvailabilityBreaksForDay(availabilityId) {
-  if (!availabilityId) return { success: false, message: "Availability window is required." };
-  const { error } = await supabaseAdmin
-    .from("teacher_availability_breaks")
-    .delete()
-    .eq("availability_id", availabilityId);
   if (error) return { success: false, message: error.message };
   return { success: true };
 }

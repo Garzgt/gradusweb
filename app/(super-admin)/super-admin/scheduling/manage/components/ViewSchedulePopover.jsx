@@ -10,8 +10,8 @@ import { updateSubjectColor } from "../actions/manageActions";
 // position, outside-click + Escape to close). "menu" mode just hands a
 // choice up to the caller, which opens the actual modal (no data fetch of
 // its own); "color" mode owns its own save, same convention every other
-// popover in Manage already follows (BreakOptionsPopover, AddBreakPopover,
-// etc.) — reusing Curriculum > Subjects' own color-picking UI
+// popover in Manage already follows (VenueEditPopover, etc.) — reusing
+// Curriculum > Subjects' own color-picking UI
 // (SubjectColorPicker.jsx) rather than building a second one.
 export default function ViewSchedulePopover({ state, onSelect, onColorChanged, onClose }) {
   const ref = useRef(null);

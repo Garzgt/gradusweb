@@ -5,6 +5,7 @@ import ViewScheduleTable from "./ViewScheduleTable";
 import { getEntriesForTeacher, getTeacherBreaksForDisplay, getTeacherAvailabilityWindows, getTeacherLoadCaps, getTeacherAssignedUnits } from "../../../reports/teacher-schedules/actions/reportActions";
 import { getEntriesForVenue } from "../../../reports/room-venue-schedules/actions/reportActions";
 import TeacherSwitchPopover from "./TeacherSwitchPopover";
+import BreakHelpPopover from "./BreakHelpPopover";
 
 // Avatar gradients — a small fixed palette, picked deterministically per
 // teacher id (not name, which can collide) so the same teacher always gets
@@ -43,6 +44,11 @@ export default function ViewScheduleModal({
   onSwitchTeacher,
 }) {
   const [switchPopover, setSwitchPopover] = useState(null); // { rect, currentTeacherId } | null
+  // "?" button's own anchor state next to Switch Teacher — same local-only
+  // ownership as switchPopover above, for the same reason (purely a UI
+  // concern of this modal's header, not something ManagePanel needs to know
+  // about).
+  const [helpPopover, setHelpPopover] = useState(null); // { rect } | null
   // Tracks the last `state` this component actually rendered, purely so the
   // render-phase check below it can tell an open/close/switch transition
   // apart from an ordinary re-render — see that check's own comment.
@@ -204,6 +210,7 @@ export default function ViewScheduleModal({
   if (state !== prevModalState) {
     setPrevModalState(state);
     setSwitchPopover(null);
+    setHelpPopover(null);
   }
 
   if (!state) return null;
@@ -335,6 +342,17 @@ export default function ViewScheduleModal({
                     <span className={styles.statPillLabel}>Conflicts</span>
                   </span>
                 </span>
+                <button
+                  type="button"
+                  className={styles.breakHelpTextBtn}
+                  onClick={e => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setHelpPopover(prev => prev ? null : { rect });
+                  }}
+                >
+                  How to add break time
+                  <span className={styles.breakHelpTextBtnMark} aria-hidden="true">?</span>
+                </button>
               </div>
             )}
           </div>
@@ -348,6 +366,13 @@ export default function ViewScheduleModal({
             state={switchPopover}
             onSelect={handleSwitchTeacherSelect}
             onClose={() => setSwitchPopover(null)}
+          />
+        )}
+
+        {helpPopover && (
+          <BreakHelpPopover
+            state={helpPopover}
+            onClose={() => setHelpPopover(null)}
           />
         )}
 

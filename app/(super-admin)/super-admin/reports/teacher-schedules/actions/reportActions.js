@@ -61,8 +61,8 @@ export async function getTeacherBreaksForDisplay(teacherId, termId) {
 // configured — regardless of whether that day has any breaks yet. Separate
 // from getTeacherBreaksForDisplay above, which only ever surfaces a day
 // that already has at least one break nested under it. Needed so the
-// Teacher Schedule modal's "click an empty slot to add a break" popover
-// (AddBreakPopover.jsx) knows which availability_id to attach a brand new
+// Teacher Schedule modal's double-click-to-add-break flow (see
+// ViewScheduleTable.jsx) knows which availability_id to attach a brand new
 // break to, and the window to validate it against, even on a day with zero
 // breaks so far.
 export async function getTeacherAvailabilityWindows(teacherId, termId) {
