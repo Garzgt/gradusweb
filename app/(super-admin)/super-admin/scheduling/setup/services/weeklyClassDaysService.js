@@ -26,6 +26,28 @@ export async function getWeeklyClassDayCaps(termId) {
   return weeklyDays;
 }
 
+// Single-row lookup for one program+year — used by sections/actions/
+// sectionActions.js's server-side check that a section's blocked_days count
+// doesn't exceed what this program+year's own weekly class days target
+// allows (6 - target). Deliberately a targeted query rather than reusing
+// getWeeklyClassDayCaps above and picking one cell out of the whole term's
+// map, since this runs on every section create/update.
+export async function getWeeklyClassDayCapForProgramYear(termId, programId, yearLevel) {
+  if (!termId || !programId || !yearLevel) return null;
+  const { data, error } = await supabaseAdmin
+    .from("section_day_cap_rules")
+    .select("max_days_per_week")
+    .eq("term_id", termId)
+    .eq("program_id", programId)
+    .eq("year_level", yearLevel)
+    .maybeSingle();
+  if (error) {
+    console.error("getWeeklyClassDayCapForProgramYear failed:", error.message);
+    return null;
+  }
+  return data?.max_days_per_week ?? null;
+}
+
 // Replaces this term's entire set of rules with whatever's currently in
 // weeklyDays ({ [programId]: { [year]: maxDays } }) — a year with no entry
 // (cleared by the admin) simply has no row, matching "blank = no restriction".

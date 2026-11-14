@@ -1,14 +1,38 @@
 "use client";
+import { useState } from "react";
 import styles from "../page.module.css";
+import WeeklyClassDaysCellModal from "./WeeklyClassDaysCellModal";
 
 const YEAR_LEVELS = [1, 2, 3, 4];
 const MIN_DAYS = 1;
 const MAX_DAYS = 6;
 
-export default function WeeklyClassDays({ programs, value, onChange }) {
+// Each program+year cell is now just a clean display (value + a small warn
+// dot when an existing section constrains it) — all the actual editing,
+// for both the weekly days value AND that program+year's sections' own
+// block days, lives in WeeklyClassDaysCellModal.jsx, opened by clicking
+// the cell. Replaces the old inline stepper + text "max N" note, which
+// worked but read as cluttered/cramped for what's really two related
+// settings crammed into one tiny table cell.
+export default function WeeklyClassDays({ programs, value, onChange, isSavingWeeklyDays, blockDayCeilings, sections, termId, onSectionBlockedDaysSaved }) {
+  const [openCell, setOpenCell] = useState(null); // { programId, year } | null
+
   function get(programId, year) {
     const v = value?.[programId]?.[year];
     return v === undefined || v === null ? "" : v;
+  }
+
+  // An already-saved section's own blocked_days can force a tighter ceiling
+  // than the flat 6-day week — see SetupForm.jsx's computeSectionBlockDayCeilings
+  // for the full reasoning. null means no existing section constrains this
+  // cell, same as "no restriction."
+  function ceilingFor(programId, year) {
+    return blockDayCeilings?.[programId]?.[year] ?? null;
+  }
+
+  function effectiveMax(programId, year) {
+    const c = ceilingFor(programId, year);
+    return c ? Math.min(MAX_DAYS, c.ceiling) : MAX_DAYS;
   }
 
   function set(programId, year, days) {
@@ -23,6 +47,7 @@ export default function WeeklyClassDays({ programs, value, onChange }) {
 
   function handleStep(programId, year, delta) {
     const cur = get(programId, year);
+    const max = effectiveMax(programId, year);
     if (cur === "") {
       if (delta > 0) set(programId, year, MIN_DAYS);
     } else {
@@ -34,7 +59,7 @@ export default function WeeklyClassDays({ programs, value, onChange }) {
         delete prog[year];
         updated[programId] = prog;
         onChange(updated);
-      } else if (next <= MAX_DAYS) {
+      } else if (next <= max) {
         set(programId, year, next);
       }
     }
@@ -50,7 +75,7 @@ export default function WeeklyClassDays({ programs, value, onChange }) {
       return;
     }
     const n = parseInt(raw, 10);
-    if (!isNaN(n) && n >= MIN_DAYS && n <= MAX_DAYS) {
+    if (!isNaN(n) && n >= MIN_DAYS && n <= effectiveMax(programId, year)) {
       set(programId, year, n);
     }
   }
@@ -62,6 +87,8 @@ export default function WeeklyClassDays({ programs, value, onChange }) {
       </p>
     );
   }
+
+  const openProgram = openCell ? programs.find((p) => p.id === openCell.programId) : null;
 
   return (
     <div className={styles.wcdWrap}>
@@ -85,38 +112,22 @@ export default function WeeklyClassDays({ programs, value, onChange }) {
                 {YEAR_LEVELS.map((yr) => {
                   const cur = get(prog.id, yr);
                   const isEmpty = cur === "";
+                  const ceiling = ceilingFor(prog.id, yr);
+                  const isConstrained = !!ceiling && ceiling.ceiling < MAX_DAYS;
                   return (
                     <td key={yr} className={styles.wcdTdYear}>
-                      <div className={styles.wcdStepper}>
-                        <button
-                          type="button"
-                          className={styles.wcdStepBtn}
-                          onClick={() => handleStep(prog.id, yr, -1)}
-                          disabled={isEmpty}
-                          aria-label={`Decrease Year ${yr}`}
-                        >
-                          −
-                        </button>
-                        <input
-                          type="number"
-                          className={`${styles.wcdInput} ${isEmpty ? styles.wcdInputEmpty : ""}`}
-                          value={cur}
-                          min={MIN_DAYS}
-                          max={MAX_DAYS}
-                          placeholder="—"
-                          onChange={(e) => handleInput(prog.id, yr, e.target.value)}
-                          aria-label={`${prog.code} Year ${yr} class days`}
-                        />
-                        <button
-                          type="button"
-                          className={styles.wcdStepBtn}
-                          onClick={() => handleStep(prog.id, yr, 1)}
-                          disabled={!isEmpty && cur >= MAX_DAYS}
-                          aria-label={`Increase Year ${yr}`}
-                        >
-                          +
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        className={`${styles.wcdCell} ${isEmpty ? styles.wcdCellEmpty : ""} ${isConstrained ? styles.wcdCellWarn : ""}`}
+                        onClick={() => setOpenCell({ programId: prog.id, year: yr })}
+                        title={isConstrained
+                          ? `Section ${ceiling.sectionCode} already blocks ${ceiling.blockedCount} day${ceiling.blockedCount === 1 ? "" : "s"} — click for details`
+                          : "Click to edit"}
+                      >
+                        {isConstrained && <span className={styles.wcdCellWarnDot} aria-hidden="true" />}
+                        <span className={styles.wcdCellValue}>{isEmpty ? "—" : cur}</span>
+                        <span className={styles.wcdCellLabel}>{isEmpty ? "no limit" : `day${cur === 1 ? "" : "s"}/wk`}</span>
+                      </button>
                     </td>
                   );
                 })}
@@ -126,9 +137,29 @@ export default function WeeklyClassDays({ programs, value, onChange }) {
         </table>
       </div>
       <p className={styles.wcdHint}>
-        Blank (—) means no restriction — the scheduler chooses freely. Valid range: 1–6 days (Mon–Sat).
-        Press <kbd className={styles.wcdKbd}>−</kbd> at day 1 to clear a restriction.
+        Click a cell to set its weekly class days and manage that program and year&apos;s
+        sections&apos; blocked days together. Blank (—) means no restriction.
       </p>
+
+      {openCell && openProgram && (
+        <WeeklyClassDaysCellModal
+          program={openProgram}
+          year={openCell.year}
+          termId={termId}
+          value={get(openCell.programId, openCell.year)}
+          onStep={(delta) => handleStep(openCell.programId, openCell.year, delta)}
+          onInput={(raw) => handleInput(openCell.programId, openCell.year, raw)}
+          isSavingWeeklyDays={isSavingWeeklyDays}
+          minDays={MIN_DAYS}
+          maxDays={MAX_DAYS}
+          effectiveMax={effectiveMax(openCell.programId, openCell.year)}
+          sections={(sections ?? []).filter(
+            (s) => s.program_id === openCell.programId && Number(s.year_level) === openCell.year
+          )}
+          onSectionBlockedDaysSaved={onSectionBlockedDaysSaved}
+          onClose={() => setOpenCell(null)}
+        />
+      )}
     </div>
   );
 }

@@ -82,7 +82,7 @@ export async function getSetupPageData() {
     termId
       ? supabaseAdmin
           .from("sections")
-          .select("id, section_code, year_level, semester, programs(code)")
+          .select("id, section_code, year_level, semester, program_id, blocked_days, programs(code)")
           .eq("term_id", termId)
           .eq("is_active", true)
           .order("section_code")

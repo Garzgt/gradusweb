@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import styles from "../page.module.css";
@@ -52,6 +52,38 @@ function writeCache(data) {
   try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch {}
 }
 
+// Pure derivation, no DB call — the ceiling on Weekly Class Days for one
+// program+year that already-saved sections force, given the live local
+// `sections` state (see the component's own useMemo below). A section's
+// own blocked_days is the binding constraint: raising the weekly days
+// target above 6 minus the MOST any one section for that program+year
+// already blocks would make that section's own target mathematically
+// unreachable (mirrors sectionActions.js's own check, which catches the
+// inverse case — a section's blocked_days exceeding an already-configured
+// target — at section save time). Recomputed on every `sections` change
+// (not just on page load) so editing a section's block days inside
+// WeeklyClassDaysCellModal.jsx immediately loosens or tightens this
+// ceiling for the whole session, no reload needed. Only the single most-
+// restrictive section per program+year is kept, since that's the one that
+// actually sets the ceiling.
+function computeSectionBlockDayCeilings(sections) {
+  const ceilings = {};
+  for (const s of sections ?? []) {
+    const blockedCount = (s.blocked_days ?? []).length;
+    if (blockedCount === 0 || !s.program_id || !s.year_level) continue;
+    if (!ceilings[s.program_id]) ceilings[s.program_id] = {};
+    const existing = ceilings[s.program_id][s.year_level];
+    if (!existing || blockedCount > existing.blockedCount) {
+      ceilings[s.program_id][s.year_level] = {
+        blockedCount,
+        ceiling: 6 - blockedCount,
+        sectionCode: s.section_code,
+      };
+    }
+  }
+  return ceilings;
+}
+
 function buildDefaultWeeklyDays(programs = []) {
   const defaults = {};
 
@@ -99,7 +131,7 @@ function IconArrow() {
 }
 
 /* ── Component ── */
-export default function SetupForm({ activeTerm, readiness, programs, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialGenerationStartTime, initialIgnoreTeacherWindow, initialEarlyDayCutoffTime }) {
+export default function SetupForm({ activeTerm, readiness, programs, sections: initialSections, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialGenerationStartTime, initialIgnoreTeacherWindow, initialEarlyDayCutoffTime }) {
   const router = useRouter();
   // Weekly Class Days is sourced from the database, scoped to this term —
   // not from the shared localStorage cache — so each semester keeps its own
@@ -109,6 +141,24 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
   /* All state reads from localStorage on first mount via lazy initializers */
   const [notes,             setNotes]             = useState(() => boot().notes             ?? "");
   const [weeklyDays,        setWeeklyDays]        = useState(() => initialWeeklyDays);
+
+  // Local, live copy of the sections list (id, section_code, year_level,
+  // semester, program_id, blocked_days) — WeeklyClassDaysCellModal.jsx
+  // reads/edits a program+year's slice of this directly, updating it
+  // optimistically after each section's own blocked_days save succeeds, so
+  // the ceiling below reacts immediately without a page reload.
+  const [sections, setSections] = useState(() => initialSections ?? []);
+
+  function handleSectionBlockedDaysSaved(sectionId, newBlockedDays) {
+    setSections((prev) => prev.map((s) =>
+      s.id === sectionId ? { ...s, blocked_days: newBlockedDays } : s
+    ));
+  }
+
+  const sectionBlockDayCeilings = useMemo(
+    () => computeSectionBlockDayCeilings(sections),
+    [sections]
+  );
 
   // Generation start/end time are sourced from the database too (not
   // cached locally) — they're shared, global settings, not a per-visit
@@ -138,8 +188,13 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
   /* Persist Weekly Class Days to the database, scoped to this term —
      debounced so rapid stepper clicks don't fire a write per click. Skips
      the very first render, since that value is the one we just loaded FROM
-     the database. */
+     the database. isSavingWeeklyDays covers the WHOLE window from "value
+     just changed" through "the debounced write actually resolved" — not
+     just the network call itself — so WeeklyClassDaysCellModal.jsx's
+     status bar reads "saving" immediately on a stepper click rather than
+     only once the 800ms debounce finally fires. */
   const skipNextWeeklyDaysSave = useRef(true);
+  const [isSavingWeeklyDays, setIsSavingWeeklyDays] = useState(false);
   useEffect(() => {
     if (skipNextWeeklyDaysSave.current) {
       skipNextWeeklyDaysSave.current = false;
@@ -147,11 +202,17 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
     }
     if (!termId) return;
 
-    const timer = setTimeout(() => {
-      saveWeeklyClassDayCapsAction(termId, weeklyDays);
+    let cancelled = false;
+    setIsSavingWeeklyDays(true);
+    const timer = setTimeout(async () => {
+      try {
+        await saveWeeklyClassDayCapsAction(termId, weeklyDays);
+      } finally {
+        if (!cancelled) setIsSavingWeeklyDays(false);
+      }
     }, 800);
 
-    return () => clearTimeout(timer);
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [weeklyDays, termId]);
 
   /* Readiness evaluation (used for warning banner + proceed gate) */
@@ -345,7 +406,16 @@ export default function SetupForm({ activeTerm, readiness, programs, latestLog, 
               </span>
               Weekly Class Days per Program &amp; Year
             </div>
-            <WeeklyClassDays programs={programs} value={weeklyDays} onChange={setWeeklyDays} />
+            <WeeklyClassDays
+              programs={programs}
+              value={weeklyDays}
+              onChange={setWeeklyDays}
+              isSavingWeeklyDays={isSavingWeeklyDays}
+              blockDayCeilings={sectionBlockDayCeilings}
+              sections={sections}
+              termId={termId}
+              onSectionBlockedDaysSaved={handleSectionBlockedDaysSaved}
+            />
           </div>
 
           {/* Generation End Time */}

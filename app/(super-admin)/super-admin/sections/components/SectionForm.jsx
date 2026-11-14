@@ -11,15 +11,6 @@ const YEAR_LEVEL_OPTIONS = [
   { value: 4, label: "4th" },
 ];
 
-const DAY_OPTIONS = [
-  { value: 1, label: "Mon" },
-  { value: 2, label: "Tue" },
-  { value: 3, label: "Wed" },
-  { value: 4, label: "Thu" },
-  { value: 5, label: "Fri" },
-  { value: 6, label: "Sat" },
-];
-
 const TERM_SEM_LABEL = { 1: "1st Sem", 2: "2nd Sem" };
 const VALID_YEAR_LEVELS = [1, 2, 3, 4];
 
@@ -57,6 +48,12 @@ export default function SectionForm({
     curriculum_version_id: base?.curriculum_version_id ?? "",
     section_code:          isDuplicate ? "" : (base?.section_code ?? ""),
     year_level:            initialYearLevel,
+    // Not editable from this form anymore — managed from Setup > Weekly
+    // Class Days' own per-cell modal instead, alongside the weekly days
+    // target it's checked against (see WeeklyClassDaysCellModal.jsx). Kept
+    // here only so editing a section elsewhere never silently wipes an
+    // existing value; a new section just starts with none, same as the DB
+    // default.
     blocked_days:          base?.blocked_days          ?? [],
   });
   const [errors, setErrors]         = useState({});
@@ -74,16 +71,6 @@ export default function SectionForm({
       return next;
     });
     setErrors((e) => ({ ...e, [key]: undefined }));
-  }
-
-  function toggleBlockedDay(day) {
-    setFields((f) => {
-      const blocked_days = f.blocked_days.includes(day)
-        ? f.blocked_days.filter((d) => d !== day)
-        : [...f.blocked_days, day];
-      return { ...f, blocked_days };
-    });
-    setErrors((e) => ({ ...e, blocked_days: undefined }));
   }
 
   function validate() {
@@ -110,7 +97,6 @@ export default function SectionForm({
       errs.year_level = "Year level is required.";
     else if (!VALID_YEAR_LEVELS.includes(Number(fields.year_level)))
       errs.year_level = "Must be 1–4.";
-    if (fields.blocked_days.length >= 6) errs.blocked_days = "At least one day must remain open.";
     return errs;
   }
 
@@ -323,36 +309,6 @@ export default function SectionForm({
             </div>
           </div>
 
-          {/* ── Settings ── */}
-          <div className={styles.sfSection}>
-            <div className={styles.sfSectionHead}>
-              <span className={styles.sfSectionIcon}><SettingsIcon /></span>
-              Settings
-            </div>
-
-            {/* Blocked class days */}
-            <div className={styles.formField}>
-              <label className={styles.formLabel}>Block Class Days</label>
-              <p className={styles.sfToggleSub}>
-                Select the days this section cannot be scheduled on.
-              </p>
-              <div className={styles.sfPillRow}>
-                {DAY_OPTIONS.map((o) => (
-                  <button
-                    key={o.value}
-                    type="button"
-                    className={`${styles.sfPill} ${fields.blocked_days.includes(o.value) ? styles.sfPillActive : ""}`}
-                    onClick={() => toggleBlockedDay(o.value)}
-                    disabled={submitting}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-              {errors.blocked_days && <span className={styles.fieldError}>{errors.blocked_days}</span>}
-            </div>
-          </div>
-
           {/* ── Footer ── */}
           <div className={styles.sfFooter}>
             <button type="button" className={styles.btnCancel} onClick={onCancel} disabled={submitting}>
@@ -399,14 +355,6 @@ function TagIcon() {
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
       <line x1="7" y1="7" x2="7.01" y2="7" />
-    </svg>
-  );
-}
-function SettingsIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
     </svg>
   );
 }

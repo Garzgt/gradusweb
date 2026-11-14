@@ -1043,6 +1043,58 @@
   color: #b0bec8;
 }
 
+/* ── Weekly Class Days cell (click to open WeeklyClassDaysCellModal.jsx) ──
+   Replaces the old inline stepper + "max N" text note that lived directly
+   in the table — editing now happens in the modal, so the table itself
+   just needs to show the value cleanly and flag, at a glance, which cells
+   have a tighter ceiling worth knowing about. */
+.wcdCell {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 8px 6px;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  background: #f7f9fc;
+  cursor: pointer;
+  transition: background 100ms ease, border-color 100ms ease, transform 100ms ease;
+}
+.wcdCell:hover {
+  background: #eff6ff;
+  border-color: #c7dcf5;
+  transform: translateY(-1px);
+}
+.wcdCell:active { transform: translateY(0); }
+.wcdCellValue {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #1e2f45;
+  line-height: 1.2;
+}
+.wcdCellEmpty .wcdCellValue { color: #b0bec8; }
+.wcdCellLabel {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #9aabbc;
+}
+.wcdCellWarn { border-color: #f3cd93; background: #fffaf0; }
+.wcdCellWarn:hover { background: #fef3dd; border-color: #e8b559; }
+.wcdCellWarnDot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d97706;
+  box-shadow: 0 0 0 2px #fffaf0;
+}
+
 .wcdHint {
   font-size: 0.78rem;
   color: #9aabbc;
@@ -1066,6 +1118,281 @@
   color: #9aabbc;
   padding: 12px 0;
   margin: 0;
+}
+
+/* ── WeeklyClassDaysCellModal.jsx — one place to set a program+year's
+   weekly days target and manage every one of its sections' own blocked
+   days, since the two constrain each other. ── */
+.wcdModalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(17,24,39,0.45);
+  backdrop-filter: blur(1.5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 500;
+  padding: 20px;
+  animation: wcdFadeIn 0.15s ease;
+}
+@keyframes wcdFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.wcdModal {
+  width: 640px;
+  max-width: 100%;
+  max-height: 88vh;
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 28px 72px rgba(17,24,39,0.30), 0 6px 20px rgba(17,24,39,0.14);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: wcdPopIn 0.18s cubic-bezier(0.16,1,0.3,1);
+}
+@keyframes wcdPopIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+
+.wcdModalHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 26px;
+  border-bottom: 1px solid #eef1f6;
+  flex-shrink: 0;
+}
+.wcdModalHeaderLeft {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+.wcdModalHeaderIcon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #eff6ff;
+  border: 1px solid #d0e4f7;
+  color: #4a87d0;
+  display: grid;
+  place-items: center;
+}
+.wcdModalHeaderText { min-width: 0; }
+.wcdModalKicker {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9aabbc;
+  margin: 0 0 3px;
+}
+/* Short and fixed (program code + year level) so the header never wraps —
+   see WeeklyClassDaysCellModal.jsx's own comment for why the full program
+   name moved to .wcdModalSub below instead of living here. */
+.wcdModalTitle {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #1e2f45;
+  margin: 0;
+  white-space: nowrap;
+}
+.wcdModalTitleYear {
+  font-weight: 600;
+  color: #6b7a8d;
+  margin-left: 8px;
+}
+.wcdModalSub {
+  font-size: 0.82rem;
+  color: #6b7a8d;
+  margin: 4px 0 0;
+  line-height: 1.4;
+}
+.wcdModalCloseBtn {
+  width: 34px; height: 34px; flex-shrink: 0;
+  border: 1px solid #e4eaf2; border-radius: 10px;
+  background: #f7f9fc; color: #6b7a8d;
+  cursor: pointer;
+  display: grid; place-items: center;
+  transition: background 80ms ease;
+}
+.wcdModalCloseBtn:hover { background: #eef2f7; }
+
+/* Combined status for everything in this modal (the weekly days value's
+   own debounced save AND every section row's own debounced save below) —
+   see WeeklyClassDaysCellModal.jsx's isSavingAnything. Full-width so it
+   reads as a clear state change, not another small text label easy to
+   miss among the rows. */
+.wcdModalStatusBar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  transition: background 150ms ease, color 150ms ease;
+}
+.wcdModalStatusSaving {
+  background: #eff6ff;
+  color: #2f5fa8;
+}
+.wcdModalStatusSaved {
+  background: #f0fdf4;
+  color: #16a34a;
+}
+.wcdModalStatusSpinner {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid rgba(47,95,168,0.3);
+  border-top-color: #2f5fa8;
+  animation: wcdSpin 0.7s linear infinite;
+}
+@keyframes wcdSpin { to { transform: rotate(360deg); } }
+
+.wcdModalBody {
+  padding: 26px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.wcdModalStepperSection {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+  background: #f7f9fc;
+  border: 1px solid #eef1f6;
+  border-radius: 16px;
+  text-align: center;
+}
+.wcdModalStepperLabel {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9aabbc;
+}
+.wcdStepperLg {
+  padding: 6px;
+  gap: 8px;
+}
+.wcdStepperLg .wcdStepBtn { width: 46px; height: 46px; font-size: 22px; border-radius: 12px; }
+.wcdStepperLg .wcdInput { width: 64px; height: 46px; font-size: 1.7rem; }
+.wcdModalStepperHint {
+  font-size: 0.84rem;
+  color: #6b7a8d;
+  margin: 0;
+  max-width: 420px;
+  line-height: 1.5;
+}
+
+.wcdModalSectionsTitle {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #1e2f45;
+  margin: 0 0 14px;
+}
+/* Same amber warning language as .wcdCellWarn/.wcdCellWarnDot on the table
+   itself — a plain heads-up, not tied to any specific section or value, so
+   it always shows regardless of how many days are currently blocked. */
+.wcdModalReminder {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 13px;
+  margin-bottom: 16px;
+  background: #fffaf0;
+  border: 1px solid #f3cd93;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  color: #92400e;
+  line-height: 1.5;
+}
+.wcdModalReminder svg { flex-shrink: 0; margin-top: 2px; }
+.wcdModalEmpty {
+  font-size: 0.86rem;
+  color: #9aabbc;
+  background: #f7f9fc;
+  border: 1px dashed #dce3ec;
+  border-radius: 12px;
+  padding: 22px;
+  text-align: center;
+  margin: 0;
+}
+
+.wcdSectionList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wcdSectionRow {
+  border: 1px solid #eef1f6;
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+.wcdSectionRowHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.wcdSectionCode {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #1e2f45;
+  font-family: var(--font-mono, monospace);
+}
+.wcdSectionCount {
+  margin-left: auto;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #6b7a8d;
+  background: #f0f3f7;
+  border-radius: 999px;
+  padding: 4px 11px;
+}
+.wcdSectionSaving {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #4a87d0;
+}
+.wcdSectionDays {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.wcdDayPill {
+  padding: 10px 0;
+  width: 64px;
+  border: 1.5px solid #e4eaf2;
+  border-radius: 10px;
+  background: #fff;
+  color: #4b5568;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 80ms ease, border-color 80ms ease, color 80ms ease, opacity 80ms ease, transform 80ms ease;
+}
+.wcdDayPill:hover:not(:disabled) { background: #f7f9fc; border-color: #c7d2e0; transform: translateY(-1px); }
+.wcdDayPill:disabled { opacity: 0.4; cursor: not-allowed; }
+.wcdDayPillActive {
+  background: #1c3356;
+  border-color: #1c3356;
+  color: #fff;
+}
+.wcdDayPillActive:hover:not(:disabled) { background: #16294a; border-color: #16294a; }
+.wcdSectionError {
+  font-size: 0.78rem;
+  color: #dc2626;
+  margin: 8px 0 0;
 }
 
 /* ── Responsive ── */

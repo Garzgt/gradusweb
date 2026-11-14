@@ -7,13 +7,14 @@ import {
   deleteSection,
   toggleSectionActive,
 } from "../services/sectionService";
+import { getWeeklyClassDayCapForProgramYear } from "../../scheduling/setup/services/weeklyClassDaysService";
 
 const VALID_YEAR_LEVELS = new Set([1, 2, 3, 4]);
 const VALID_SEMESTERS = new Set([1, 2]);
 
 const VALID_DAYS = new Set([1, 2, 3, 4, 5, 6]);
 
-function validateSectionPayload(payload) {
+async function validateSectionPayload(payload) {
   const yearLevel = Number(payload?.year_level);
   const semester = Number(payload?.semester);
 
@@ -30,8 +31,31 @@ function validateSectionPayload(payload) {
     if (!Array.isArray(blockedDays) || blockedDays.some((d) => !VALID_DAYS.has(Number(d)))) {
       throw new Error("Blocked days must be integers between 1 (Monday) and 6 (Saturday).");
     }
-    if (new Set(blockedDays.map(Number)).size >= 6) {
+    const blockedCount = new Set(blockedDays.map(Number)).size;
+    if (blockedCount >= 6) {
       throw new Error("At least one class day must remain unblocked.");
+    }
+
+    // Hard cross-check against this program+year's Weekly Class Days target
+    // (Setup > Generation Configuration). Blocking more than 6 - target days
+    // makes that target mathematically unreachable for this section — the
+    // generator doesn't error on that today, it just silently falls back to
+    // min(target, 6 - blockedDays) (see restrictions.js/engine.js's own
+    // getSectionMaxClassDaysPerWeek / getEffectiveSectionDayCap), which
+    // surfaces later as an unexplained unscheduled subject. This check is
+    // the actual fix: refuse the save instead of letting a config that can
+    // never hit its own target get created. A missing rule (no row for this
+    // program+year) means no restriction, same as the rest of the app.
+    const weeklyDaysCap = await getWeeklyClassDayCapForProgramYear(
+      payload.term_id, payload.program_id, yearLevel
+    );
+    if (weeklyDaysCap != null) {
+      const maxBlockable = 6 - weeklyDaysCap;
+      if (blockedCount > maxBlockable) {
+        throw new Error(
+          `This program and year is set for ${weeklyDaysCap} weekly class day${weeklyDaysCap === 1 ? "" : "s"} — you can block at most ${maxBlockable} day${maxBlockable === 1 ? "" : "s"}.`
+        );
+      }
     }
   }
 }
@@ -45,7 +69,7 @@ function friendlySectionErrorMessage(err, payload) {
 
 export async function createSectionAction(payload) {
   try {
-    validateSectionPayload(payload);
+    await validateSectionPayload(payload);
     const created = await createSection(payload);
     revalidatePath("/super-admin/sections");
     return { success: true, section: created };
@@ -57,7 +81,7 @@ export async function createSectionAction(payload) {
 
 export async function updateSectionAction(id, payload) {
   try {
-    validateSectionPayload(payload);
+    await validateSectionPayload(payload);
     await updateSection(id, payload);
     revalidatePath("/super-admin/sections");
     return { success: true };
