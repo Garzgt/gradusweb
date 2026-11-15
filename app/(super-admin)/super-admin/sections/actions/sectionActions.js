@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getSession } from "../../../../../lib/auth/sessionGuard";
+import { writeAuditLog } from "../../../../../lib/auditLog";
 import {
   createSection,
   updateSection,
@@ -71,6 +73,11 @@ export async function createSectionAction(payload) {
   try {
     await validateSectionPayload(payload);
     const created = await createSection(payload);
+    const session = await getSession();
+    await writeAuditLog("section_created", {
+      userId: session?.user?.id ?? null,
+      metadata: { section_id: created.id, section_code: created.section_code },
+    });
     revalidatePath("/super-admin/sections");
     return { success: true, section: created };
   } catch (err) {
@@ -82,7 +89,12 @@ export async function createSectionAction(payload) {
 export async function updateSectionAction(id, payload) {
   try {
     await validateSectionPayload(payload);
-    await updateSection(id, payload);
+    const updated = await updateSection(id, payload);
+    const session = await getSession();
+    await writeAuditLog("section_updated", {
+      userId: session?.user?.id ?? null,
+      metadata: { section_id: id, section_code: updated.section_code },
+    });
     revalidatePath("/super-admin/sections");
     return { success: true };
   } catch (err) {
@@ -93,7 +105,12 @@ export async function updateSectionAction(id, payload) {
 
 export async function deleteSectionAction(id) {
   try {
-    await deleteSection(id);
+    const section = await deleteSection(id);
+    const session = await getSession();
+    await writeAuditLog("section_deleted", {
+      userId: session?.user?.id ?? null,
+      metadata: { section_id: id, section_code: section?.section_code },
+    });
     revalidatePath("/super-admin/sections");
     return { success: true };
   } catch (err) {
@@ -104,7 +121,12 @@ export async function deleteSectionAction(id) {
 
 export async function toggleSectionActiveAction(id, isActive) {
   try {
-    await toggleSectionActive(id, isActive);
+    const section = await toggleSectionActive(id, isActive);
+    const session = await getSession();
+    await writeAuditLog(isActive ? "section_activated" : "section_deactivated", {
+      userId: session?.user?.id ?? null,
+      metadata: { section_id: id, section_code: section?.section_code },
+    });
     revalidatePath("/super-admin/sections");
     return { success: true };
   } catch (err) {

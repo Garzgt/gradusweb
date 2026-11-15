@@ -47,14 +47,28 @@ export async function updateTeacher(id, payload) {
 }
 
 export async function deleteTeacher(id) {
+  // Fetched up front since there is nothing left to read back once the
+  // teacher row itself is deleted below.
+  const { data: teacher, error: fetchErr } = await supabaseAdmin
+    .from("teachers")
+    .select("first_name, last_name, employee_no")
+    .eq("id", id)
+    .maybeSingle();
+  if (fetchErr) throw fetchErr;
+
   const { error } = await supabaseAdmin.from("teachers").delete().eq("id", id);
   if (error) throw error;
+
+  return teacher;
 }
 
 export async function toggleTeacherActive(id, isActive) {
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("teachers")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .select("first_name, last_name, employee_no")
+    .single();
   if (error) throw error;
+  return data;
 }

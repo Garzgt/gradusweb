@@ -111,12 +111,23 @@ export async function updateProgram(id, payload) {
 export async function deleteProgram(id) {
   const programId = assertUuid(id);
 
+  // Fetched up front since there is nothing left to read back once the
+  // program row itself is deleted below.
+  const { data: program, error: fetchErr } = await supabaseAdmin
+    .from("programs")
+    .select("code, name")
+    .eq("id", programId)
+    .maybeSingle();
+  if (fetchErr) throw fetchErr;
+
   const { error } = await supabaseAdmin
     .from("programs")
     .delete()
     .eq("id", programId);
 
   if (error) throw error;
+
+  return program;
 }
 
 

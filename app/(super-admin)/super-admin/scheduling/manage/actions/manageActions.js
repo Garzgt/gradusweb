@@ -1,5 +1,7 @@
 "use server";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+import { getSession } from "../../../../../../lib/auth/sessionGuard";
+import { writeAuditLog } from "../../../../../../lib/auditLog";
 import {
   isTeacherAvailableOnDay,
   getTeacherAvailabilityWindow,
@@ -9,6 +11,11 @@ import { checkTeacherEligibility } from "../../../../../../lib/scheduling/loadBa
 import { findFreeSlots } from "../../../../../../lib/scheduling/timeSlotUtils.js";
 import { updateDayEndTime, getTermScheduleDisplayBounds, updateGridHourlyView, getIgnoreTeacherWindow } from "../../../../../../lib/schedulingHours.js";
 import { getRowCount, rowToTime, GRID_ROW_START } from "../../../../../../lib/timeGrid.js";
+
+async function logManageEvent(event, metadata) {
+  const session = await getSession();
+  await writeAuditLog(event, { userId: session?.user?.id ?? null, metadata });
+}
 
 function toMins(t) {
   const [h, m] = t.split(":").map(Number);
@@ -82,6 +89,7 @@ function excludeIdsFromQuery(query, excludeIds) {
 export async function setDayEndTime(newEndTime, termId) {
   const result = await updateDayEndTime(newEndTime);
   if (!result.success) return result;
+  await logManageEvent("manage_day_end_time_updated", { term_id: termId, new_time: newEndTime });
   const displayBounds = termId ? await getTermScheduleDisplayBounds(termId) : null;
   return {
     ...result,
@@ -120,7 +128,11 @@ export async function getDisplayBounds(termId) {
 // same as every other mutation in this file — the client updates its own
 // state after a successful call.
 export async function setGridHourlyView(value) {
-  return updateGridHourlyView(value);
+  const result = await updateGridHourlyView(value);
+  if (result.success) {
+    await logManageEvent(value ? "manage_grid_hourly_view_enabled" : "manage_grid_hourly_view_disabled", {});
+  }
+  return result;
 }
 
 export async function getEntriesForSection(sectionId, termId) {
@@ -205,10 +217,12 @@ export async function updateSubjectColor(subjectId, colorHex) {
     return { success: false, message: "Color must be a valid hex code like #3B82F6." };
   }
 
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("subjects")
     .update({ color_hex: normalized })
-    .eq("id", subjectId);
+    .eq("id", subjectId)
+    .select("subject_code")
+    .single();
 
   if (error) {
     // Belt-and-suspenders — the regex above already rejects a malformed
@@ -220,6 +234,12 @@ export async function updateSubjectColor(subjectId, colorHex) {
     }
     return { success: false, message: error.message };
   }
+
+  await logManageEvent("manage_subject_color_changed", {
+    subject_id: subjectId,
+    subject_code: data?.subject_code,
+    color_hex: normalized,
+  });
 
   return { success: true };
 }
@@ -661,7 +681,24 @@ async function deleteBySectionIds(termId, sectionIds) {
   };
 }
 
-export async function deleteSchedulesByScope({ termId, scope, programId, sectionId }) {
+// Thin wrapper so every branch below (whole_term/program/single_section, each
+// with its own early return) funnels through one logging point instead of
+// repeating a writeAuditLog call at each return site.
+export async function deleteSchedulesByScope(params) {
+  const result = await deleteSchedulesByScopeInner(params);
+  await logManageEvent("manage_schedules_deleted", {
+    term_id: params.termId,
+    scope: params.scope,
+    program_id: params.programId ?? null,
+    section_id: params.sectionId ?? null,
+    deleted_entries: result.deleted_entries,
+    deleted_conflicts: result.deleted_conflicts,
+    affected_sections: result.affected_sections,
+  });
+  return result;
+}
+
+async function deleteSchedulesByScopeInner({ termId, scope, programId, sectionId }) {
   if (!termId) throw new Error("Missing active term.");
 
   if (!["whole_term", "program", "single_section"].includes(scope)) {
@@ -882,7 +919,26 @@ export async function checkNewEntryConflicts({
   });
 }
 
-export async function batchSaveEntryMoves({ termId, moves }) {
+// Thin wrapper, same reasoning as deleteSchedulesByScope above — one audit
+// entry per batch (not per move/not per DB statement inside the loop),
+// summarized by type counts rather than resolved subject/section names, so
+// logging adds no extra reads to this latency-sensitive drag-and-drop path.
+export async function batchSaveEntryMoves(params) {
+  const result = await batchSaveEntryMovesInner(params);
+  const counts = { moved: 0, placed: 0, unscheduled: 0 };
+  for (const move of params.moves ?? []) {
+    const type = move.type ?? "move";
+    if (type === "place") counts.placed += 1;
+    else if (type === "unschedule") counts.unscheduled += (move.entryIds ?? []).length;
+    else counts.moved += 1;
+  }
+  if (counts.moved + counts.placed + counts.unscheduled > 0) {
+    await logManageEvent("manage_schedule_entries_saved", { term_id: params.termId, ...counts });
+  }
+  return result;
+}
+
+async function batchSaveEntryMovesInner({ termId, moves }) {
   // moves = [{ type: "move"|"unschedule"|"place", ... }] — type defaults to
   // "move" (existing entry repositioned) for callers that don't set it.
   // "unschedule": { entryIds } — delete these rows entirely (pool pull).

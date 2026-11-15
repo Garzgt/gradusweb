@@ -114,10 +114,5 @@ export async function DELETE(request) {
     return NextResponse.json({ error: deleteErr.message }, { status: 500 });
   }
 
-  await supabaseAdmin.from("admin_audit_logs").insert({
-    event: "student_account_deleted",
-    metadata: { student_id, user_id: userId },
-  });
-
   return NextResponse.json({ ok: true });
 }

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { ROLES } from "../../../../../config/roles";
 import { getSession } from "../../../../../lib/auth/sessionGuard";
+import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
+import { writeAuditLog } from "../../../../../lib/auditLog";
 import {
   createVersion,
   formatVersionError,
@@ -13,23 +15,31 @@ function getErrorStatus(error) {
   return 500;
 }
 
-async function ensureSuperAdmin() {
+// Returns the session on success instead of discarding it — POST below
+// needs the actor's id for the audit log, not just a yes/no gate.
+async function requireSuperAdminSession() {
   const session = await getSession();
 
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized." }, { status: 401 });
+    return { error: NextResponse.json({ message: "Unauthorized." }, { status: 401 }) };
   }
 
   if (session.role !== ROLES.SUPER_ADMIN) {
-    return NextResponse.json({ message: "Forbidden." }, { status: 403 });
+    return { error: NextResponse.json({ message: "Forbidden." }, { status: 403 }) };
   }
 
-  return null;
+  return { session };
+}
+
+async function getProgramCode(programId) {
+  if (!programId) return null;
+  const { data } = await supabaseAdmin.from("programs").select("code").eq("id", programId).maybeSingle();
+  return data?.code ?? null;
 }
 
 export async function GET() {
-  const denied = await ensureSuperAdmin();
-  if (denied) return denied;
+  const { error: authErr } = await requireSuperAdminSession();
+  if (authErr) return authErr;
 
   try {
     const data = await getCurriculumVersionsPageData();
@@ -46,8 +56,8 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const denied = await ensureSuperAdmin();
-  if (denied) return denied;
+  const { session, error: authErr } = await requireSuperAdminSession();
+  if (authErr) return authErr;
 
   let body;
 
@@ -59,6 +69,11 @@ export async function POST(request) {
 
   try {
     const version = await createVersion(body);
+    const programCode = await getProgramCode(version.program_id);
+    await writeAuditLog("curriculum_version_created", {
+      userId: session.user.id,
+      metadata: { version_id: version.id, name: version.name, program_code: programCode },
+    });
     return NextResponse.json({ version }, { status: 201 });
   } catch (error) {
     console.error("[api/curriculum/versions][POST]", error);

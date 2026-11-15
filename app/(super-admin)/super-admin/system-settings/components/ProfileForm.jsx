@@ -2,14 +2,33 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { updatePasswordAction, updateEmailAction } from "../actions/profileActions";
+import { updatePasswordAction, updateEmailAction, updateNameAction } from "../actions/profileActions";
 import styles from "../page.module.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function ProfileForm({ user, isOwner, onSave }) {
+export default function ProfileForm({ user, isOwner, fullName, onSave }) {
   const email = user?.email ?? "—";
   const router = useRouter();
+
+  // ── Change Name ──────────────────────────────────────────────────────────
+  const [currentName, setCurrentName] = useState(fullName ?? "");
+  const [nameInput, setNameInput] = useState(fullName ?? "");
+  const [nameLoading, setNameLoading] = useState(false);
+  const trimmedNameInput = nameInput.trim();
+  const nameValid = trimmedNameInput.length > 0 && trimmedNameInput !== currentName;
+
+  async function handleSaveName(e) {
+    e.preventDefault();
+    setNameLoading(true);
+    const res = await updateNameAction(nameInput);
+    setNameLoading(false);
+    onSave?.(res.message, res.success ? "success" : "error");
+    if (res.success) {
+      setCurrentName(res.name);
+      setNameInput(res.name);
+    }
+  }
 
   const [curPass, setCurPass] = useState("");
   const [newPass, setNewPass] = useState("");
@@ -87,12 +106,15 @@ export default function ProfileForm({ user, isOwner, onSave }) {
               <img src="/images/gradus-logo-new.png" alt="Gradus" className={styles.profileAvatarImg} />
             </div>
             <div>
+              {/* Falls back to the role label only when no name has been set
+                  yet — once Change Name below is used, this always shows
+                  the real profiles.full_name instead. */}
+              <p className={styles.profileName}>{currentName || (isOwner ? "Super Admin" : "Admin")}</p>
+              <p className={styles.profileEmail}>{email}</p>
               {/* Owner reads "Super Admin"; every added account reads
                   "Admin" — same distinction as SuperAdminHeader.jsx's own
                   brand label, both driven by the one real profiles.is_owner
                   flag rather than a second role tier that doesn't exist. */}
-              <p className={styles.profileName}>{isOwner ? "Super Admin" : "Admin"}</p>
-              <p className={styles.profileEmail}>{email}</p>
               <span className={styles.profileRoleBadge}>{isOwner ? "Super Admin" : "Admin"}</span>
             </div>
           </div>
@@ -105,6 +127,44 @@ export default function ProfileForm({ user, isOwner, onSave }) {
             />
             <p className={styles.profileHint}>Use the Change Email section below to update this.</p>
           </div>
+        </div>
+      </section>
+
+      {/* ── Change Name ── */}
+      <section className={styles.section}>
+        <div className={styles.sectionHead}>
+          <span className={`${styles.sectionIconWrap} ${styles.sectionIconBlue}`}>
+            <UserCircleIcon />
+          </span>
+          <div>
+            <p className={styles.sectionTitle}>Change Name</p>
+            <p className={styles.sectionSubtitle}>Update the name shown for your account.</p>
+          </div>
+        </div>
+        <div className={styles.sectionDivider} />
+        <div className={styles.sectionBody}>
+          <form className={styles.profileForm} onSubmit={handleSaveName}>
+            <div className={styles.profileField}>
+              <label className={styles.profileLabel}>Display Name</label>
+              <input
+                className={styles.profileInput}
+                type="text"
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                placeholder="Your name"
+                autoComplete="name"
+              />
+            </div>
+            <div className={styles.profileActions}>
+              <button
+                className={styles.btnSave}
+                type="submit"
+                disabled={nameLoading || !nameValid}
+              >
+                {nameLoading ? "Saving…" : "Save Name"}
+              </button>
+            </div>
+          </form>
         </div>
       </section>
 

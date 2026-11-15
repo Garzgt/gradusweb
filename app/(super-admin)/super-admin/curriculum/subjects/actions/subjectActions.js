@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { ROLES } from "../../../../../../config/roles";
 import { getSession } from "../../../../../../lib/auth/sessionGuard";
+import { writeAuditLog } from "../../../../../../lib/auditLog";
 import {
   checkSubjectCodeAvailability,
   createSubject,
@@ -22,7 +23,7 @@ async function assertSuperAdmin() {
     };
   }
 
-  return { success: true };
+  return { success: true, session };
 }
 
 function revalidateSubjectsRoute() {
@@ -59,7 +60,11 @@ export async function createSubjectAction(payload) {
   if (!guard.success) return guard;
 
   try {
-    await createSubject(payload);
+    const subject = await createSubject(payload);
+    await writeAuditLog("subject_created", {
+      userId: guard.session.user.id,
+      metadata: { subject_id: subject.id, subject_code: subject.subject_code, title: subject.title },
+    });
     revalidateSubjectsRoute();
     return { success: true };
   } catch (error) {
@@ -76,7 +81,11 @@ export async function updateSubjectAction(id, payload) {
   if (!guard.success) return guard;
 
   try {
-    await updateSubject(id, payload);
+    const subject = await updateSubject(id, payload);
+    await writeAuditLog("subject_updated", {
+      userId: guard.session.user.id,
+      metadata: { subject_id: id, subject_code: subject.subject_code, title: subject.title },
+    });
     revalidateSubjectsRoute();
     return { success: true };
   } catch (error) {
@@ -93,7 +102,11 @@ export async function setSubjectActiveStatusAction(id, isActive) {
   if (!guard.success) return guard;
 
   try {
-    await setSubjectActiveStatus(id, isActive);
+    const subject = await setSubjectActiveStatus(id, isActive);
+    await writeAuditLog(subject.is_active ? "subject_activated" : "subject_deactivated", {
+      userId: guard.session.user.id,
+      metadata: { subject_id: id, subject_code: subject.subject_code, title: subject.title },
+    });
     revalidateSubjectsRoute();
     return { success: true };
   } catch (error) {
@@ -110,7 +123,11 @@ export async function deleteSubjectAction(id) {
   if (!guard.success) return guard;
 
   try {
-    await deleteSubject(id);
+    const subject = await deleteSubject(id);
+    await writeAuditLog("subject_deleted", {
+      userId: guard.session.user.id,
+      metadata: { subject_id: id, subject_code: subject?.subject_code, title: subject?.title },
+    });
     revalidateSubjectsRoute();
     return { success: true };
   } catch (error) {

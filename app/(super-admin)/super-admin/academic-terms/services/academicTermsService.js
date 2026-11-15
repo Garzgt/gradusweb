@@ -43,27 +43,36 @@ export async function activateTerm(id) {
     .from("academic_terms")
     .update({ is_active: false })
     .neq("id", id);
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("academic_terms")
     .update({ is_active: true, is_locked: false })
-    .eq("id", id);
+    .eq("id", id)
+    .select("school_year, semester, is_summer")
+    .single();
   if (error) throw error;
+  return data;
 }
 
 export async function lockTerm(id) {
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("academic_terms")
     .update({ is_locked: true })
-    .eq("id", id);
+    .eq("id", id)
+    .select("school_year, semester, is_summer")
+    .single();
   if (error) throw error;
+  return data;
 }
 
 export async function unlockTerm(id) {
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("academic_terms")
     .update({ is_locked: false })
-    .eq("id", id);
+    .eq("id", id)
+    .select("school_year, semester, is_summer")
+    .single();
   if (error) throw error;
+  return data;
 }
 
 export async function carryOverTermData(sourceTermId, targetTermId, { availability, assignments }) {
@@ -144,6 +153,15 @@ async function deleteRowsByColumnIn(table, column, values) {
 }
 
 export async function deleteTermCascade(id) {
+  // Fetched up front since there is nothing left to read back once the
+  // term row itself is deleted at the end of this function.
+  const { data: term, error: termErr } = await supabaseAdmin
+    .from("academic_terms")
+    .select("school_year, semester, is_summer")
+    .eq("id", id)
+    .maybeSingle();
+  if (termErr) throw termErr;
+
   // Row ids needed to scope deletes on tables not directly keyed by term_id
   const { data: offerings, error: offeringsErr } = await supabaseAdmin
     .from("class_offerings")
@@ -203,4 +221,6 @@ export async function deleteTermCascade(id) {
   // Finally, the term itself
   const { error } = await supabaseAdmin.from("academic_terms").delete().eq("id", id);
   if (error) throw error;
+
+  return term;
 }

@@ -72,6 +72,15 @@ export async function updateSection(id, payload) {
 }
 
 export async function deleteSection(id) {
+  // Fetched up front since there is nothing left to read back once the
+  // section row itself is deleted below.
+  const { data: section, error: fetchErr } = await supabaseAdmin
+    .from("sections")
+    .select("section_code")
+    .eq("id", id)
+    .maybeSingle();
+  if (fetchErr) throw fetchErr;
+
   // Summer sections' manually-assigned roster has no CASCADE on its
   // section_id FK (this schema never uses CASCADE/SET NULL), so it must be
   // cleared before the section itself — harmless no-op for a regular
@@ -84,12 +93,17 @@ export async function deleteSection(id) {
 
   const { error } = await supabaseAdmin.from("sections").delete().eq("id", id);
   if (error) throw error;
+
+  return section;
 }
 
 export async function toggleSectionActive(id, isActive) {
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("sections")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .select("section_code")
+    .single();
   if (error) throw error;
+  return data;
 }

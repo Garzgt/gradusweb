@@ -170,34 +170,12 @@ export async function POST(request) {
   const resetBaseUrl = resolveResetBaseUrl(request);
   const resetLink = `${resetBaseUrl}/reset-password?token=${rawToken}`;
 
-  let emailDispatchState = "sent";
   try {
     await sendBrevoEmail(normalizedEmail, resetLink);
-  } catch (error) {
-    emailDispatchState = "failed";
-
-    await supabase.from("admin_audit_logs").insert({
-      event: "forgot_password_email_failed",
-      user_id: userId,
-      metadata: {
-        email: normalizedEmail,
-        ip,
-        reason: error instanceof Error ? error.message : "unknown",
-      },
-    });
+  } catch {
+    // Email delivery failure is swallowed here — the reset token already
+    // exists either way, so the response doesn't change on a send failure.
   }
-
-  await supabase
-    .from("admin_audit_logs")
-    .insert({
-      event: "forgot_password_request",
-      user_id: userId,
-      metadata: {
-        email: normalizedEmail,
-        ip,
-        email_dispatch: emailDispatchState,
-      },
-    });
 
   return NextResponse.json({ ok: true });
 }

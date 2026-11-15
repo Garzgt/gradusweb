@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ROLES } from "../../../../../../config/roles";
 import { getSession } from "../../../../../../lib/auth/sessionGuard";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+import { writeAuditLog } from "../../../../../../lib/auditLog";
 import {
   createProgram,
   deleteProgram,
@@ -24,7 +25,7 @@ async function assertSuperAdmin() {
     };
   }
 
-  return { success: true };
+  return { success: true, session };
 }
 
 export async function uploadProgramLogoAction(formData) {
@@ -73,6 +74,10 @@ export async function createProgramAction(payload) {
 
   try {
     const program = await createProgram(payload);
+    await writeAuditLog("program_created", {
+      userId: guard.session.user.id,
+      metadata: { program_id: program.id, code: program.code, name: program.name },
+    });
     revalidatePath("/super-admin/curriculum/programs");
     return { success: true, program };
   } catch (error) {
@@ -90,6 +95,10 @@ export async function updateProgramAction(id, payload) {
 
   try {
     const program = await updateProgram(id, payload);
+    await writeAuditLog("program_updated", {
+      userId: guard.session.user.id,
+      metadata: { program_id: id, code: program.code, name: program.name, changes: payload },
+    });
     revalidatePath("/super-admin/curriculum/programs");
     return { success: true, program };
   } catch (error) {
@@ -106,7 +115,11 @@ export async function deleteProgramAction(id) {
   if (!guard.success) return guard;
 
   try {
-    await deleteProgram(id);
+    const program = await deleteProgram(id);
+    await writeAuditLog("program_deleted", {
+      userId: guard.session.user.id,
+      metadata: { program_id: id, code: program?.code, name: program?.name },
+    });
     revalidatePath("/super-admin/curriculum/programs");
     return { success: true };
   } catch (error) {

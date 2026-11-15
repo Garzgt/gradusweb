@@ -3,6 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { getSession } from "../../../../../lib/auth/sessionGuard";
+import { writeAuditLog } from "../../../../../lib/auditLog";
 import {
   createTerm,
   updateTerm,
@@ -26,7 +27,12 @@ function friendlyTermErrorMessage(err, payload) {
 
 export async function createTermAction(payload) {
   try {
-    await createTerm(payload);
+    const session = await getSession();
+    const term = await createTerm(payload);
+    await writeAuditLog("academic_term_created", {
+      userId: session?.user?.id ?? null,
+      metadata: { term_id: term.id, school_year: term.school_year, semester: term.semester, is_summer: term.is_summer },
+    });
     revalidatePath("/super-admin/academic-terms");
     return { success: true };
   } catch (err) {
@@ -38,7 +44,12 @@ export async function createTermAction(payload) {
 export async function updateTermAction({ id, ...payload }) {
   try {
     if (!id) throw new Error("Term id is required.");
-    await updateTerm(id, payload);
+    const session = await getSession();
+    const term = await updateTerm(id, payload);
+    await writeAuditLog("academic_term_updated", {
+      userId: session?.user?.id ?? null,
+      metadata: { term_id: id, school_year: term.school_year, semester: term.semester, is_summer: term.is_summer, changes: payload },
+    });
     revalidatePath("/super-admin/academic-terms");
     return { success: true };
   } catch (err) {
@@ -49,7 +60,12 @@ export async function updateTermAction({ id, ...payload }) {
 
 export async function activateTermAction(id) {
   try {
-    await activateTerm(id);
+    const session = await getSession();
+    const term = await activateTerm(id);
+    await writeAuditLog("academic_term_activated", {
+      userId: session?.user?.id ?? null,
+      metadata: { term_id: id, school_year: term?.school_year, semester: term?.semester, is_summer: term?.is_summer },
+    });
     revalidatePath("/super-admin/academic-terms");
     return { success: true };
   } catch (err) {
@@ -60,7 +76,12 @@ export async function activateTermAction(id) {
 
 export async function lockTermAction(id) {
   try {
-    await lockTerm(id);
+    const session = await getSession();
+    const term = await lockTerm(id);
+    await writeAuditLog("academic_term_locked", {
+      userId: session?.user?.id ?? null,
+      metadata: { term_id: id, school_year: term?.school_year, semester: term?.semester, is_summer: term?.is_summer },
+    });
     revalidatePath("/super-admin/academic-terms");
     return { success: true };
   } catch (err) {
@@ -71,7 +92,12 @@ export async function lockTermAction(id) {
 
 export async function unlockTermAction(id) {
   try {
-    await unlockTerm(id);
+    const session = await getSession();
+    const term = await unlockTerm(id);
+    await writeAuditLog("academic_term_unlocked", {
+      userId: session?.user?.id ?? null,
+      metadata: { term_id: id, school_year: term?.school_year, semester: term?.semester, is_summer: term?.is_summer },
+    });
     revalidatePath("/super-admin/academic-terms");
     return { success: true };
   } catch (err) {
@@ -84,7 +110,17 @@ export async function carryOverTermAction({ sourceTermId, targetTermId, availabi
   try {
     if (!sourceTermId || !targetTermId) throw new Error("Source and target terms are required.");
     if (!availability && !assignments) throw new Error("Select at least one data type to carry over.");
+    const session = await getSession();
     const results = await carryOverTermData(sourceTermId, targetTermId, { availability, assignments });
+    await writeAuditLog("academic_term_carried_over", {
+      userId: session?.user?.id ?? null,
+      metadata: {
+        source_term_id: sourceTermId,
+        target_term_id: targetTermId,
+        availability_copied: results.availability,
+        assignments_copied: results.assignments,
+      },
+    });
     revalidatePath("/super-admin/academic-terms");
     return { success: true, results };
   } catch (err) {
@@ -112,7 +148,11 @@ export async function deleteTermAction({ id, password }) {
 
     if (authError) return { success: false, message: "Incorrect password." };
 
-    await deleteTermCascade(id);
+    const term = await deleteTermCascade(id);
+    await writeAuditLog("academic_term_deleted", {
+      userId: session.user.id,
+      metadata: { term_id: id, school_year: term?.school_year, semester: term?.semester, is_summer: term?.is_summer },
+    });
     revalidatePath("/super-admin/academic-terms");
     return { success: true };
   } catch (err) {

@@ -1,5 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { getSession } from "../../../../../../lib/auth/sessionGuard";
+import { writeAuditLog } from "../../../../../../lib/auditLog";
 import { updateGenerationDayStartTime, updateGenerationDayEndTime } from "../../../../../../lib/schedulingHours";
 
 // Absolute-value setters, not delta-based — the UI picks an exact value
@@ -12,7 +14,14 @@ import { updateGenerationDayStartTime, updateGenerationDayEndTime } from "../../
 
 export async function setGenerationStartTime(newStartTime) {
   const result = await updateGenerationDayStartTime(newStartTime);
-  if (result.success) revalidatePath("/super-admin/scheduling/setup");
+  if (result.success) {
+    const session = await getSession();
+    await writeAuditLog("scheduling_generation_start_time_updated", {
+      userId: session?.user?.id ?? null,
+      metadata: { new_time: newStartTime },
+    });
+    revalidatePath("/super-admin/scheduling/setup");
+  }
   return result;
 }
 
@@ -23,6 +32,13 @@ export async function setGenerationStartTime(newStartTime) {
 // so the Setup page can keep its own state in sync.
 export async function setGenerationEndTime(newEndTime) {
   const result = await updateGenerationDayEndTime(newEndTime);
-  if (result.success) revalidatePath("/super-admin/scheduling/setup");
+  if (result.success) {
+    const session = await getSession();
+    await writeAuditLog("scheduling_generation_end_time_updated", {
+      userId: session?.user?.id ?? null,
+      metadata: { new_time: newEndTime },
+    });
+    revalidatePath("/super-admin/scheduling/setup");
+  }
   return result;
 }

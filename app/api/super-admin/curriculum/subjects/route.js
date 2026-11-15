@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ROLES } from "../../../../../config/roles";
 import { getSession } from "../../../../../lib/auth/sessionGuard";
+import { writeAuditLog } from "../../../../../lib/auditLog";
 import {
   createSubject,
   formatSubjectError,
@@ -18,23 +19,25 @@ function getErrorStatus(error) {
   return 500;
 }
 
-async function ensureSuperAdmin() {
+// Returns the session on success instead of discarding it — POST below
+// needs the actor's id for the audit log, not just a yes/no gate.
+async function requireSuperAdminSession() {
   const session = await getSession();
 
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized." }, { status: 401 });
+    return { error: NextResponse.json({ message: "Unauthorized." }, { status: 401 }) };
   }
 
   if (session.role !== ROLES.SUPER_ADMIN) {
-    return NextResponse.json({ message: "Forbidden." }, { status: 403 });
+    return { error: NextResponse.json({ message: "Forbidden." }, { status: 403 }) };
   }
 
-  return null;
+  return { session };
 }
 
 export async function GET(request) {
-  const denied = await ensureSuperAdmin();
-  if (denied) return denied;
+  const { error: authErr } = await requireSuperAdminSession();
+  if (authErr) return authErr;
 
   try {
     const filters = parseSubjectSearchParams(request.nextUrl.searchParams);
@@ -52,8 +55,8 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const denied = await ensureSuperAdmin();
-  if (denied) return denied;
+  const { session, error: authErr } = await requireSuperAdminSession();
+  if (authErr) return authErr;
 
   let body;
 
@@ -65,6 +68,10 @@ export async function POST(request) {
 
   try {
     const subject = await createSubject(body);
+    await writeAuditLog("subject_created", {
+      userId: session.user.id,
+      metadata: { subject_id: subject.id, subject_code: subject.subject_code, title: subject.title },
+    });
     return NextResponse.json({ subject }, { status: 201 });
   } catch (error) {
     console.error("[api/curriculum/subjects][POST]", error);

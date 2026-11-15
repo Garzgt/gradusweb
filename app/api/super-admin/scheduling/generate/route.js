@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
+import { getSession } from "../../../../../lib/auth/sessionGuard";
+import { writeAuditLog } from "../../../../../lib/auditLog";
 import { runScheduleGeneration } from "../../../../../lib/scheduling/engine";
 import { getGenerationDayEndTime, getGenerationDayStartTime, getIgnoreTeacherWindow, getEarlyDayCutoffTime } from "../../../../../lib/schedulingHours";
 
@@ -120,6 +122,17 @@ export async function POST(request) {
       })
       .eq("id", logId);
 
+    const session = await getSession();
+    await writeAuditLog("schedule_generation_completed", {
+      userId: session?.user?.id ?? null,
+      metadata: {
+        log_id: logId,
+        term_id: termId,
+        entries_created: summary?.entries_created,
+        unscheduled_count: summary?.unscheduled_count,
+      },
+    });
+
     return NextResponse.json({ ok: true, summary });
 
   } catch (err) {
@@ -138,6 +151,18 @@ export async function POST(request) {
       } catch {
         // best-effort log update; preserve original error response
       }
+    }
+
+    // The user-initiated cancel path (generateActions.js's cancelGeneration)
+    // already logs schedule_generation_cancelled at the moment of the click
+    // — logging it again here, once the in-flight run notices and unwinds,
+    // would duplicate the same event for one action.
+    if (!isCancelled) {
+      const session = await getSession();
+      await writeAuditLog("schedule_generation_failed", {
+        userId: session?.user?.id ?? null,
+        metadata: { log_id: logId, reason: err.message ?? "Internal error" },
+      });
     }
 
     if (isCancelled) {

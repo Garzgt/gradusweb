@@ -15,7 +15,7 @@ const BASE_NAV = [
   { id: "profile",       label: "Profile",       icon: <UserCircleIcon /> },
 ];
 
-export default function SystemSettingsClient({ stats, user, isOwner, hideAccountManagementNav }) {
+export default function SystemSettingsClient({ stats, user, isOwner, fullName, hideAccountManagementNav }) {
   const router = useRouter();
   const [active, setActive] = useState("overview");
   const [toast, setToast] = useState(null);
@@ -133,7 +133,7 @@ export default function SystemSettingsClient({ stats, user, isOwner, hideAccount
               onSave={showToast}
             />
           )}
-          {active === "profile"       && <ProfileForm user={user} isOwner={isOwner} onSave={showToast} />}
+          {active === "profile"       && <ProfileForm user={user} isOwner={isOwner} fullName={fullName} onSave={showToast} />}
           {active === "users" && isOwner && <UsersPanel currentUserId={user?.id} onSave={showToast} />}
         </div>
       </div>

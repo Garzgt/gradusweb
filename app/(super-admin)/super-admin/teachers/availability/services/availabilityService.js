@@ -126,9 +126,18 @@ export async function createAvailabilitySlot({ teacher_id, term_id, day_of_week,
 }
 
 export async function deleteAvailabilitySlot(id) {
+  // Fetched up front since there is nothing left to read back once the slot
+  // row itself is deleted below — the caller needs these for the audit log.
+  const { data: slot, error: fetchErr } = await supabaseAdmin
+    .from("teacher_availability")
+    .select("teacher_id, day_of_week")
+    .eq("id", id)
+    .maybeSingle();
+  if (fetchErr) return { success: false, message: fetchErr.message };
+
   const { error } = await supabaseAdmin.from("teacher_availability").delete().eq("id", id);
   if (error) return { success: false, message: error.message };
-  return { success: true };
+  return { success: true, teacherId: slot?.teacher_id ?? null, dayOfWeek: slot?.day_of_week ?? null };
 }
 
 export async function clearTeacherTermAvailability(teacherId, termId) {
@@ -252,7 +261,7 @@ export async function createAvailabilityBreak({ availability_id, start_time, end
     (b) => timeToMinutes(b.start_time) === timeToMinutes(start_time) &&
            timeToMinutes(b.end_time) === timeToMinutes(end_time)
   );
-  if (alreadyExists) return { success: true, alreadyExists: true };
+  if (alreadyExists) return { success: true, alreadyExists: true, teacherId: window.teacher_id, dayOfWeek: window.day_of_week };
 
   // A genuinely different but overlapping break (e.g. widening 12:00-1:00
   // to 12:00-2:00) replaces whatever it overlaps, rather than being
@@ -298,7 +307,7 @@ export async function createAvailabilityBreak({ availability_id, start_time, end
     end_time,
   });
   if (error) return { success: false, message: error.message };
-  return { success: true };
+  return { success: true, teacherId: window.teacher_id, dayOfWeek: window.day_of_week };
 }
 
 // Moves one break to a new time within the SAME day — used by the Teacher
@@ -378,11 +387,32 @@ export async function moveAvailabilityBreak(id, { start_time, end_time }) {
     .update({ start_time, end_time })
     .eq("id", id);
   if (error) return { success: false, message: error.message };
-  return { success: true };
+  return { success: true, teacherId: window.teacher_id, dayOfWeek: window.day_of_week };
 }
 
 export async function deleteAvailabilityBreak(id) {
+  // Fetched up front since there is nothing left to read back once the
+  // break row itself is deleted below — the caller needs these for the
+  // audit log.
+  const { data: existingBreak } = await supabaseAdmin
+    .from("teacher_availability_breaks")
+    .select("availability_id")
+    .eq("id", id)
+    .maybeSingle();
+
+  let teacherId = null;
+  let dayOfWeek = null;
+  if (existingBreak?.availability_id) {
+    const { data: window } = await supabaseAdmin
+      .from("teacher_availability")
+      .select("teacher_id, day_of_week")
+      .eq("id", existingBreak.availability_id)
+      .maybeSingle();
+    teacherId = window?.teacher_id ?? null;
+    dayOfWeek = window?.day_of_week ?? null;
+  }
+
   const { error } = await supabaseAdmin.from("teacher_availability_breaks").delete().eq("id", id);
   if (error) return { success: false, message: error.message };
-  return { success: true };
+  return { success: true, teacherId, dayOfWeek };
 }

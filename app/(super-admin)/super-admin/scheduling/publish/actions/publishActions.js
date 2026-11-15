@@ -1,6 +1,8 @@
 "use server";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
 import { notifyAllStudents } from "../../../../../../lib/notifications";
+import { getSession } from "../../../../../../lib/auth/sessionGuard";
+import { writeAuditLog } from "../../../../../../lib/auditLog";
 
 // Publishing makes the schedule visible/final — it does NOT lock the term.
 // Locking is a separate control (Academic Terms page) that closes grading
@@ -57,6 +59,18 @@ export async function publishSchedule(termId, entryCount) {
         });
 
   if (error) throw error;
+
+  const session = await getSession();
+  await writeAuditLog(isRepublish ? "schedule_republished" : "schedule_published", {
+    userId: session?.user?.id ?? null,
+    metadata: {
+      term_id: termId,
+      school_year: term.school_year,
+      semester: term.semester,
+      is_summer: term.is_summer,
+      entry_count: entryCount,
+    },
+  });
 
   const termLabel = `${term.school_year} · ${term.is_summer ? "Summer Term" : `Sem ${term.semester}`}`;
   await notifyAllStudents(

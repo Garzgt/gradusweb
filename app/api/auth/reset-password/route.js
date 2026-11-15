@@ -60,10 +60,6 @@ export async function POST(request) {
     .maybeSingle();
 
   if (!claimedToken) {
-    await supabase.from("admin_audit_logs").insert({
-      event: "reset_token_invalid",
-      metadata: { ip, reason: "not_found_expired_or_already_used" },
-    });
     return NextResponse.json({ error: "Reset link is invalid or has expired." }, { status: 400 });
   }
 
@@ -88,12 +84,6 @@ export async function POST(request) {
     .update({ used_at: consumedAt })
     .eq("user_id", claimedToken.user_id)
     .is("used_at", null);
-
-  await supabase.from("admin_audit_logs").insert({
-    event: "reset_token_consumed",
-    user_id: claimedToken.user_id,
-    metadata: { ip },
-  });
 
   return NextResponse.json({ ok: true });
 }

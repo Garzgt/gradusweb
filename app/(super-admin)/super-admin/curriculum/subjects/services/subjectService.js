@@ -799,11 +799,22 @@ export async function setSubjectActiveStatus(id, isActive) {
 export async function deleteSubject(id) {
   const subjectId = assertUuid(id, "subject id");
 
+  // Fetched up front since there is nothing left to read back once the
+  // subject row itself is deleted below.
+  const { data: subject, error: fetchErr } = await supabaseAdmin
+    .from("subjects")
+    .select("subject_code, title")
+    .eq("id", subjectId)
+    .maybeSingle();
+  if (fetchErr) throw fetchErr;
+
   const { error } = await supabaseAdmin
     .from("subjects")
     .delete()
     .eq("id", subjectId);
 
   if (error) throw error;
+
+  return subject;
 }
 

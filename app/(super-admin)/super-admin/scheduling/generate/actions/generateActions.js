@@ -1,5 +1,7 @@
 "use server";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+import { getSession } from "../../../../../../lib/auth/sessionGuard";
+import { writeAuditLog } from "../../../../../../lib/auditLog";
 
 /* Normalize a log row from DB enum values to UI-friendly values. The
    non-"full" scope/mode values (program, single_section, multiple_sections,
@@ -50,6 +52,12 @@ export async function startGeneration({ notes } = {}) {
 
   if (logError) throw logError;
 
+  const session = await getSession();
+  await writeAuditLog("schedule_generation_started", {
+    userId: session?.user?.id ?? null,
+    metadata: { log_id: log.id, term_id: term.id },
+  });
+
   return { logId: log.id, termId: term.id };
 }
 
@@ -65,7 +73,9 @@ export async function getJobStatus(logId) {
 }
 
 export async function cancelGeneration(logId) {
-  const { error } = await supabaseAdmin
+  // .select() so a no-op (status already past pending/running) is
+  // distinguishable from a real cancellation — only the latter is logged.
+  const { data, error } = await supabaseAdmin
     .from("schedule_generation_logs")
     .update({
       status:      "cancelled",
@@ -73,7 +83,16 @@ export async function cancelGeneration(logId) {
       summary:     { error: "Cancelled by user" },
     })
     .eq("id", logId)
-    .in("status", ["pending", "running"]);
+    .in("status", ["pending", "running"])
+    .select("id");
 
   if (error) throw error;
+
+  if (data?.length) {
+    const session = await getSession();
+    await writeAuditLog("schedule_generation_cancelled", {
+      userId: session?.user?.id ?? null,
+      metadata: { log_id: logId },
+    });
+  }
 }

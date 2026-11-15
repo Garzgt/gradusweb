@@ -2,6 +2,7 @@ import { getSystemStats } from "./services/systemSettingsService";
 import { getSession } from "../../../../lib/auth/sessionGuard";
 import { isUserOwner } from "../../../../lib/auth/ownerGuard";
 import { getHideAccountManagementNav } from "../../../../lib/navigationSettings";
+import { supabaseAdmin } from "../../../../lib/supabaseAdmin";
 import SystemSettingsClient from "./components/SystemSettingsClient";
 import styles from "./page.module.css";
 
@@ -16,6 +17,7 @@ export default async function Page() {
   let user = null;
   let isOwner = false;
   let hideAccountManagementNav = false;
+  let fullName = null;
 
   try {
     const [fetchedStats, session, hideNav] = await Promise.all([
@@ -30,7 +32,18 @@ export default async function Page() {
     // re-enforced server-side on every call the tab makes
     // (app/api/super-admin/user-role-management/admins/route.js); this is
     // just what decides whether the tab is even rendered.
-    if (user) isOwner = await isUserOwner(user.id);
+    if (user) {
+      isOwner = await isUserOwner(user.id);
+      // profiles.full_name, not user.user_metadata — that's the name every
+      // other part of the app (Users list, Audit Logs actor name) actually
+      // reads, so the Profile tab has to show the same source of truth.
+      const { data: profile } = await supabaseAdmin
+        .from("profiles")
+        .select("full_name")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      fullName = profile?.full_name ?? null;
+    }
   } catch (err) {
     console.error("[system-settings/page]", err);
   }
@@ -41,6 +54,7 @@ export default async function Page() {
         stats={stats}
         user={user}
         isOwner={isOwner}
+        fullName={fullName}
         hideAccountManagementNav={hideAccountManagementNav}
       />
     </main>

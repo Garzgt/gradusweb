@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ROLES } from "../../../../../../config/roles";
 import { getSession } from "../../../../../../lib/auth/sessionGuard";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+import { writeAuditLog } from "../../../../../../lib/auditLog";
 import {
   createSignatory,
   updateSignatory,
@@ -20,7 +21,7 @@ async function assertSuperAdmin() {
   if (!session || session.role !== ROLES.SUPER_ADMIN) {
     return { success: false, message: "Only Super Admin can manage signatories." };
   }
-  return { success: true };
+  return { success: true, session };
 }
 
 export async function uploadSignatorySignatureAction(formData) {
@@ -72,6 +73,10 @@ export async function createSignatoryAction(payload) {
 
   try {
     const signatory = await createSignatory(payload);
+    await writeAuditLog("report_signatory_created", {
+      userId: guard.session.user.id,
+      metadata: { signatory_id: signatory.id, name: signatory.name, label: signatory.label },
+    });
     revalidatePath(PATH);
     return { success: true, signatory };
   } catch (error) {
@@ -93,6 +98,10 @@ export async function updateSignatoryAction(id, payload) {
 
   try {
     const signatory = await updateSignatory(id, payload);
+    await writeAuditLog("report_signatory_updated", {
+      userId: guard.session.user.id,
+      metadata: { signatory_id: id, name: signatory.name, label: signatory.label },
+    });
     revalidatePath(PATH);
     return { success: true, signatory };
   } catch (error) {
@@ -106,7 +115,11 @@ export async function deleteSignatoryAction(id) {
   if (!guard.success) return guard;
 
   try {
-    await deleteSignatory(id);
+    const signatory = await deleteSignatory(id);
+    await writeAuditLog("report_signatory_deleted", {
+      userId: guard.session.user.id,
+      metadata: { signatory_id: id, name: signatory?.name, label: signatory?.label },
+    });
     revalidatePath(PATH);
     return { success: true };
   } catch (error) {
@@ -120,7 +133,13 @@ export async function moveSignatoryAction(id, direction) {
   if (!guard.success) return guard;
 
   try {
-    await moveSignatory(id, direction);
+    const result = await moveSignatory(id, direction);
+    if (result?.moved) {
+      await writeAuditLog("report_signatory_reordered", {
+        userId: guard.session.user.id,
+        metadata: { signatory_id: id, name: result.name, direction },
+      });
+    }
     revalidatePath(PATH);
     return { success: true };
   } catch (error) {

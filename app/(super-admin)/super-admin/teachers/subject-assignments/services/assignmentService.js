@@ -153,12 +153,21 @@ export async function updateTeacherLoadLimits(id, { max_teaching_hours, max_load
 }
 
 export async function deleteAssignment(id) {
+  // Fetched up front since there is nothing left to read back once the
+  // assignment row itself is deleted below — the caller needs these for the
+  // audit log.
+  const { data: assignment } = await supabaseAdmin
+    .from("teacher_subject_assignments")
+    .select("teacher_id, subject_id")
+    .eq("id", id)
+    .maybeSingle();
+
   const { error } = await supabaseAdmin
     .from("teacher_subject_assignments")
     .delete()
     .eq("id", id);
   if (error) return { success: false, message: error.message };
-  return { success: true };
+  return { success: true, teacherId: assignment?.teacher_id ?? null, subjectId: assignment?.subject_id ?? null };
 }
 
 // "Other tasks" — non-subject weekly load (committee work, research load,
@@ -198,12 +207,21 @@ export async function createOtherTask({ teacher_id, term_id, task_name, hours_pe
 }
 
 export async function deleteOtherTask(id) {
+  // Fetched up front since there is nothing left to read back once the
+  // task row itself is deleted below — the caller needs these for the
+  // audit log.
+  const { data: task } = await supabaseAdmin
+    .from("teacher_other_tasks")
+    .select("teacher_id, task_name")
+    .eq("id", id)
+    .maybeSingle();
+
   const { error } = await supabaseAdmin
     .from("teacher_other_tasks")
     .delete()
     .eq("id", id);
   if (error) return { success: false, message: error.message };
-  return { success: true };
+  return { success: true, teacherId: task?.teacher_id ?? null, taskName: task?.task_name ?? null };
 }
 
 // Optional per-assignment preferences — both nullable, both default to "no
@@ -230,11 +248,13 @@ export async function updateAssignment(id, { max_sections, preferred_venue_id } 
 
   if (Object.keys(patch).length === 0) return { success: true };
 
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("teacher_subject_assignments")
     .update(patch)
-    .eq("id", id);
+    .eq("id", id)
+    .select("teacher_id, subject_id")
+    .single();
 
   if (error) return { success: false, message: error.message };
-  return { success: true };
+  return { success: true, teacherId: data.teacher_id, subjectId: data.subject_id };
 }

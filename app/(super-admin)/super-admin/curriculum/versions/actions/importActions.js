@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ROLES } from "../../../../../../config/roles";
 import { getSession } from "../../../../../../lib/auth/sessionGuard";
 import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+import { writeAuditLog } from "../../../../../../lib/auditLog";
 import { parseCurriculumPdf } from "../services/pdfParserService";
 import {
   SUBJECT_TYPE_PRESETS,
@@ -16,7 +17,7 @@ async function assertSuperAdmin() {
   if (!session || session.role !== ROLES.SUPER_ADMIN) {
     return { success: false, message: "Only Super Admin can import curriculum subjects." };
   }
-  return { success: true };
+  return { success: true, session };
 }
 
 // Greedy longest-match split for concatenated prereq codes.
@@ -267,6 +268,14 @@ export async function importSubjectsAction(versionId, programId, subjects) {
         }
       }
     }
+  }
+
+  if (inserted > 0) {
+    const { data: program } = await supabaseAdmin.from("programs").select("code").eq("id", programId).maybeSingle();
+    await writeAuditLog("subjects_imported", {
+      userId: guard.session.user.id,
+      metadata: { version_id: versionId, program_code: program?.code, inserted, skipped },
+    });
   }
 
   revalidatePath("/super-admin/curriculum/subjects");

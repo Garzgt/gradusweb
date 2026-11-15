@@ -30,19 +30,6 @@ async function verifyCaptcha(token) {
   return data.success === true;
 }
 
-async function writeAuditLog(event, userId, meta) {
-  try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY,
-      { auth: { persistSession: false, autoRefreshToken: false } }
-    );
-    await supabase.from("admin_audit_logs").insert({ event, user_id: userId ?? null, metadata: meta });
-  } catch {
-    // audit failure must not block auth
-  }
-}
-
 export async function POST(request) {
   const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0].trim();
   const isHttps = forwardedProto === "https" || request.nextUrl.protocol === "https:";
@@ -81,7 +68,6 @@ export async function POST(request) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error || !data?.session) {
-    await writeAuditLog("login_failure", null, { email, ip, reason: "bad_credentials" });
     return NextResponse.json(
       { error: "Invalid credentials or verification failed. Please try again." },
       { status: 401 }
@@ -92,14 +78,11 @@ export async function POST(request) {
   const role = user.app_metadata?.role ?? user.user_metadata?.role;
 
   if (!role || !ADMIN_ROLES.includes(role)) {
-    await writeAuditLog("login_failure", user.id, { email, ip, reason: "unauthorized_role" });
     return NextResponse.json(
       { error: "Invalid credentials or verification failed. Please try again." },
       { status: 401 }
     );
   }
-
-  await writeAuditLog("login_success", user.id, { email, ip, role });
 
   const redirectTo = ROLE_REDIRECTS[role] ?? "/admin";
   const shouldRemember = rememberMe === true || rememberMe === "true";

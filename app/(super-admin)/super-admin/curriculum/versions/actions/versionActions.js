@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { ROLES } from "../../../../../../config/roles";
 import { getSession } from "../../../../../../lib/auth/sessionGuard";
+import { supabaseAdmin } from "../../../../../../lib/supabaseAdmin";
+import { writeAuditLog } from "../../../../../../lib/auditLog";
 import {
   createVersion,
   deleteVersion,
@@ -21,7 +23,15 @@ async function assertSuperAdmin() {
     };
   }
 
-  return { success: true };
+  return { success: true, session };
+}
+
+// Versions only carry program_id, not the program's code — fetched
+// separately so the audit sentence can read "for BSIT" instead of a raw id.
+async function getProgramCode(programId) {
+  if (!programId) return null;
+  const { data } = await supabaseAdmin.from("programs").select("code").eq("id", programId).maybeSingle();
+  return data?.code ?? null;
 }
 
 export async function createVersionAction(payload) {
@@ -29,7 +39,12 @@ export async function createVersionAction(payload) {
   if (!guard.success) return guard;
 
   try {
-    await createVersion(payload);
+    const version = await createVersion(payload);
+    const programCode = await getProgramCode(version.program_id);
+    await writeAuditLog("curriculum_version_created", {
+      userId: guard.session.user.id,
+      metadata: { version_id: version.id, name: version.name, program_code: programCode },
+    });
     revalidatePath("/super-admin/curriculum/versions");
     return { success: true };
   } catch (error) {
@@ -46,7 +61,12 @@ export async function updateVersionAction(id, payload) {
   if (!guard.success) return guard;
 
   try {
-    await updateVersion(id, payload);
+    const version = await updateVersion(id, payload);
+    const programCode = await getProgramCode(version.program_id);
+    await writeAuditLog("curriculum_version_updated", {
+      userId: guard.session.user.id,
+      metadata: { version_id: id, name: version.name, program_code: programCode, changes: payload },
+    });
     revalidatePath("/super-admin/curriculum/versions");
     return { success: true };
   } catch (error) {
@@ -63,7 +83,12 @@ export async function setVersionActiveStatusAction(id, isActive) {
   if (!guard.success) return guard;
 
   try {
-    await setVersionActiveStatus(id, isActive);
+    const version = await setVersionActiveStatus(id, isActive);
+    const programCode = await getProgramCode(version.program_id);
+    await writeAuditLog(version.is_active ? "curriculum_version_activated" : "curriculum_version_deactivated", {
+      userId: guard.session.user.id,
+      metadata: { version_id: id, name: version.name, program_code: programCode },
+    });
     revalidatePath("/super-admin/curriculum/versions");
     return { success: true };
   } catch (error) {
@@ -80,7 +105,12 @@ export async function deleteVersionAction(id) {
   if (!guard.success) return guard;
 
   try {
-    await deleteVersion(id);
+    const version = await deleteVersion(id);
+    const programCode = await getProgramCode(version?.program_id);
+    await writeAuditLog("curriculum_version_deleted", {
+      userId: guard.session.user.id,
+      metadata: { version_id: id, name: version?.name, program_code: programCode },
+    });
     revalidatePath("/super-admin/curriculum/versions");
     return { success: true };
   } catch (error) {

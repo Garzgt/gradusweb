@@ -1,2 +1,107 @@
-﻿/* Placeholder styles */
+/* Adapted from user-role-management/teachers/page.module.css's equivalent
+   classes (not imported — that module is scoped to its own route) — same
+   visual language (filter bar, table card, pagination, toast) minus the
+   modal/form styles this read-only page has no use for, plus a couple of
+   new ones for the date-range filter and the event/details columns. */
 
+/* ── Page layout ── */
+.page { display: flex; flex-direction: column; gap: 10px; }
+
+/* ── Page header ── */
+.pageHeader { background: #ffffff; border: 1px solid #e4eaf2; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.05); padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.pageHeaderLeft { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.pageEyebrow { font-size: 11px; line-height: 1; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #9aabbc; }
+.pageTitle { font-size: 1rem; font-weight: 700; color: #1e2f45; margin: 0; }
+.pageSubtitle { font-size: .845rem; color: #6b7d94; margin: 0; line-height: 1.5; }
+.metaRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.metaPill { display: inline-flex; align-items: center; border-radius: 100px; border: 1px solid #d0e4f7; background: #eff6ff; color: #4a87d0; padding: 4px 10px; font-size: 11px; font-weight: 600; }
+
+/* ── Toast ── */
+.toast { position: fixed; top: 24px; right: 24px; z-index: 9999; min-width: 288px; max-width: 380px; background: #ffffff; border: 1px solid #e4eaf2; border-radius: 10px; padding: 14px 14px 14px 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.10),0 2px 6px rgba(0,0,0,.06); animation: toastIn .25s cubic-bezier(.16,1,.3,1); }
+.toastSuccess { border-left: 4px solid #16a34a; }
+.toastError { border-left: 4px solid #dc2626; }
+.toastIconWrap { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; }
+.toastIconWrapSuccess { background: #f0fdf4; color: #16a34a; }
+.toastIconWrapError { background: #fef2f2; color: #dc2626; }
+.toastMessage { flex: 1; font-size: .875rem; font-weight: 500; color: #1e2f45; line-height: 1.45; }
+.toastClose { display: grid; place-items: center; width: 24px; height: 24px; border: none; background: transparent; color: #9aabbc; border-radius: 6px; cursor: pointer; flex-shrink: 0; transition: background 80ms ease,color 80ms ease; }
+.toastClose:hover { background: #f1f3fa; color: #4b5563; }
+@keyframes toastIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* ── Filter bar ── */
+.filterBar { background: #ffffff; border: 1px solid #e4eaf2; border-radius: 10px; padding: 10px 14px; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+.filterRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.filterSearchWrap { display: flex; align-items: center; gap: 8px; border: 1.5px solid #d7deea; border-radius: 8px; background: #ffffff; padding: 0 10px; height: 38px; flex: 1; min-width: 180px; transition: border-color 80ms ease,box-shadow 80ms ease; color: #9aabbc; }
+.filterSearchWrap:focus-within { border-color: #4a87d0; box-shadow: 0 0 0 3px rgba(74,135,208,.12); color: #4a87d0; }
+.filterSearch { flex: 1; border: none; background: transparent; color: #1e2f45; font-size: .86rem; padding: 0; outline: none; min-width: 0; height: 100%; }
+.filterSearch::placeholder { color: #b0bbc9; }
+.filterSearchClear { display: grid; place-items: center; width: 18px; height: 18px; border: none; background: #dde4ed; color: #6b7d94; border-radius: 50%; cursor: pointer; flex-shrink: 0; transition: background 80ms ease,color 80ms ease; padding: 0; }
+.filterSearchClear:hover { background: #c9d2df; color: #1e2f45; }
+.filterSelectWrap { position: relative; display: flex; align-items: center; width: 130px; flex-shrink: 0; }
+.filterSelectMed { width: 180px; }
+.filterSelect { width: 100%; height: 38px; padding: 0 30px 0 10px; border: 1.5px solid #d7deea; border-radius: 8px; background: #fff; color: #6b7d94; font-size: .82rem; font-weight: 500; appearance: none; cursor: pointer; transition: border-color 80ms ease; outline: none; }
+.filterSelect:focus { border-color: #4a87d0; box-shadow: 0 0 0 3px rgba(74,135,208,.12); }
+.filterSelectActive .filterSelect { border-color: #4a87d0; background: #eff6ff; color: #1c3356; font-weight: 600; }
+.filterSelectIcon { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #9aabbc; display: flex; }
+.filterSelectActive .filterSelectIcon { color: #4a87d0; }
+
+/* ── Date range (new — teachers page has no equivalent) ── */
+.dateInput { height: 38px; padding: 0 10px; border: 1.5px solid #d7deea; border-radius: 8px; background: #fff; color: #4b5568; font-size: .8rem; outline: none; transition: border-color 80ms ease; flex-shrink: 0; }
+.dateInput:focus { border-color: #4a87d0; box-shadow: 0 0 0 3px rgba(74,135,208,.12); }
+.dateSep { font-size: .78rem; color: #9aabbc; flex-shrink: 0; }
+
+/* ── Table card — internally scrollable (page itself stays put) ──
+   max-height leaves room for the header/filter bar/pagination that sit
+   outside this card, so scrolling the table never has to also scroll the
+   whole page to reach them. Header row is sticky within that scroll area
+   so the column labels stay visible while rows scroll underneath. */
+.tableCard { background: #ffffff; border: 1px solid #e4eaf2; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+.tableScroll { overflow: auto; max-height: calc(100vh - 340px); min-height: 220px; }
+.table { width: 100%; border-collapse: collapse; min-width: 720px; }
+.table th { position: sticky; top: 0; z-index: 1; background: #f7f9fc; border-bottom: 1px solid #e4eaf2; padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #9aabbc; white-space: nowrap; }
+.table td { padding: 10px 14px; border-bottom: 1px solid #f0f3f7; font-size: .85rem; color: #2c3e50; vertical-align: middle; }
+.table tbody tr:last-child td { border-bottom: none; }
+.table tbody tr:hover td { background: #fafbfd; }
+
+/* ── Cell helpers ── */
+.teacherName { font-weight: 700; color: #1e2f45; font-size: .88rem; }
+.emailCell { font-family: "SF Mono","Fira Mono","Roboto Mono",monospace; font-size: .78rem; color: #4a6080; }
+.dashCell { font-size: .82rem; color: #6b7d94; white-space: nowrap; }
+.detailsCell { font-size: .8rem; color: #4a6080; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 420px; cursor: help; }
+
+/* ── Badges ── */
+.badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 100px; padding: 3px 9px; font-size: 11px; font-weight: 600; letter-spacing: .03em; white-space: nowrap; }
+.badgeEvent { background: #eff6ff; border: 1px solid #d0e4f7; color: #2b6fa0; }
+
+/* ── Empty state ── */
+.emptyState { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 60px 24px; background: #ffffff; border: 1px solid #e4eaf2; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+.emptyIcon { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 14px; background: #eff6ff; border: 1px solid #d0e4f7; color: #4a87d0; margin-bottom: 16px; }
+.emptyTitle { font-size: 1rem; font-weight: 700; color: #1e2f45; margin: 0 0 8px 0; }
+.emptyBody { font-size: .875rem; color: #6b7d94; margin: 0 0 20px 0; max-width: 340px; line-height: 1.55; }
+
+/* ── Pagination ── */
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: #ffffff; border: 1px solid #e4eaf2; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.04); flex-wrap: wrap; }
+.paginationInfo { font-size: .8rem; color: #6b7d94; font-weight: 500; white-space: nowrap; }
+.paginationControls { display: flex; align-items: center; gap: 4px; }
+.pageBtn { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 6px; border: 1px solid #e4eaf2; border-radius: 7px; background: #f9fbfd; color: #6b7d94; font-size: .8rem; font-weight: 600; cursor: pointer; transition: background 80ms ease,border-color 80ms ease,color 80ms ease; }
+.pageBtn:hover:not(:disabled) { background: #eff6ff; border-color: #d0e4f7; color: #1c3356; }
+.pageBtn:disabled { opacity: .4; cursor: not-allowed; }
+.pageBtnActive { background: #1c3356; border-color: #1c3356; color: #ffffff; }
+.pageBtnActive:hover:not(:disabled) { background: #1f3a60; border-color: #1f3a60; color: #ffffff; }
+.pageEllipsis { display: grid; place-items: center; min-width: 28px; height: 32px; font-size: .8rem; color: #9aabbc; user-select: none; }
+
+/* ── Buttons ── */
+.btnPrimary { background: #1c3356; color: #ffffff; border: none; border-radius: 8px; padding: 8px 16px; font-size: .82rem; font-weight: 600; cursor: pointer; transition: background 80ms ease; white-space: nowrap; flex-shrink: 0; }
+.btnPrimary:hover:not(:disabled) { background: #1f3a60; }
+.btnPrimary:disabled { opacity: .6; cursor: not-allowed; }
+.btnCancel { background: #f8fafc; border: 1px solid #e4eaf2; color: #6b7d94; border-radius: 8px; padding: 8px 16px; font-size: .82rem; font-weight: 600; cursor: pointer; transition: background 80ms ease; flex-shrink: 0; }
+.btnCancel:hover { background: #f1f3fa; }
+
+/* ── Responsive ── */
+@media (max-width: 900px) { .pageHeader { flex-direction: column; align-items: flex-start; } }
+@media (max-width: 640px) {
+  .filterRow { gap: 6px; }
+  .filterSelectWrap, .filterSelectMed { width: calc(50% - 3px); }
+  .filterSearchWrap { min-width: 100%; }
+  .dateInput { width: calc(50% - 20px); }
+}

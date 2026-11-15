@@ -3,6 +3,7 @@
 import { getSession } from "../../../../../lib/auth/sessionGuard";
 import { verifyCurrentPassword } from "../../../../../lib/auth/verifyPassword";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
+import { writeAuditLog } from "../../../../../lib/auditLog";
 
 export async function updateNameAction(name) {
   const session = await getSession();
@@ -11,12 +12,37 @@ export async function updateNameAction(name) {
   const trimmed = name?.trim();
   if (!trimmed) return { success: false, message: "Name cannot be empty." };
 
-  const { error } = await supabaseAdmin.auth.admin.updateUserById(session.user.id, {
-    user_metadata: { ...session.user.user_metadata, name: trimmed },
+  // profiles.full_name is the name every other part of the app actually
+  // reads (the Users list, the Audit Logs actor name) — this used to only
+  // write user_metadata.name, a field nothing else looked at, so a changed
+  // name never showed up anywhere. Both are kept in sync now: profiles as
+  // the source of truth, user_metadata.full_name under the same key the
+  // account-creation flow already uses (admins/route.js), not the old
+  // mismatched "name" key.
+  const { data: currentProfile } = await supabaseAdmin
+    .from("profiles")
+    .select("full_name")
+    .eq("user_id", session.user.id)
+    .maybeSingle();
+  const oldName = currentProfile?.full_name ?? null;
+
+  const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(session.user.id, {
+    user_metadata: { ...session.user.user_metadata, full_name: trimmed },
+  });
+  if (authError) return { success: false, message: authError.message };
+
+  const { error: profileError } = await supabaseAdmin
+    .from("profiles")
+    .update({ full_name: trimmed, updated_at: new Date().toISOString() })
+    .eq("user_id", session.user.id);
+  if (profileError) return { success: false, message: profileError.message };
+
+  await writeAuditLog("admin_name_changed", {
+    userId: session.user.id,
+    metadata: { old_name: oldName, new_name: trimmed },
   });
 
-  if (error) return { success: false, message: error.message };
-  return { success: true, message: "Name updated successfully." };
+  return { success: true, message: "Name updated successfully.", name: trimmed };
 }
 
 // Same baseline a fresh password must clear client-side (ProfileForm's own
@@ -53,6 +79,11 @@ export async function updatePasswordAction(currentPassword, newPassword, confirm
   });
 
   if (error) return { success: false, message: error.message };
+
+  // Never log the password itself, old or new — only the fact that a change
+  // happened, which is what a security audit trail actually needs here.
+  await writeAuditLog("admin_password_changed", { userId: session.user.id, metadata: {} });
+
   return { success: true, message: "Password updated successfully." };
 }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ROLES } from "../../../../../../config/roles";
 import { getSession } from "../../../../../../lib/auth/sessionGuard";
+import { writeAuditLog } from "../../../../../../lib/auditLog";
 import {
   deleteProgram,
   formatProgramError,
@@ -15,23 +16,25 @@ function getErrorStatus(error) {
   return 500;
 }
 
-async function ensureSuperAdmin() {
+// Returns the session on success instead of discarding it — the mutating
+// handlers below need the actor's id for the audit log, not just a yes/no gate.
+async function requireSuperAdminSession() {
   const session = await getSession();
 
   if (!session) {
-    return NextResponse.json({ message: "Unauthorized." }, { status: 401 });
+    return { error: NextResponse.json({ message: "Unauthorized." }, { status: 401 }) };
   }
 
   if (session.role !== ROLES.SUPER_ADMIN) {
-    return NextResponse.json({ message: "Forbidden." }, { status: 403 });
+    return { error: NextResponse.json({ message: "Forbidden." }, { status: 403 }) };
   }
 
-  return null;
+  return { session };
 }
 
 export async function PATCH(request, { params }) {
-  const denied = await ensureSuperAdmin();
-  if (denied) return denied;
+  const { session, error: authErr } = await requireSuperAdminSession();
+  if (authErr) return authErr;
 
   const { id } = await params;
 
@@ -45,6 +48,10 @@ export async function PATCH(request, { params }) {
 
   try {
     const program = await updateProgram(id, body);
+    await writeAuditLog("program_updated", {
+      userId: session.user.id,
+      metadata: { program_id: id, code: program.code, name: program.name, changes: body },
+    });
     return NextResponse.json({ program });
   } catch (error) {
     console.error("[api/curriculum/programs/:id][PATCH]", error);
@@ -58,13 +65,17 @@ export async function PATCH(request, { params }) {
 }
 
 export async function DELETE(_request, { params }) {
-  const denied = await ensureSuperAdmin();
-  if (denied) return denied;
+  const { session, error: authErr } = await requireSuperAdminSession();
+  if (authErr) return authErr;
 
   const { id } = await params;
 
   try {
-    await deleteProgram(id);
+    const program = await deleteProgram(id);
+    await writeAuditLog("program_deleted", {
+      userId: session.user.id,
+      metadata: { program_id: id, code: program?.code, name: program?.name },
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[api/curriculum/programs/:id][DELETE]", error);

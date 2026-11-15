@@ -41,7 +41,7 @@ export async function GET() {
 
 // ── POST — create a new super-admin account ─────────────────────────────────
 export async function POST(request) {
-  const { session, error: authErr } = await requireOwnerSession();
+  const { error: authErr } = await requireOwnerSession();
   if (authErr) return authErr;
 
   let body;
@@ -94,13 +94,7 @@ export async function POST(request) {
     return NextResponse.json({ error: profileErr.message }, { status: 500 });
   }
 
-  const emailSent = await issueSetPasswordLink(userId, normalizedEmail, name, baseUrl, "admin_account_email_failed", { created_user_id: userId });
-
-  await supabaseAdmin.from("admin_audit_logs").insert({
-    event: "admin_account_created",
-    user_id: session.user.id,
-    metadata: { created_user_id: userId, email: normalizedEmail, email_sent: emailSent },
-  });
+  const emailSent = await issueSetPasswordLink(userId, normalizedEmail, name, baseUrl, null, { created_user_id: userId });
 
   return NextResponse.json({
     ok: true,
@@ -205,13 +199,14 @@ export async function DELETE(request) {
     .eq("user_id", user_id);
   if (deactivateErr) return NextResponse.json({ error: deactivateErr.message }, { status: 500 });
 
-  await supabaseAdmin.from("admin_audit_logs").insert({
-    event: "admin_account_deleted",
-    user_id: session.user.id,
-    metadata: { target_user_id: user_id },
+  // logSuccess: false — the routine orphaned_admin_account_purged event is
+  // no longer logged, but a genuine orphaned_admin_account_purge_failed
+  // still is, since a failed purge here is worth knowing about.
+  await purgeAccount(user_id, {
+    eventPrefix: "orphaned_admin_account",
+    metadata: { deleted_by: session.user.id },
+    logSuccess: false,
   });
-
-  await purgeAccount(user_id, { eventPrefix: "orphaned_admin_account", metadata: { deleted_by: session.user.id } });
 
   return NextResponse.json({ ok: true });
 }

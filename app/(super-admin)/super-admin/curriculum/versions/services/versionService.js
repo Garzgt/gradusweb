@@ -188,11 +188,22 @@ export async function setVersionActiveStatus(id, isActive) {
 export async function deleteVersion(id) {
   const versionId = assertUuid(id, "version id");
 
+  // Fetched up front since there is nothing left to read back once the
+  // version row itself is deleted below.
+  const { data: version, error: fetchErr } = await supabaseAdmin
+    .from("curriculum_versions")
+    .select("name, program_id")
+    .eq("id", versionId)
+    .maybeSingle();
+  if (fetchErr) throw fetchErr;
+
   const { error } = await supabaseAdmin
     .from("curriculum_versions")
     .delete()
     .eq("id", versionId);
 
   if (error) throw error;
+
+  return version;
 }
 

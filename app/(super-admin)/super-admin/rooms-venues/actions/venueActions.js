@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getSession } from "../../../../../lib/auth/sessionGuard";
+import { writeAuditLog } from "../../../../../lib/auditLog";
 import {
   createVenue,
   updateVenue,
@@ -10,12 +12,22 @@ import {
   getVenueAvailabilityForSlot,
 } from "../services/venueService";
 
+async function logVenueEvent(event, metadata) {
+  const session = await getSession();
+  await writeAuditLog(event, { userId: session?.user?.id ?? null, metadata });
+}
+
 export async function createVenueAction(payload) {
   try {
     const { allowed_program_ids, allowed_pe_program_ids, term_id, ...venuePayload } = payload;
     const venue = await createVenue(venuePayload);
     await setVenueAllowedPrograms(venue.id, allowed_program_ids ?? [], "lecture", term_id);
     await setVenueAllowedPrograms(venue.id, allowed_pe_program_ids ?? [], "pe", term_id);
+    await logVenueEvent("venue_created", {
+      venue_id: venue.id,
+      name: venue.name,
+      venue_type: venue.venue_type,
+    });
     revalidatePath("/super-admin/rooms-venues");
     return { success: true };
   } catch (err) {
@@ -26,9 +38,16 @@ export async function createVenueAction(payload) {
 export async function updateVenueAction(id, payload) {
   try {
     const { allowed_program_ids, allowed_pe_program_ids, term_id, ...venuePayload } = payload;
-    await updateVenue(id, venuePayload);
+    const venue = await updateVenue(id, venuePayload);
     await setVenueAllowedPrograms(id, allowed_program_ids ?? [], "lecture", term_id);
     await setVenueAllowedPrograms(id, allowed_pe_program_ids ?? [], "pe", term_id);
+    await logVenueEvent("venue_updated", {
+      venue_id: id,
+      name: venue.name,
+      changes: venuePayload,
+      allowed_program_count: allowed_program_ids?.length ?? 0,
+      allowed_pe_program_count: allowed_pe_program_ids?.length ?? 0,
+    });
     revalidatePath("/super-admin/rooms-venues");
     return { success: true };
   } catch (err) {
@@ -38,7 +57,8 @@ export async function updateVenueAction(id, payload) {
 
 export async function deleteVenueAction(id) {
   try {
-    await deleteVenue(id);
+    const venue = await deleteVenue(id);
+    await logVenueEvent("venue_deleted", { venue_id: id, name: venue?.name });
     revalidatePath("/super-admin/rooms-venues");
     return { success: true };
   } catch (err) {
@@ -48,7 +68,11 @@ export async function deleteVenueAction(id) {
 
 export async function toggleVenueActiveAction(id, isActive) {
   try {
-    await toggleVenueActive(id, isActive);
+    const venue = await toggleVenueActive(id, isActive);
+    await logVenueEvent(isActive ? "venue_activated" : "venue_deactivated", {
+      venue_id: id,
+      name: venue?.name,
+    });
     revalidatePath("/super-admin/rooms-venues");
     return { success: true };
   } catch (err) {

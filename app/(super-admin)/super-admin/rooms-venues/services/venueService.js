@@ -93,16 +93,30 @@ export async function updateVenue(id, payload) {
 }
 
 export async function deleteVenue(id) {
+  // Fetched up front since there is nothing left to read back once the
+  // venue row itself is deleted below.
+  const { data: venue, error: fetchErr } = await supabaseAdmin
+    .from("venues")
+    .select("name")
+    .eq("id", id)
+    .maybeSingle();
+  if (fetchErr) throw fetchErr;
+
   const { error } = await supabaseAdmin.from("venues").delete().eq("id", id);
   if (error) throw error;
+
+  return venue;
 }
 
 export async function toggleVenueActive(id, isActive) {
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("venues")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .select("name")
+    .single();
   if (error) throw error;
+  return data;
 }
 
 function formatTeacherName(t) {

@@ -7,10 +7,12 @@ import { purgeAccount } from "../../../../../lib/auth/purgeAccount";
 const EMAIL_REGEX = /^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$/i;
 
 // Thin teacher-specific wrapper over the shared lib/auth/setPasswordLink.js
-// helper — fixes the audit event name/metadata shape this file has always
-// used, so none of the three call sites below had to change.
+// helper. emailFailedEvent is null — teacher account management belongs to
+// the separate Desktop/Mobile apps and is deliberately excluded from this
+// web app's audit trail (admin account creation still logs its own
+// equivalent failure event in admins/route.js).
 async function issueSetPasswordLink(userId, teacherId, email, name, baseUrl) {
-  return issueSetPasswordLinkShared(userId, email, name, baseUrl, "teacher_account_email_failed", { teacher_id: teacherId });
+  return issueSetPasswordLinkShared(userId, email, name, baseUrl, null, { teacher_id: teacherId });
 }
 
 // "Delete Account" (see DELETE handler below) can't hard-delete directly —
@@ -18,14 +20,10 @@ async function issueSetPasswordLink(userId, teacherId, email, name, baseUrl) {
 // auth.users.id once an account has any real history, so a raw DELETE on
 // profiles/auth.users fails with a Postgres FK violation. lib/auth/purgeAccount.js
 // (shared with the newer admins/route.js) clears those FKs first, then
-// hard-deletes for real — DELETE calls it immediately so the email is free
-// for ANY teacher to reuse right away, not just this same teacher on some
-// future re-link. It's also called again from the "link" action below as a
-// fallback safety net, in case a past purge failed partway and left an
-// orphaned deactivated+banned row behind. eventPrefix keeps the exact same
-// "orphaned_teacher_account_*" event names this file has always written.
+// hard-deletes for real. eventPrefix is null for the same reason as
+// issueSetPasswordLink above — no orphaned_teacher_account_* audit trail.
 async function purgeOrphanedAccount(oldUserId, teacherId) {
-  await purgeAccount(oldUserId, { eventPrefix: "orphaned_teacher_account", metadata: { teacher_id: teacherId } });
+  await purgeAccount(oldUserId, { eventPrefix: null, metadata: { teacher_id: teacherId } });
 }
 
 // ── GET — list all teachers with account info ──────────────────────────────
@@ -128,11 +126,6 @@ export async function POST(request) {
   }
 
   const emailSent = await issueSetPasswordLink(userId, teacher.id, normalizedEmail, teacherName, baseUrl);
-
-  await supabaseAdmin.from("admin_audit_logs").insert({
-    event: "teacher_account_created",
-    metadata: { teacher_id: teacher.id, email: normalizedEmail, email_sent: emailSent },
-  });
 
   return NextResponse.json({
     ok: true,
@@ -241,36 +234,6 @@ export async function PATCH(request) {
 
     const emailSent = await issueSetPasswordLink(userId, teacher_id, normalizedEmail, teacherName, baseUrl);
 
-    await supabaseAdmin.from("admin_audit_logs").insert({
-      event: "teacher_account_linked",
-      metadata: { teacher_id, email: normalizedEmail, email_sent: emailSent },
-    });
-
-    // Fallback safety net: DELETE already purges a teacher's old account
-    // immediately, but if that purge failed partway, a deactivated+banned
-    // orphan can still be sitting around. This teacher just got a brand-new
-    // account, so find the old one via the delete event's own audit log and
-    // retry the purge now that it's safe to.
-    const { data: deleteEvents } = await supabaseAdmin
-      .from("admin_audit_logs")
-      .select("metadata")
-      .eq("event", "teacher_account_deleted")
-      .contains("metadata", { teacher_id })
-      .order("created_at", { ascending: false })
-      .limit(1);
-
-    const oldUserId = deleteEvents?.[0]?.metadata?.user_id;
-    if (oldUserId && oldUserId !== userId) {
-      const { data: stillLinked } = await supabaseAdmin
-        .from("teachers")
-        .select("id")
-        .eq("user_id", oldUserId)
-        .maybeSingle();
-      if (!stillLinked) {
-        await purgeOrphanedAccount(oldUserId, teacher_id);
-      }
-    }
-
     return NextResponse.json({ ok: true, user_id: userId, email: normalizedEmail, account_active: true, emailSent });
   }
 
@@ -335,11 +298,6 @@ export async function PATCH(request) {
     if (relinkErr) return NextResponse.json({ error: relinkErr.message }, { status: 500 });
 
     const emailSent = await issueSetPasswordLink(user_id, teacher_id, existingProfile.email, teacherName, baseUrl);
-
-    await supabaseAdmin.from("admin_audit_logs").insert({
-      event: "teacher_account_reactivated",
-      metadata: { teacher_id, user_id, email: existingProfile.email, email_sent: emailSent },
-    });
 
     return NextResponse.json({ ok: true, user_id, email: existingProfile.email, account_active: true, emailSent });
   }
@@ -406,11 +364,6 @@ export async function PATCH(request) {
       }
       return NextResponse.json({ error: profileErr.message }, { status: 500 });
     }
-
-    await supabaseAdmin.from("admin_audit_logs").insert({
-      event: "teacher_account_email_changed",
-      metadata: { teacher_id, user_id: teacher.user_id, old_email: oldEmail, new_email: normalizedEmail },
-    });
 
     return NextResponse.json({ ok: true, email: normalizedEmail });
   }
@@ -500,16 +453,12 @@ export async function DELETE(request) {
     return NextResponse.json({ error: banErr.message }, { status: 500 });
   }
 
-  await supabaseAdmin.from("admin_audit_logs").insert({
-    event: "teacher_account_deleted",
-    metadata: { teacher_id, user_id: userId },
-  });
-
   // Purge for real right now, so the email is free for any other teacher to
   // use immediately (link or change-email) instead of staying locked to this
-  // dead row until some future re-link. If it fails partway, it's logged as
-  // orphaned_teacher_account_purge_failed and the deactivate+ban above still
-  // blocks the account as a fallback.
+  // dead row until some future re-link. If it fails partway, the
+  // deactivate+ban above still blocks the account as a fallback — no audit
+  // trail for this flow (see purgeOrphanedAccount's own comment), so unlike
+  // before there's no automatic retry on a later re-link.
   await purgeOrphanedAccount(userId, teacher_id);
 
   return NextResponse.json({ ok: true });
