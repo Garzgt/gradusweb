@@ -1,193 +1,31 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
-import { randomBytes, createHash } from "crypto";
+import { randomBytes } from "crypto";
+import { issueSetPasswordLink as issueSetPasswordLinkShared, resolveBaseUrl } from "../../../../../lib/auth/setPasswordLink";
+import { purgeAccount } from "../../../../../lib/auth/purgeAccount";
 
 const EMAIL_REGEX = /^[a-z0-9._%+-]+@(pampangastateu\.edu\.ph|gmail\.com)$/i;
-const RESET_EXPIRY_HOURS = 72;
 
-function hashToken(raw) {
-  return createHash("sha256").update(raw).digest("hex");
-}
-
-function resolveBaseUrl(request) {
-  const configured = process.env.APP_BASE_URL?.trim();
-  if (!configured) return request.nextUrl.origin;
-  try {
-    const url = new URL(configured);
-    const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-    if (process.env.NODE_ENV === "production" && isLocal) return request.nextUrl.origin;
-    return url.origin;
-  } catch {
-    return request.nextUrl.origin;
-  }
-}
-
-function buildEmailHtml(name, email, link) {
-  return `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto">
-      <div style="background:linear-gradient(135deg,#1c3356 0%,#2a4d7f 100%);padding:28px 32px;border-radius:10px 10px 0 0">
-        <h1 style="color:#fff;margin:0;font-size:22px;font-weight:800;letter-spacing:-0.3px">GRADUS</h1>
-        <p style="color:rgba(255,255,255,0.65);margin:4px 0 0;font-size:13px">Academic Governance System</p>
-      </div>
-      <div style="padding:32px;background:#F7F4EF;border-radius:0 0 10px 10px">
-        <p style="color:#1F232B;font-size:15px;margin:0 0 8px">Hi <strong>${name}</strong>,</p>
-        <p style="color:#4B5563;font-size:14px;margin:0 0 24px;line-height:1.6">
-          Your GRADUS teacher account has been created. Click the button below to set your password and get started.
-        </p>
-        <div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:16px 18px;margin-bottom:24px">
-          <p style="margin:0 0 4px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#9aabbc">Your Login Email</p>
-          <p style="margin:0;font-size:14px;font-weight:600;color:#1c3356;font-family:monospace">${email}</p>
-        </div>
-        <div style="text-align:center;margin:0 0 24px">
-          <a href="${link}" style="display:inline-block;background:linear-gradient(135deg,#1c3356 0%,#2a4d7f 100%);color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px">
-            Set Your Password
-          </a>
-        </div>
-        <p style="color:#6B7280;font-size:13px;margin:0 0 8px">This link expires in <strong>72 hours</strong>. Do not share it with anyone.</p>
-        <hr style="border:none;border-top:1px solid #D8D2C8;margin:20px 0"/>
-        <p style="color:#9CA3AF;font-size:12px;margin:0">
-          Need help? Contact your system administrator.<br/>
-          GRADUS Academic Governance System
-        </p>
-      </div>
-    </div>
-  `;
-}
-
-async function sendSetPasswordEmail(toEmail, teacherName, link) {
-  const apiKey = process.env.BREVO_API_KEY?.trim();
-  const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim();
-  const senderName = process.env.BREVO_SENDER_NAME?.trim() || "Gradus Support";
-  if (!apiKey || !senderEmail) throw new Error("Missing Brevo env vars");
-
-  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "api-key": apiKey },
-    body: JSON.stringify({
-      sender: { name: senderName, email: senderEmail },
-      to: [{ email: toEmail, name: teacherName }],
-      subject: "Set Up Your GRADUS Teacher Account",
-      htmlContent: buildEmailHtml(teacherName, toEmail, link),
-    }),
-  });
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Brevo error: ${errText}`);
-  }
-}
-
+// Thin teacher-specific wrapper over the shared lib/auth/setPasswordLink.js
+// helper — fixes the audit event name/metadata shape this file has always
+// used, so none of the three call sites below had to change.
 async function issueSetPasswordLink(userId, teacherId, email, name, baseUrl) {
-  const rawToken = randomBytes(32).toString("hex");
-  const tokenHash = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + RESET_EXPIRY_HOURS * 60 * 60 * 1000).toISOString();
-
-  await supabaseAdmin.from("password_reset_tokens").insert({
-    user_id: userId,
-    token_hash: tokenHash,
-    expires_at: expiresAt,
-  });
-
-  const link = `${baseUrl}/reset-password?token=${rawToken}`;
-  let emailSent = true;
-  try {
-    await sendSetPasswordEmail(email, name, link);
-  } catch (err) {
-    emailSent = false;
-    await supabaseAdmin.from("admin_audit_logs").insert({
-      event: "teacher_account_email_failed",
-      metadata: { email, teacher_id: teacherId, reason: err.message },
-    });
-  }
-  return emailSent;
+  return issueSetPasswordLinkShared(userId, email, name, baseUrl, "teacher_account_email_failed", { teacher_id: teacherId });
 }
 
 // "Delete Account" (see DELETE handler below) can't hard-delete directly —
 // a whole web of tables carry non-cascading FKs onto profiles.user_id /
 // auth.users.id once an account has any real history, so a raw DELETE on
-// profiles/auth.users fails with a Postgres FK violation. This function
-// clears those FKs first, then hard-deletes for real — DELETE calls it
-// immediately so the email is free for ANY teacher to reuse right away,
-// not just this same teacher on some future re-link. It's also called
-// again from the "link" action below as a fallback safety net, in case a
-// past purge failed partway and left an orphaned deactivated+banned row
-// behind.
-//
-// Every FK column onto profiles.user_id / auth.users.id in the schema,
-// split by nullability (checked directly against GradusTableStructure.sql,
-// not guessed): the nullable ones are cleared to NULL, which preserves the
-// actual data (a grade, an honor, a resolved conflict) and only drops the
-// "who did this" attribution. The NOT NULL ones are pure log/notification
-// tables with no real data of their own, so those rows are deleted outright.
-//
-// Each step's error is captured individually (not just the final delete)
-// and included in the failure log — silently swallowing a mid-sequence
-// failure is exactly what let one missed table go unnoticed the first time
-// this was written.
-const NULLABLE_FK_COLUMNS = [
-  ["academic_terms", "created_by"],
-  ["teacher_subject_assignments", "assigned_by"],
-  ["schedule_generation_logs", "started_by"],
-  ["schedule_publications", "published_by"],
-  ["schedule_conflicts", "resolved_by"],
-  ["grade_sheet_settings", "locked_by"],
-  ["grade_attendance_entries", "created_by"],
-  ["grade_components", "posted_by"],
-  ["grades", "posted_by"],
-  ["academic_honors", "awarded_by"],
-];
-const LOG_ONLY_TABLES = [
-  ["grade_audit_logs", "actor_id"],
-  ["notifications", "recipient_user_id"],
-  ["media_uploads", "owner_user_id"],
-  ["classlist_import_logs", "imported_by"],
-  ["grade_export_logs", "exported_by"],
-  ["password_reset_tokens", "user_id"],
-  ["admin_audit_logs", "user_id"],
-];
-
+// profiles/auth.users fails with a Postgres FK violation. lib/auth/purgeAccount.js
+// (shared with the newer admins/route.js) clears those FKs first, then
+// hard-deletes for real — DELETE calls it immediately so the email is free
+// for ANY teacher to reuse right away, not just this same teacher on some
+// future re-link. It's also called again from the "link" action below as a
+// fallback safety net, in case a past purge failed partway and left an
+// orphaned deactivated+banned row behind. eventPrefix keeps the exact same
+// "orphaned_teacher_account_*" event names this file has always written.
 async function purgeOrphanedAccount(oldUserId, teacherId) {
-  const failures = [];
-
-  for (const [table, column] of NULLABLE_FK_COLUMNS) {
-    const { error } = await supabaseAdmin.from(table).update({ [column]: null }).eq(column, oldUserId);
-    if (error) failures.push(`${table}.${column}: ${error.message}`);
-  }
-
-  for (const [table, column] of LOG_ONLY_TABLES) {
-    const { error } = await supabaseAdmin.from(table).delete().eq(column, oldUserId);
-    if (error) failures.push(`${table}.${column}: ${error.message}`);
-  }
-
-  if (failures.length > 0) {
-    await supabaseAdmin.from("admin_audit_logs").insert({
-      event: "orphaned_teacher_account_purge_failed",
-      metadata: { teacher_id: teacherId, target_user_id: oldUserId, reason: failures.join(" | ") },
-    });
-    return;
-  }
-
-  const { error: profileErr } = await supabaseAdmin.from("profiles").delete().eq("user_id", oldUserId);
-  if (profileErr) {
-    await supabaseAdmin.from("admin_audit_logs").insert({
-      event: "orphaned_teacher_account_purge_failed",
-      metadata: { teacher_id: teacherId, target_user_id: oldUserId, reason: `profiles: ${profileErr.message}` },
-    });
-    return;
-  }
-
-  const { error: deleteErr } = await supabaseAdmin.auth.admin.deleteUser(oldUserId);
-  if (deleteErr) {
-    await supabaseAdmin.from("admin_audit_logs").insert({
-      event: "orphaned_teacher_account_purge_failed",
-      metadata: { teacher_id: teacherId, target_user_id: oldUserId, reason: `auth.deleteUser: ${deleteErr.message}` },
-    });
-    return;
-  }
-
-  await supabaseAdmin.from("admin_audit_logs").insert({
-    event: "orphaned_teacher_account_purged",
-    metadata: { teacher_id: teacherId, purged_user_id: oldUserId },
-  });
+  await purgeAccount(oldUserId, { eventPrefix: "orphaned_teacher_account", metadata: { teacher_id: teacherId } });
 }
 
 // ── GET — list all teachers with account info ──────────────────────────────

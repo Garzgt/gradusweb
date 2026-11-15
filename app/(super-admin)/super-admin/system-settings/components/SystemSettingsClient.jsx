@@ -4,20 +4,27 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import ProfileForm from "./ProfileForm";
 import IntegrationSettingsForm from "./IntegrationSettingsForm";
+import UsersPanel from "./UsersPanel";
 import styles from "../page.module.css";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 
-const NAV = [
+const BASE_NAV = [
   { id: "overview",      label: "Overview",      icon: <GridIcon /> },
   { id: "about",         label: "System Info",   icon: <InfoIcon /> },
   { id: "profile",       label: "Profile",       icon: <UserCircleIcon /> },
 ];
 
-export default function SystemSettingsClient({ stats, user }) {
+export default function SystemSettingsClient({ stats, user, isOwner }) {
   const router = useRouter();
   const [active, setActive] = useState("overview");
   const [toast, setToast] = useState(null);
+
+  // Non-owners never see this tab exists — the admins API route re-checks
+  // ownership itself regardless, this is purely what's rendered.
+  const NAV = isOwner
+    ? [...BASE_NAV, { id: "users", label: "Users", icon: <UsersIcon /> }]
+    : BASE_NAV;
 
   useEffect(() => {
     if (!toast) return;
@@ -122,6 +129,7 @@ export default function SystemSettingsClient({ stats, user }) {
           {active === "overview"      && <OverviewSection stats={stats} />}
           {active === "about"         && <IntegrationSettingsForm />}
           {active === "profile"       && <ProfileForm user={user} onSave={showToast} />}
+          {active === "users" && isOwner && <UsersPanel currentUserId={user?.id} onSave={showToast} />}
         </div>
       </div>
 

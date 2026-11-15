@@ -11,6 +11,7 @@ CREATE TABLE public.profiles (
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
   push_token text,
+  is_owner boolean NOT NULL DEFAULT false,
   CONSTRAINT profiles_pkey PRIMARY KEY (user_id),
   CONSTRAINT profiles_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
 );
@@ -41,6 +42,9 @@ CREATE TABLE public.teachers (
   max_teaching_hours numeric CHECK (max_teaching_hours IS NULL OR max_teaching_hours > 0::numeric AND max_teaching_hours <= 80::numeric),
   early_day_cutoff_enabled boolean NOT NULL DEFAULT false,
   break_override_enabled boolean NOT NULL DEFAULT false,
+  position text,
+  designation text,
+  appointment_status text,
   CONSTRAINT teachers_pkey PRIMARY KEY (id),
   CONSTRAINT teachers_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(user_id)
 );
@@ -734,13 +738,14 @@ CREATE TABLE public.teacher_availability_breaks (
 );
 CREATE TABLE public.scheduling_day_settings (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
-  day_end_time time without time zone NOT NULL DEFAULT '17:30:00'::time without time zone CHECK (day_end_time >= '17:30:00'::time without time zone AND day_end_time <= '21:00:00'::time without time zone),
+  day_end_time time without time zone NOT NULL DEFAULT '17:30:00'::time without time zone CHECK (day_end_time >= '00:30:00'::time without time zone AND day_end_time <= '23:30:00'::time without time zone),
   updated_at timestamp with time zone NOT NULL DEFAULT now(),
-  generation_end_time time without time zone NOT NULL DEFAULT '17:30:00'::time without time zone CHECK (generation_end_time <= '20:30:00'::time without time zone),
+  generation_end_time time without time zone NOT NULL DEFAULT '17:30:00'::time without time zone CHECK (generation_end_time <= '23:30:00'::time without time zone),
   ignore_teacher_window boolean NOT NULL DEFAULT false,
   early_day_cutoff_enabled boolean NOT NULL DEFAULT false,
   early_day_cutoff_time time without time zone NOT NULL DEFAULT '15:00:00'::time without time zone,
-  generation_start_time time without time zone NOT NULL DEFAULT '07:00:00'::time without time zone CHECK (generation_start_time >= '06:00:00'::time without time zone),
+  generation_start_time time without time zone NOT NULL DEFAULT '07:00:00'::time without time zone CHECK (generation_start_time >= '00:00:00'::time without time zone),
+  grid_hourly_view boolean NOT NULL DEFAULT false,
   CONSTRAINT scheduling_day_settings_pkey PRIMARY KEY (id)
 );
 CREATE TABLE public.schedule_pool_items (
@@ -791,4 +796,15 @@ CREATE TABLE public._backup_delivery_pattern_sem1_lecture_only (
   subject_id uuid,
   delivery_pattern USER-DEFINED,
   backed_up_at timestamp with time zone
+);
+CREATE TABLE public.teacher_other_tasks (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  teacher_id uuid NOT NULL,
+  term_id uuid NOT NULL,
+  task_name text NOT NULL,
+  hours_per_week numeric NOT NULL CHECK (hours_per_week > 0::numeric AND hours_per_week <= 80::numeric),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT teacher_other_tasks_pkey PRIMARY KEY (id),
+  CONSTRAINT teacher_other_tasks_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES public.teachers(id),
+  CONSTRAINT teacher_other_tasks_term_id_fkey FOREIGN KEY (term_id) REFERENCES public.academic_terms(id)
 );

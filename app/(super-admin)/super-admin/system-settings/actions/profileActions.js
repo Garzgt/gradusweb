@@ -1,7 +1,7 @@
 "use server";
 
-import { createClient } from "@supabase/supabase-js";
 import { getSession } from "../../../../../lib/auth/sessionGuard";
+import { verifyCurrentPassword } from "../../../../../lib/auth/verifyPassword";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 
 export async function updateNameAction(name) {
@@ -45,19 +45,7 @@ export async function updatePasswordAction(currentPassword, newPassword, confirm
   if (newPassword === currentPassword)
     return { success: false, message: "New password must be different from your current password." };
 
-  // Verify current password using anon client
-  const anonClient = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    { auth: { persistSession: false, autoRefreshToken: false } }
-  );
-
-  const { error: signInError } = await anonClient.auth.signInWithPassword({
-    email: session.user.email,
-    password: currentPassword,
-  });
-
-  if (signInError)
+  if (!(await verifyCurrentPassword(session.user.email, currentPassword)))
     return { success: false, message: "Current password is incorrect." };
 
   const { error } = await supabaseAdmin.auth.admin.updateUserById(session.user.id, {
@@ -82,20 +70,9 @@ export async function updateEmailAction(currentPassword, newEmail) {
   if (trimmedEmail === session.user.email?.toLowerCase())
     return { success: false, message: "That is already your current email." };
 
-  // Verify current password using anon client — same re-auth precaution as
-  // updatePasswordAction, since this is a credential-equivalent change.
-  const anonClient = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    { auth: { persistSession: false, autoRefreshToken: false } }
-  );
-
-  const { error: signInError } = await anonClient.auth.signInWithPassword({
-    email: session.user.email,
-    password: currentPassword,
-  });
-
-  if (signInError)
+  // Same re-auth precaution as updatePasswordAction, since this is a
+  // credential-equivalent change.
+  if (!(await verifyCurrentPassword(session.user.email, currentPassword)))
     return { success: false, message: "Current password is incorrect." };
 
   // Check for a conflict up front — updateUserById doesn't return a
