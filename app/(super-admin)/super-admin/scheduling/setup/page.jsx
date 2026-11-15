@@ -6,6 +6,7 @@ export default async function SetupPage() {
     activeTerm, readiness, programs, sections, latestLog,
     initialWeeklyDays, initialGenerationEndTime, initialGenerationStartTime,
     initialIgnoreTeacherWindow, initialEarlyDayCutoffTime,
+    initialForceLectureSingleDay, initialHourlyStartsOnly,
   } = await getSetupPageData();
 
   return (
@@ -20,6 +21,8 @@ export default async function SetupPage() {
       initialGenerationStartTime={initialGenerationStartTime}
       initialIgnoreTeacherWindow={initialIgnoreTeacherWindow}
       initialEarlyDayCutoffTime={initialEarlyDayCutoffTime}
+      initialForceLectureSingleDay={initialForceLectureSingleDay}
+      initialHourlyStartsOnly={initialHourlyStartsOnly}
     />
   );
 }

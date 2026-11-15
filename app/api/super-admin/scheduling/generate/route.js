@@ -3,7 +3,7 @@ import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { getSession } from "../../../../../lib/auth/sessionGuard";
 import { writeAuditLog } from "../../../../../lib/auditLog";
 import { runScheduleGeneration } from "../../../../../lib/scheduling/engine";
-import { getGenerationDayEndTime, getGenerationDayStartTime, getIgnoreTeacherWindow, getEarlyDayCutoffTime } from "../../../../../lib/schedulingHours";
+import { getGenerationDayEndTime, getGenerationDayStartTime, getIgnoreTeacherWindow, getEarlyDayCutoffTime, getForceLectureSingleDay, getHourlyStartsOnly } from "../../../../../lib/schedulingHours";
 
 // Fluid Compute is confirmed enabled on this project (Vercel dashboard,
 // 2026-11-06) — 300s is the real platform ceiling on Hobby with it on, and
@@ -78,11 +78,13 @@ export async function POST(request) {
     // Fetched here, server-side, rather than trusted from the request body —
     // same trust boundary as scope/regeneration_mode just above, which are
     // also re-read from the DB rather than the client payload.
-    const [scheduleEnd, scheduleStart, ignoreTeacherWindow, earlyDayCutoffTime] = await Promise.all([
+    const [scheduleEnd, scheduleStart, ignoreTeacherWindow, earlyDayCutoffTime, forceLectureSingleDay, hourlyStartsOnly] = await Promise.all([
       getGenerationDayEndTime(),
       getGenerationDayStartTime(),
       getIgnoreTeacherWindow(),
       getEarlyDayCutoffTime(),
+      getForceLectureSingleDay(),
+      getHourlyStartsOnly(),
     ]);
 
     // Run the engine
@@ -98,6 +100,8 @@ export async function POST(request) {
       scheduleStart,
       ignoreTeacherWindow,
       earlyDayCutoffTime,
+      forceLectureSingleDay,
+      hourlyStartsOnly,
       sectionDayCapRules: payloadSectionDayCapRules,
     });
 

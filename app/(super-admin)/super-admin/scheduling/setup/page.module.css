@@ -590,6 +590,19 @@
   margin: 0;
 }
 
+/* Same amber warning language as .wcdCellWarn elsewhere on this page —
+   informational, not blocking, so it's styled as a caution, not an error. */
+.genWindowTightWarning {
+  display: block;
+  font-size: 0.74rem;
+  color: #92400e;
+  background: #fffaf0;
+  border: 1px solid #f3cd93;
+  border-radius: 6px;
+  padding: 4px 8px;
+  margin-top: 6px;
+}
+
 .teacherEndToggleInfo { flex: 1; min-width: 220px; }
 .teacherEndToggleLabel { font-size: 0.84rem; color: #1c3356; font-weight: 600; }
 .teacherEndToggleHint {

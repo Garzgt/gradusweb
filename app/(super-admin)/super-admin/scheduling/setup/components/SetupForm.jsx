@@ -7,10 +7,14 @@ import WeeklyClassDays from "./WeeklyClassDays";
 import GenerationWindowControl from "./GenerationWindowControl";
 import TeachersFollowWindowToggle from "./TeachersFollowWindowToggle";
 import EarlyStartEarlyEndControl from "./EarlyStartEarlyEndControl";
+import ForceLectureSingleDayToggle from "./ForceLectureSingleDayToggle";
+import HourlyStartsOnlyToggle from "./HourlyStartsOnlyToggle";
 import { saveWeeklyClassDayCapsAction } from "../actions/weeklyClassDaysActions";
 import { setGenerationStartTime, setGenerationEndTime } from "../actions/generationWindowActions";
 import { setTeachersFollowWindow } from "../actions/teachersFollowWindowActions";
 import { setEarlyDayCutoffTime } from "../actions/earlyDayCutoffActions";
+import { setForceLectureSingleDay } from "../actions/forceLectureSingleDayActions";
+import { setHourlyStartsOnly } from "../actions/hourlyStartsOnlyActions";
 
 const SEMESTER_LABEL = { 1: "1st Semester", 2: "2nd Semester" };
 const YEAR_LEVELS = [1, 2, 3, 4];
@@ -131,7 +135,7 @@ function IconArrow() {
 }
 
 /* ── Component ── */
-export default function SetupForm({ activeTerm, readiness, programs, sections: initialSections, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialGenerationStartTime, initialIgnoreTeacherWindow, initialEarlyDayCutoffTime }) {
+export default function SetupForm({ activeTerm, readiness, programs, sections: initialSections, latestLog, initialWeeklyDays: dbWeeklyDays, initialGenerationEndTime, initialGenerationStartTime, initialIgnoreTeacherWindow, initialEarlyDayCutoffTime, initialForceLectureSingleDay, initialHourlyStartsOnly }) {
   const router = useRouter();
   // Weekly Class Days is sourced from the database, scoped to this term —
   // not from the shared localStorage cache — so each semester keeps its own
@@ -177,6 +181,19 @@ export default function SetupForm({ activeTerm, readiness, programs, sections: i
   const [earlyDayCutoffTime,            setEarlyDayCutoffTimeState]         = useState(initialEarlyDayCutoffTime ?? "15:00");
   const [isAdjustingEarlyDayCutoff,     setIsAdjustingEarlyDayCutoff]       = useState(false);
   const [earlyDayCutoffError,           setEarlyDayCutoffError]             = useState(null);
+
+  // Same live, reversible generation-time rule shape as teachersFollowWindow
+  // above — see lib/schedulingHours.js's force_lecture_single_day /
+  // hourly_starts_only.
+  const [forceLectureSingleDay,      setForceLectureSingleDayState] = useState(Boolean(initialForceLectureSingleDay));
+  const [isSavingForceLectureSingleDay, setIsSavingForceLectureSingleDay] = useState(false);
+  const [forceLectureSingleDayError, setForceLectureSingleDayError] = useState(null);
+
+  const [hourlyStartsOnly,           setHourlyStartsOnlyState]      = useState(Boolean(initialHourlyStartsOnly));
+  const [isSavingHourlyStartsOnly,   setIsSavingHourlyStartsOnly]   = useState(false);
+  // Server can refuse to turn this on (generation start/end time isn't on
+  // the hour yet) — see lib/schedulingHours.js's updateHourlyStartsOnly.
+  const [hourlyStartsOnlyError,      setHourlyStartsOnlyError]      = useState(null);
 
   /* Persist all config to localStorage whenever anything changes */
   useEffect(() => {
@@ -313,6 +330,32 @@ export default function SetupForm({ activeTerm, readiness, programs, sections: i
     }
   }
 
+  async function handleToggleForceLectureSingleDay(nextValue) {
+    setForceLectureSingleDayError(null);
+    setIsSavingForceLectureSingleDay(true);
+    setForceLectureSingleDayState(nextValue);
+    const result = await setForceLectureSingleDay(nextValue);
+    setIsSavingForceLectureSingleDay(false);
+    if (!result?.success) {
+      setForceLectureSingleDayState(!nextValue);
+      if (result?.message) setForceLectureSingleDayError(result.message);
+    }
+  }
+
+  async function handleToggleHourlyStartsOnly(nextValue) {
+    setHourlyStartsOnlyError(null);
+    setIsSavingHourlyStartsOnly(true);
+    setHourlyStartsOnlyState(nextValue);
+    const result = await setHourlyStartsOnly(nextValue);
+    setIsSavingHourlyStartsOnly(false);
+    if (!result?.success) {
+      setHourlyStartsOnlyState(!nextValue);
+      // Most likely reason: generation start/end time isn't on the hour
+      // yet — see updateHourlyStartsOnly's own guard in lib/schedulingHours.js.
+      if (result?.message) setHourlyStartsOnlyError(result.message);
+    }
+  }
+
   async function handleSetEarlyDayCutoffTime(newTime) {
     setEarlyDayCutoffError(null);
     const previous = earlyDayCutoffTime;
@@ -436,11 +479,6 @@ export default function SetupForm({ activeTerm, readiness, programs, sections: i
                 onChangeStart={handleSetGenerationStartTime}
                 onChangeEnd={handleSetGenerationEndTime}
               />
-              <TeachersFollowWindowToggle
-                checked={teachersFollowWindow}
-                isSaving={isSavingTeachersFollow}
-                onChange={handleToggleTeachersFollowWindow}
-              />
               <EarlyStartEarlyEndControl
                 cutoffTime={earlyDayCutoffTime}
                 isAdjustingCutoff={isAdjustingEarlyDayCutoff}
@@ -448,9 +486,24 @@ export default function SetupForm({ activeTerm, readiness, programs, sections: i
                 ceilingTime={generationEndTime}
                 startTime={generationStartTime}
               />
+              <TeachersFollowWindowToggle
+                checked={teachersFollowWindow}
+                isSaving={isSavingTeachersFollow}
+                onChange={handleToggleTeachersFollowWindow}
+              />
+              <ForceLectureSingleDayToggle
+                checked={forceLectureSingleDay}
+                isSaving={isSavingForceLectureSingleDay}
+                onChange={handleToggleForceLectureSingleDay}
+              />
+              <HourlyStartsOnlyToggle
+                checked={hourlyStartsOnly}
+                isSaving={isSavingHourlyStartsOnly}
+                onChange={handleToggleHourlyStartsOnly}
+              />
             </div>
-            {(generationEndError || earlyDayCutoffError) && (
-              <p className={styles.genEndError}>{generationEndError || earlyDayCutoffError}</p>
+            {(generationEndError || earlyDayCutoffError || forceLectureSingleDayError || hourlyStartsOnlyError) && (
+              <p className={styles.genEndError}>{generationEndError || earlyDayCutoffError || forceLectureSingleDayError || hourlyStartsOnlyError}</p>
             )}
           </div>
 

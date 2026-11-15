@@ -12,6 +12,15 @@ const MIN_GENERATION_START_TIME = "00:00";
 const MAX_GENERATION_START_TIME = "23:00"; // one mark below the day's own ceiling, so a valid later end time always exists
 const MAX_GENERATION_END_TIME   = "23:30";
 
+// Informational only, not a block — the old hard 10.5h minimum-gap
+// requirement was removed by request (see lib/schedulingHours.js's own
+// comment), but a window tighter than that is still real friction: less
+// total room/teacher capacity to place the same subject load into, which
+// tends to surface later as unexplained unscheduled items rather than as
+// an error here. Matches that same old constant, now as a warning instead
+// of a rejection.
+const TIGHT_WINDOW_MINUTES = 10 * 60 + 30;
+
 function toMinutes(t) {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
@@ -50,6 +59,8 @@ function marksBetween(minTime, maxTime) {
 export default function GenerationWindowControl({ startTime, endTime, isSaving, onChangeStart, onChangeEnd }) {
   const startOptions = marksBetween(MIN_GENERATION_START_TIME, MAX_GENERATION_START_TIME);
   const endOptions   = marksBetween(toTimeStr(toMinutes(startTime) + 30), MAX_GENERATION_END_TIME);
+  const windowMinutes = toMinutes(endTime) - toMinutes(startTime);
+  const isTightWindow = windowMinutes < TIGHT_WINDOW_MINUTES;
 
   // Start's own range is no longer gated by the current End value, so
   // picking a later Start can leave the CURRENT End at or before the new
@@ -83,6 +94,11 @@ export default function GenerationWindowControl({ startTime, endTime, isSaving, 
         <span className={styles.genEndHint}>
           Raising the end time also raises Manage&apos;s end time, if lower. End must be after start.
         </span>
+        {isTightWindow && (
+          <span className={styles.genWindowTightWarning}>
+            This window is only {Math.floor(windowMinutes / 60)}h {windowMinutes % 60}m — less than 10h 30m. A tight window gives the generator less room and teacher time to work with, which can lead to more unscheduled subjects.
+          </span>
+        )}
       </span>
       <div className={styles.genWindowSelects}>
         <select
