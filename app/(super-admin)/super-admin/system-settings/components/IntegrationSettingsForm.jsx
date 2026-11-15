@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { setHideAccountManagementNavAction } from "../actions/navigationSettingsActions";
 import styles from "../page.module.css";
 
 const INFO = [
@@ -14,9 +17,69 @@ const INFO = [
   { key: "Build Year",     value: "2025" },
 ];
 
-export default function IntegrationSettingsForm() {
+export default function IntegrationSettingsForm({ initialHideAccountManagementNav, onSave }) {
+  const router = useRouter();
+  const [hideAccountManagementNav, setHideAccountManagementNav] = useState(!!initialHideAccountManagementNav);
+  const [isSaving, setIsSaving] = useState(false);
+
+  async function handleToggle(checked) {
+    setIsSaving(true);
+    const prev = hideAccountManagementNav;
+    setHideAccountManagementNav(checked); // optimistic
+    const result = await setHideAccountManagementNavAction(checked);
+    setIsSaving(false);
+    if (!result.success) {
+      setHideAccountManagementNav(prev);
+      onSave?.(result.message || "Failed to save.", "error");
+      return;
+    }
+    onSave?.(
+      checked ? "Account Management hidden from the sidebar for every admin." : "Account Management is visible in the sidebar again.",
+      "success"
+    );
+    // The sidebar lives in the shared layout (a server component) above
+    // this page — router.refresh() re-runs it with the new value instead
+    // of needing a full reload to see the change take effect.
+    router.refresh();
+  }
+
   return (
     <>
+      <section className={styles.section}>
+        <div className={styles.sectionHead}>
+          <span className={`${styles.sectionIconWrap} ${styles.sectionIconSlate}`}>
+            <LayoutIcon />
+          </span>
+          <div>
+            <p className={styles.sectionTitle}>Sidebar Navigation</p>
+            <p className={styles.sectionSubtitle}>Shared across every admin account — not a personal preference.</p>
+          </div>
+        </div>
+        <div className={styles.sectionDivider} />
+        <div className={styles.sectionBody}>
+          <div className={styles.toggleRow}>
+            <div className={styles.toggleInfo}>
+              <p className={styles.toggleName}>Hide &quot;Account Management&quot;</p>
+              <p className={styles.toggleDesc}>
+                Teacher and Student Accounts belong to the separate Desktop and Mobile apps —
+                hide this section while the team is focused on building schedules here.
+              </p>
+            </div>
+            <label className={styles.toggleSwitch} htmlFor="hide-account-management">
+              <input
+                id="hide-account-management"
+                type="checkbox"
+                className={styles.toggleInput}
+                checked={hideAccountManagementNav}
+                disabled={isSaving}
+                onChange={(e) => handleToggle(e.target.checked)}
+              />
+              <span className={styles.toggleTrack} />
+            </label>
+          </div>
+        </div>
+      </section>
+
       <section className={styles.section}>
         <div className={styles.sectionHead}>
           <span className={`${styles.sectionIconWrap} ${styles.sectionIconSlate}`}>
@@ -78,6 +141,15 @@ export default function IntegrationSettingsForm() {
         </div>
       </section>
     </>
+  );
+}
+
+function LayoutIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <line x1="9" y1="3" x2="9" y2="21" />
+    </svg>
   );
 }
 

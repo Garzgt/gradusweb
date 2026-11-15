@@ -29,13 +29,22 @@ function ChevronRight() {
   );
 }
 
-export default function SuperAdminShell({ children, adminEmail }) {
+export default function SuperAdminShell({ children, adminEmail, isOwner, hideAccountManagementNav }) {
   const pathname = usePathname() ?? "";
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const activeTrail = getActiveSuperAdminTrail(pathname);
+
+  // Display-only — the pages themselves stay fully reachable by direct URL;
+  // this just removes the entry point while the team's focus is scheduling,
+  // not teacher/student accounts (which really belong to the separate
+  // Desktop/Mobile apps). Shared for every admin, toggled from Settings >
+  // System Info (lib/navigationSettings.js), not a personal preference.
+  const navigation = hideAccountManagementNav
+    ? SUPER_ADMIN_NAVIGATION.filter((item) => item.key !== "user-role-management")
+    : SUPER_ADMIN_NAVIGATION;
 
   useEffect(() => {
     if (!isSidebarOpen) return undefined;
@@ -73,6 +82,7 @@ export default function SuperAdminShell({ children, adminEmail }) {
 
       <SuperAdminHeader
         adminEmail={adminEmail}
+        isOwner={isOwner}
         isLoggingOut={isLoggingOut}
         onLogout={handleLogout}
         onOpenSidebar={() => setIsSidebarOpen(true)}
@@ -82,7 +92,8 @@ export default function SuperAdminShell({ children, adminEmail }) {
         <SuperAdminSidebar
           isLoggingOut={isLoggingOut}
           isOpen={isSidebarOpen}
-          navigation={SUPER_ADMIN_NAVIGATION}
+          isOwner={isOwner}
+          navigation={navigation}
           onClose={() => setIsSidebarOpen(false)}
           onLogout={handleLogout}
           pathname={pathname}

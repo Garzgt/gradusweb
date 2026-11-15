@@ -7,7 +7,7 @@ import styles from "../page.module.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function ProfileForm({ user, onSave }) {
+export default function ProfileForm({ user, isOwner, onSave }) {
   const email = user?.email ?? "—";
   const router = useRouter();
 
@@ -87,9 +87,13 @@ export default function ProfileForm({ user, onSave }) {
               <img src="/images/gradus-logo-new.png" alt="Gradus" className={styles.profileAvatarImg} />
             </div>
             <div>
-              <p className={styles.profileName}>Super Admin</p>
+              {/* Owner reads "Super Admin"; every added account reads
+                  "Admin" — same distinction as SuperAdminHeader.jsx's own
+                  brand label, both driven by the one real profiles.is_owner
+                  flag rather than a second role tier that doesn't exist. */}
+              <p className={styles.profileName}>{isOwner ? "Super Admin" : "Admin"}</p>
               <p className={styles.profileEmail}>{email}</p>
-              <span className={styles.profileRoleBadge}>Super Admin</span>
+              <span className={styles.profileRoleBadge}>{isOwner ? "Super Admin" : "Admin"}</span>
             </div>
           </div>
           <div className={styles.profileField}>

@@ -23,6 +23,7 @@ function UserIcon() {
 
 export default function SuperAdminHeader({
   adminEmail,
+  isOwner,
   isLoggingOut,
   onLogout,
   onOpenSidebar,
@@ -54,7 +55,12 @@ export default function SuperAdminHeader({
               className={styles.logoImage}
             />
             <span className={styles.brandDivider} aria-hidden="true" />
-            <span className={styles.brandSub}>Super Admin</span>
+            {/* Owner keeps "Super Admin"; every added account reads "Admin"
+                instead — both are the exact same role/access underneath
+                (there's only one role in this system), this is purely a
+                visual cue so an added admin doesn't read as the account
+                that manages other accounts. */}
+            <span className={styles.brandSub}>{isOwner ? "Super Admin" : "Admin"}</span>
           </Link>
         </div>
 

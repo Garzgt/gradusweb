@@ -1,6 +1,7 @@
 import { getSystemStats } from "./services/systemSettingsService";
 import { getSession } from "../../../../lib/auth/sessionGuard";
 import { isUserOwner } from "../../../../lib/auth/ownerGuard";
+import { getHideAccountManagementNav } from "../../../../lib/navigationSettings";
 import SystemSettingsClient from "./components/SystemSettingsClient";
 import styles from "./page.module.css";
 
@@ -14,14 +15,17 @@ export default async function Page() {
 
   let user = null;
   let isOwner = false;
+  let hideAccountManagementNav = false;
 
   try {
-    const [fetchedStats, session] = await Promise.all([
+    const [fetchedStats, session, hideNav] = await Promise.all([
       getSystemStats(),
       getSession(),
+      getHideAccountManagementNav(),
     ]);
     stats = fetchedStats;
     user  = session?.user ?? null;
+    hideAccountManagementNav = hideNav;
     // Gates the Users tab below — only the owner can see or use it. Also
     // re-enforced server-side on every call the tab makes
     // (app/api/super-admin/user-role-management/admins/route.js); this is
@@ -33,7 +37,12 @@ export default async function Page() {
 
   return (
     <main className={styles.page}>
-      <SystemSettingsClient stats={stats} user={user} isOwner={isOwner} />
+      <SystemSettingsClient
+        stats={stats}
+        user={user}
+        isOwner={isOwner}
+        hideAccountManagementNav={hideAccountManagementNav}
+      />
     </main>
   );
 }

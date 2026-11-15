@@ -143,6 +143,7 @@ function CloseIcon() {
 export default function SuperAdminSidebar({
   isLoggingOut,
   isOpen,
+  isOwner,
   navigation,
   onClose,
   onLogout,
@@ -210,7 +211,7 @@ export default function SuperAdminSidebar({
         <div className={styles.mobileHeader}>
           <div className={styles.mobileHeaderLeading}>
             <span className={styles.mobileBadge} aria-hidden="true">SA</span>
-            <span className={styles.mobileHeaderTitle}>Super Admin</span>
+            <span className={styles.mobileHeaderTitle}>{isOwner ? "Super Admin" : "Admin"}</span>
           </div>
           <button
             aria-label="Close navigation menu"
