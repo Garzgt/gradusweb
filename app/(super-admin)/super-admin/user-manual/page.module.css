@@ -8,33 +8,6 @@
   align-items: start;
 }
 
-.tocHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 0 4px;
-}
-
-.tocDownloadBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border-radius: 6px;
-  background: #eff6ff;
-  color: #1c3356;
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color 100ms ease;
-}
-
-.tocDownloadBtn:hover {
-  background: #dcebfd;
-}
-
 .toc {
   position: sticky;
   top: 16px;
@@ -373,6 +346,99 @@
   color: #1c3356;
 }
 
+/* ── Skeleton loading (loading.jsx) — shown automatically by Next.js
+   while a manual section's content is loading. Shaped to echo the real
+   ArticleHero/articleBody/Step layout rather than generic bars, so the
+   page doesn't visibly jump in size once the real content swaps in. ──── */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.skeletonHero {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #ffffff;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  padding: 18px 20px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+.skeletonBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #ffffff;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  padding: 20px 22px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+.skeletonLine {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #eef1f6 25%, #f5f7fa 37%, #eef1f6 63%);
+  background-size: 400% 100%;
+  animation: skeletonShimmer 1.5s ease infinite;
+}
+
+.skeletonKicker {
+  width: 25%;
+  height: 9px;
+}
+
+.skeletonTitle {
+  width: 50%;
+  height: 20px;
+}
+
+.skeletonLede {
+  width: 72%;
+}
+
+.skeletonHeading {
+  width: 32%;
+  height: 15px;
+  margin-top: 4px;
+}
+
+.skeletonStepRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.skeletonDot {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #eef1f6 25%, #f5f7fa 37%, #eef1f6 63%);
+  background-size: 400% 100%;
+  animation: skeletonShimmer 1.5s ease infinite;
+}
+
+.wFull { width: 94%; }
+.wLong { width: 80%; }
+.wMed { width: 60%; }
+
+@keyframes skeletonShimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonLine,
+  .skeletonDot {
+    animation: none;
+  }
+}
+
 /* ── Responsive ───────────────────────────────────────────────────────── */
 @media (max-width: 860px) {
   .shell {
@@ -392,257 +458,5 @@
 
   .tocLink {
     padding: 6px 10px;
-  }
-}
-
-/* ── Printing: any single section page, via Ctrl+P or the browser's own
-   print UI — hide the nav chrome so only the article content prints. The
-   combined "Download as PDF" document below has its own extra rules on
-   top of these. ──────────────────────────────────────────────────────── */
-@media print {
-  .shell {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-
-  .toc,
-  .pagerRow {
-    display: none;
-  }
-
-  .contentPane {
-    animation: none;
-  }
-
-  .articleHero,
-  .articleBody {
-    box-shadow: none;
-    border: none;
-  }
-
-  :global(*) {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-}
-
-/* Fixed A4 paper for every printed manual page — without this, the
-   browser guesses its own page size/orientation from content, which is
-   how a plain web-card layout ends up printed sideways onto one giant
-   sheet instead of a real document. @page has no selector to scope, so
-   it isn't subject to the CSS Modules "pure selector" rule the way a
-   bare `*` is. */
-@page {
-  size: A4;
-  margin: 16mm 14mm;
-}
-
-/* ── Combined "Download as PDF" document (print/page.jsx) — every section
-   stacked in manual order, one per printed page. Pager links are hidden
-   unconditionally here (on screen too), since Previous/Next between
-   sections of the SAME document isn't meaningful once they are all
-   already stacked together. ────────────────────────────────────────────── */
-.printAll {
-  max-width: 760px;
-  margin: 0 auto;
-  padding-bottom: 60px;
-}
-
-.printAll .pagerRow {
-  display: none;
-}
-
-.printToolbar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 18px;
-  padding: 12px 16px;
-  border-radius: 10px;
-  background: #eff6ff;
-  border: 1px solid #d0e4f7;
-}
-
-.printToolbarText {
-  margin: 0;
-  font-size: 0.82rem;
-  color: #2b5a84;
-}
-
-.printBtn {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 16px;
-  border-radius: 8px;
-  border: none;
-  background: #1c3356;
-  color: #ffffff;
-  font-size: 0.84rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 100ms ease;
-}
-
-.printBtn:hover {
-  background: #253f66;
-}
-
-/* Title page ahead of the stacked sections — on screen it reads as a
-   normal header; in print it becomes a real cover page. */
-.printCover {
-  text-align: center;
-  padding: 70px 10px 40px;
-  break-after: page;
-}
-
-.printCoverKicker {
-  margin: 0 0 10px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #4a87d0;
-}
-
-.printCoverTitle {
-  margin: 0 0 10px;
-  font-size: 2rem;
-  font-weight: 800;
-  color: #1c3356;
-}
-
-.printCoverSub {
-  margin: 0 auto;
-  max-width: 44ch;
-  font-size: 0.92rem;
-  line-height: 1.6;
-  color: #64748b;
-}
-
-.printSection {
-  break-inside: avoid-page;
-}
-
-.printSection + .printSection {
-  break-before: page;
-  padding-top: 28px;
-}
-
-/* ── Document mode: this is what actually answers "use A4, not the UI
-   itself" — every app-card affordance (shadow, rounded corner, colored
-   pill fill, border) is stripped from the printed output and replaced
-   with plain, structured document typography. Scoped under .printAll so
-   none of this touches how a single page looks on screen or in Manage's
-   own print path. ─────────────────────────────────────────────────────── */
-@media print {
-  .printToolbar {
-    display: none;
-  }
-
-  .printAll {
-    max-width: none;
-    padding: 0;
-  }
-
-  .printCover {
-    padding: 160px 0 0;
-  }
-
-  .printAll .articleHero {
-    background: none;
-    border: none;
-    box-shadow: none;
-    border-radius: 0;
-    border-bottom: 1.5pt solid #1c3356;
-    padding: 0 0 8pt;
-    margin-bottom: 12pt;
-  }
-
-  .printAll .articleKicker {
-    color: #44546a;
-  }
-
-  .printAll .articleTitle {
-    font-size: 17pt;
-    color: #000000;
-  }
-
-  .printAll .articleLede {
-    font-size: 10pt;
-    color: #333333;
-    max-width: none;
-  }
-
-  .printAll .articleBody {
-    background: none;
-    border: none;
-    box-shadow: none;
-    border-radius: 0;
-    padding: 0;
-    gap: 9pt;
-  }
-
-  .printAll .articleBody h2 {
-    font-size: 12.5pt;
-    color: #000000;
-    border-top: 0.75pt solid #cccccc;
-    padding-top: 8pt;
-    margin-top: 2pt;
-  }
-
-  .printAll .articleBody h3 {
-    font-size: 11pt;
-    color: #000000;
-  }
-
-  .printAll .articleBody p,
-  .printAll .articleBody ul,
-  .printAll .articleBody ol {
-    font-size: 10pt;
-    color: #111111;
-    line-height: 1.5;
-  }
-
-  .printAll .stepNumber {
-    background: #000000;
-    color: #ffffff;
-  }
-
-  .printAll .subDividerBadge {
-    background: none;
-    border: 0.75pt solid #000000;
-    border-radius: 3pt;
-    color: #000000;
-  }
-
-  .printAll .callout {
-    background: none;
-    border: none;
-    border-radius: 0;
-    border-left: 2pt solid currentColor;
-    padding: 2pt 0 2pt 10pt;
-  }
-
-  .printAll .calloutTip {
-    color: #2b5a84;
-  }
-
-  .printAll .calloutWarning {
-    color: #8a4c0a;
-  }
-
-  .printAll .calloutDanger {
-    color: #9f1c1c;
-  }
-
-  .step,
-  .callout {
-    break-inside: avoid;
   }
 }
