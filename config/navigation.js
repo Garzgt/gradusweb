@@ -134,6 +134,12 @@ export const SUPER_ADMIN_NAVIGATION = [
     icon: "audit",
   },
   {
+    key: "user-manual",
+    label: "User Manual",
+    href: "/super-admin/user-manual",
+    icon: "manual",
+  },
+  {
     key: "system-settings",
     label: "System Settings",
     href: "/super-admin/system-settings",

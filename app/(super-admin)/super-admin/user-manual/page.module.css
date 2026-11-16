@@ -1,0 +1,648 @@
+/* ── Shell: TOC + content pane ──────────────────────────────────────────
+   Two real columns, not tabs — every section is its own route (see
+   manualSections.js), so this is a grid layout, not tab-switch state. */
+.shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.tocHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.tocDownloadBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1c3356;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 100ms ease;
+}
+
+.tocDownloadBtn:hover {
+  background: #dcebfd;
+}
+
+.toc {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #ffffff;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  padding: 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+.tocHeading {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9aabbc;
+  padding: 6px 10px 8px;
+}
+
+.tocLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #4b5568;
+  text-decoration: none;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+
+.tocLink:hover {
+  background: #f1f5fb;
+  color: #1c3356;
+}
+
+.tocLinkActive {
+  background: #eff6ff;
+  color: #1c3356;
+}
+
+.tocNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: #eef1f6;
+  color: #6b7d94;
+  font-size: 0.68rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.tocLinkActive .tocNumber {
+  background: #1c3356;
+  color: #ffffff;
+}
+
+/* ── Content pane + mount animation ──────────────────────────────────────
+   key={pathname} on the wrapper (UserManualShell.jsx) forces a fresh DOM
+   node on every section change, which naturally restarts this animation —
+   no scroll-observer needed, this isn't a scroll-reveal, it's a route
+   transition. Same easing curve as the app's own gradus-fade-in-up
+   (styles/animations.css) for visual consistency, kept local here since
+   that system is built around IntersectionObserver for a different
+   problem (see PROJECT_NOTES.md's own lesson about not reaching for it on
+   something this simple). */
+@keyframes userManualContentIn {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.contentPane {
+  min-width: 0;
+  animation: userManualContentIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contentPane {
+    animation: none;
+  }
+}
+
+/* ── Article chrome (shared by every section page) ────────────────────── */
+.articleHero {
+  background: #ffffff;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+.articleKicker {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4a87d0;
+  margin: 0 0 4px;
+}
+
+.articleTitle {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #1e2f45;
+  margin: 0 0 6px;
+  line-height: 1.2;
+}
+
+.articleLede {
+  font-size: 0.9rem;
+  color: #64748b;
+  margin: 0;
+  line-height: 1.55;
+  max-width: 62ch;
+}
+
+.articleBody {
+  background: #ffffff;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  padding: 20px 22px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.articleBody h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1c3356;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid #f0f3f7;
+}
+
+.articleBody > h2:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.articleBody h3 {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #1c3356;
+  margin: 0 0 -8px;
+}
+
+.articleBody p {
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: #3d4a5c;
+  margin: 0;
+}
+
+.articleBody ul,
+.articleBody ol {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: #3d4a5c;
+}
+
+.articleBody strong {
+  color: #1c3356;
+}
+
+.articleBody code {
+  background: #f1f5fb;
+  border: 1px solid #e4eaf2;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 0.82em;
+  color: #1c3356;
+}
+
+/* ── Numbered steps ───────────────────────────────────────────────────── */
+.stepList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.stepNumber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #1c3356;
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.stepBody {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: #3d4a5c;
+  padding-top: 2px;
+}
+
+.stepBody strong {
+  color: #1c3356;
+}
+
+/* ── Callouts (tip / warning), matching the amber-caution language
+   already established this session on wcdCellWarn / genWindowTightWarning ── */
+.callout {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border-radius: 8px;
+  padding: 11px 14px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.calloutIcon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.calloutTip {
+  background: #eff6ff;
+  border: 1px solid #d0e4f7;
+  color: #2b5a84;
+}
+
+.calloutTip .calloutIcon { color: #4a87d0; }
+
+.calloutWarning {
+  background: #fffaf0;
+  border: 1px solid #f3cd93;
+  color: #92400e;
+}
+
+.calloutWarning .calloutIcon { color: #c2780a; }
+
+.calloutDanger {
+  background: #fef2f2;
+  border: 1px solid #fcd5d5;
+  color: #9f1c1c;
+}
+
+.calloutDanger .calloutIcon { color: #dc2626; }
+
+/* ── Sub-section divider (used inside multi-topic pages like Curriculum,
+   Teachers — a visually distinct break stronger than a plain h2) ──────── */
+.subDivider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 0;
+}
+
+.subDividerBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 100px;
+  background: #1c3356;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* ── Prev / Next footer nav ──────────────────────────────────────────── */
+.pagerRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.pagerLink {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 1px solid #e4eaf2;
+  border-radius: 9px;
+  background: #ffffff;
+  text-decoration: none;
+  min-width: 140px;
+  transition: border-color 100ms ease, background-color 100ms ease;
+}
+
+.pagerLink:hover {
+  border-color: #4a87d0;
+  background: #f7faff;
+}
+
+.pagerLinkNext {
+  text-align: right;
+  margin-left: auto;
+}
+
+.pagerLabel {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9aabbc;
+}
+
+.pagerTitle {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #1c3356;
+}
+
+/* ── Responsive ───────────────────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toc {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tocHeading {
+    display: none;
+  }
+
+  .tocLink {
+    padding: 6px 10px;
+  }
+}
+
+/* ── Printing: any single section page, via Ctrl+P or the browser's own
+   print UI — hide the nav chrome so only the article content prints. The
+   combined "Download as PDF" document below has its own extra rules on
+   top of these. ──────────────────────────────────────────────────────── */
+@media print {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .toc,
+  .pagerRow {
+    display: none;
+  }
+
+  .contentPane {
+    animation: none;
+  }
+
+  .articleHero,
+  .articleBody {
+    box-shadow: none;
+    border: none;
+  }
+
+  :global(*) {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+/* Fixed A4 paper for every printed manual page — without this, the
+   browser guesses its own page size/orientation from content, which is
+   how a plain web-card layout ends up printed sideways onto one giant
+   sheet instead of a real document. @page has no selector to scope, so
+   it isn't subject to the CSS Modules "pure selector" rule the way a
+   bare `*` is. */
+@page {
+  size: A4;
+  margin: 16mm 14mm;
+}
+
+/* ── Combined "Download as PDF" document (print/page.jsx) — every section
+   stacked in manual order, one per printed page. Pager links are hidden
+   unconditionally here (on screen too), since Previous/Next between
+   sections of the SAME document isn't meaningful once they are all
+   already stacked together. ────────────────────────────────────────────── */
+.printAll {
+  max-width: 760px;
+  margin: 0 auto;
+  padding-bottom: 60px;
+}
+
+.printAll .pagerRow {
+  display: none;
+}
+
+.printToolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #eff6ff;
+  border: 1px solid #d0e4f7;
+}
+
+.printToolbarText {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #2b5a84;
+}
+
+.printBtn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: none;
+  background: #1c3356;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+
+.printBtn:hover {
+  background: #253f66;
+}
+
+/* Title page ahead of the stacked sections — on screen it reads as a
+   normal header; in print it becomes a real cover page. */
+.printCover {
+  text-align: center;
+  padding: 70px 10px 40px;
+  break-after: page;
+}
+
+.printCoverKicker {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #4a87d0;
+}
+
+.printCoverTitle {
+  margin: 0 0 10px;
+  font-size: 2rem;
+  font-weight: 800;
+  color: #1c3356;
+}
+
+.printCoverSub {
+  margin: 0 auto;
+  max-width: 44ch;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: #64748b;
+}
+
+.printSection {
+  break-inside: avoid-page;
+}
+
+.printSection + .printSection {
+  break-before: page;
+  padding-top: 28px;
+}
+
+/* ── Document mode: this is what actually answers "use A4, not the UI
+   itself" — every app-card affordance (shadow, rounded corner, colored
+   pill fill, border) is stripped from the printed output and replaced
+   with plain, structured document typography. Scoped under .printAll so
+   none of this touches how a single page looks on screen or in Manage's
+   own print path. ─────────────────────────────────────────────────────── */
+@media print {
+  .printToolbar {
+    display: none;
+  }
+
+  .printAll {
+    max-width: none;
+    padding: 0;
+  }
+
+  .printCover {
+    padding: 160px 0 0;
+  }
+
+  .printAll .articleHero {
+    background: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+    border-bottom: 1.5pt solid #1c3356;
+    padding: 0 0 8pt;
+    margin-bottom: 12pt;
+  }
+
+  .printAll .articleKicker {
+    color: #44546a;
+  }
+
+  .printAll .articleTitle {
+    font-size: 17pt;
+    color: #000000;
+  }
+
+  .printAll .articleLede {
+    font-size: 10pt;
+    color: #333333;
+    max-width: none;
+  }
+
+  .printAll .articleBody {
+    background: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+    gap: 9pt;
+  }
+
+  .printAll .articleBody h2 {
+    font-size: 12.5pt;
+    color: #000000;
+    border-top: 0.75pt solid #cccccc;
+    padding-top: 8pt;
+    margin-top: 2pt;
+  }
+
+  .printAll .articleBody h3 {
+    font-size: 11pt;
+    color: #000000;
+  }
+
+  .printAll .articleBody p,
+  .printAll .articleBody ul,
+  .printAll .articleBody ol {
+    font-size: 10pt;
+    color: #111111;
+    line-height: 1.5;
+  }
+
+  .printAll .stepNumber {
+    background: #000000;
+    color: #ffffff;
+  }
+
+  .printAll .subDividerBadge {
+    background: none;
+    border: 0.75pt solid #000000;
+    border-radius: 3pt;
+    color: #000000;
+  }
+
+  .printAll .callout {
+    background: none;
+    border: none;
+    border-radius: 0;
+    border-left: 2pt solid currentColor;
+    padding: 2pt 0 2pt 10pt;
+  }
+
+  .printAll .calloutTip {
+    color: #2b5a84;
+  }
+
+  .printAll .calloutWarning {
+    color: #8a4c0a;
+  }
+
+  .printAll .calloutDanger {
+    color: #9f1c1c;
+  }
+
+  .step,
+  .callout {
+    break-inside: avoid;
+  }
+}

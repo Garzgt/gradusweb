@@ -99,6 +99,13 @@ function NavIcon({ icon }) {
           <path d="M15.2 20a4.8 4.8 0 0 1 5.8-3.8" />
         </svg>
       );
+    case "manual":
+      return (
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <path d="M12 6.5c-1.6-1.2-3.8-1.8-6-1.8v13.6c2.2 0 4.4.6 6 1.8 1.6-1.2 3.8-1.8 6-1.8V4.7c-2.2 0-4.4.6-6 1.8Z" />
+          <path d="M12 6.5v13.6" />
+        </svg>
+      );
     case "settings":
       return (
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
