@@ -503,6 +503,7 @@
   border: 1px solid #e4eaf2;
   border-radius: 9px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  flex-shrink: 0;
 }
 .dayEndControlLabel { font-size: 0.76rem; color: #4b5568; }
 .dayEndControlLabel strong { color: #1c3356; }
@@ -520,7 +521,12 @@
 }
 .dayEndSelect:hover:not(:disabled) { border-color: #4a87d0; }
 .dayEndSelect:disabled { opacity: 0.45; cursor: not-allowed; }
-.tableControlsRow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* nowrap + its own horizontal scroll, not flex-wrap — wrap used to strand
+   "Unschedule All" alone on an otherwise-empty second row the moment the
+   5 control groups didn't quite fit the available width. This keeps every
+   control on one line always; if a narrower section genuinely can't fit
+   them all, this row scrolls on its own instead of the whole page. */
+.tableControlsRow { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow-x: auto; }
 
 /* ── Resting color visibility toggle (left of Day ends at) ── */
 .colorToggleControl {
@@ -533,6 +539,7 @@
   border: 1px solid #e4eaf2;
   border-radius: 9px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  flex-shrink: 0;
 }
 .colorToggleSwatches { display: flex; align-items: center; gap: 9px; }
 .colorToggleSwatchWrap { position: relative; display: inline-flex; }
@@ -609,6 +616,7 @@
   border: 1px solid #e4eaf2;
   border-radius: 9px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  flex-shrink: 0;
 }
 .rowDisplayModeBtn {
   font-size: 0.68rem;
@@ -637,6 +645,7 @@
   border: 1px solid #e4eaf2;
   border-radius: 9px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  flex-shrink: 0;
 }
 .unscheduleAllBtn {
   display: inline-flex;
